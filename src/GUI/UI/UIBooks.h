@@ -36,6 +36,28 @@ class GUIWindow_Book : public GUIWindow {
     void bookButtonClicked(BookButtonAction action);
 
  protected:
+    /**
+     * Draws the book and the exit button.
+     *
+     * @param background                Background of the page, or null for an empty page of an MM6 book.
+     */
+    void drawBackground(const std::shared_ptr<GraphicsImage> &background);
+
+    /**
+     * @param row                       Row of the tab in an MM6 book, from the top.
+     * @param mm7Offset                 Position of the tab in an MM7 book, relative to the viewport.
+     * @return                          Position of the tab on the screen.
+     */
+    static Pointi tabPosition(int row, Pointi mm7Offset);
+
+    /**
+     * @param row                       Row of the tab in an MM6 book, from the top.
+     * @param image                     Picture of the tab.
+     * @param isPressed                 Whether the picture shows a pressed tab, MM6 draws these a bit to the left.
+     * @param mm7Offset                 Position of the tab in an MM7 book, relative to the viewport.
+     */
+    static void drawTab(int row, const std::shared_ptr<GraphicsImage> &image, bool isPressed, Pointi mm7Offset);
+
     std::unique_ptr<GUIWindow> pChildBooksOverlay;
 
     std::shared_ptr<GraphicsImage> ui_book_button8_off;
@@ -68,6 +90,9 @@ class GUIWindow_Book : public GUIWindow {
      * @offset 0x411AAA
      */
     void initializeFonts();
+
+    std::shared_ptr<GraphicsImage> _mm6Book;
+    std::shared_ptr<GraphicsImage> _mm6ExitTab;
 };
 
 

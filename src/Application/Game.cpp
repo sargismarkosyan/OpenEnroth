@@ -304,7 +304,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         keyboardInputHandler->GenerateInputActions();
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
-            current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG) {
+            current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -418,6 +418,43 @@ static void processMm6CharacterMessage(UIMessageType msg, int param) {
     }
 }
 
+/**
+ * @param msg                           Message.
+ * @return                              Type of the book that the message opens, or `WINDOW_NULL` for other messages.
+ */
+static WindowType bookWindowType(UIMessageType msg) {
+    switch (msg) {
+    case UIMSG_OpenQuestBook: return WINDOW_QUEST_BOOK;
+    case UIMSG_OpenAutonotes: return WINDOW_AUTONOTES_BOOK;
+    case UIMSG_OpenMapBook: return WINDOW_MAPS_BOOK;
+    case UIMSG_OpenCalendar: return WINDOW_CALENDAR_BOOK;
+    default: return WINDOW_NULL;
+    }
+}
+
+/**
+ * Closes the current window and opens a book, unless the book is what was open.
+ *
+ * @param book                          Type of the book.
+ */
+static void toggleMm6Book(WindowType book) {
+    bool wasOpen = pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType == book;
+    onEscape();
+    engine->_statusBar->clearAll();
+    if (wasOpen)
+        return;
+
+    if (book == WINDOW_QUEST_BOOK) {
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuestBook>();
+    } else if (book == WINDOW_AUTONOTES_BOOK) {
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_AutonotesBook>();
+    } else if (book == WINDOW_MAPS_BOOK) {
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MapBook>();
+    } else {
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CalendarBook>();
+    }
+}
+
 void Game::processMm6Messages() {
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg = UIMSG_0;
@@ -464,6 +501,10 @@ void Game::processMm6Messages() {
         } else if (msg == UIMSG_OpenInventory && inGame && pParty->hasActiveCharacter()) {
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
             static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowInventoryTab();
+        } else if (WindowType book = bookWindowType(msg); book != WINDOW_NULL && (inGame || current_screen_type == SCREEN_BOOKS || current_screen_type == SCREEN_CHARACTERS)) {
+            toggleMm6Book(book);
+        } else if (msg == UIMSG_ClickBooksBtn && current_screen_type == SCREEN_BOOKS) {
+            static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
         } else if (current_screen_type == SCREEN_CHARACTERS) {
             processMm6CharacterMessage(msg, param);
         }

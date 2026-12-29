@@ -209,6 +209,8 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     OutdoorDelta_MM6 delta;
     BlobInputStream deltaStream(readMapFile("ddm"));
     deserialize(deltaStream, &delta);
+    pOutdoor->uFullyRevealedCellOnMap = delta.fullyRevealedCells;
+    pOutdoor->uPartiallyRevealedCellOnMap = delta.partiallyRevealedCells;
     loadItems(delta.spriteObjects, delta.chests);
     loadActors(delta.actors, pOutdoor->pSpawnPoints);
 

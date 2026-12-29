@@ -968,9 +968,9 @@ void Engine::SecondaryInitialization() {
     }
 
     initializeAwards(engine->resources()->eventsText("awards.txt"), isMm6);
+    initializeQuests(engine->resources()->eventsText("quests.txt"));
+    initializeAutonotes(engine->resources()->eventsText("autonote.txt"), isMm6);
     if (!isMm6) {
-        initializeQuests(engine->resources()->eventsText("quests.txt"));
-        initializeAutonotes(engine->resources()->eventsText("autonote.txt"));
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
         initializeMerchants(engine->resources()->eventsText("merchant.txt"));
         initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));

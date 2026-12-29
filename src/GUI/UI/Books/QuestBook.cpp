@@ -1,8 +1,10 @@
 #include <memory>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Viewport.h"
@@ -24,18 +26,19 @@ GUIWindow_QuestBook::GUIWindow_QuestBook() {
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{493, 355}, Sizei{0, 0}, pBtn_Quests);
     bFlashQuestBook = false;
+    bool isMm6 = engine->resources()->isMm6();
 
-    ui_book_quests_background = assets->getIcon("sbquiknot");
+    ui_book_quests_background = assets->getIcon(isMm6 ? "quest_bg" : "sbquiknot");
     ui_book_quest_div_bar = assets->getIcon("divbar");
 
-    ui_book_button1_on = assets->getIcon("tab-an-6b");
-    ui_book_button2_on = assets->getIcon("tab-an-7b");
-    ui_book_button1_off = assets->getIcon("tab-an-6a");
-    ui_book_button2_off = assets->getIcon("tab-an-7a");
+    ui_book_button1_on = assets->getIcon(isMm6 ? "tab--off" : "tab-an-6b");
+    ui_book_button2_on = assets->getIcon(isMm6 ? "tab+off" : "tab-an-7b");
+    ui_book_button1_off = assets->getIcon(isMm6 ? "tab--on" : "tab-an-6a");
+    ui_book_button2_off = assets->getIcon(isMm6 ? "tab+on" : "tab-an-7a");
 
-    pBtn_Book_1 = CreateButton("QuestBook_Previous", pViewport.topLeft() + Pointi(398, 1), ui_book_button1_on->size(), BUTTON_TYPE_NORMAL, 0,
+    pBtn_Book_1 = CreateButton("QuestBook_Previous", tabPosition(1, {398, 1}), ui_book_button1_on->size(), BUTTON_TYPE_NORMAL, 0,
                                UIMSG_ClickBooksBtn, std::to_underlying(BOOK_PREV_PAGE), INPUT_ACTION_DIALOG_LEFT, localization->str(LSTR_SCROLL_UP), {ui_book_button1_on});
-    pBtn_Book_2 = CreateButton("QuestBook_Next", pViewport.topLeft() + Pointi(398, 38), ui_book_button2_on->size(), BUTTON_TYPE_NORMAL, 0,
+    pBtn_Book_2 = CreateButton("QuestBook_Next", tabPosition(0, {398, 38}), ui_book_button2_on->size(), BUTTON_TYPE_NORMAL, 0,
                                UIMSG_ClickBooksBtn, std::to_underlying(BOOK_NEXT_PAGE), INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_DOWN), {ui_book_button2_on});
 
     for (auto i : pQuestTable.indices())
@@ -44,21 +47,19 @@ GUIWindow_QuestBook::GUIWindow_QuestBook() {
 }
 
 void GUIWindow_QuestBook::Update() {
-    render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
-
     int pTextHeight;
-    render->DrawQuad2D(ui_book_quests_background, pViewport.topLeft());
+    drawBackground(ui_book_quests_background);
 
     if ((_bookButtonClicked && _bookButtonAction == BOOK_PREV_PAGE) || !_startingQuestIdx) {
-        render->DrawQuad2D(ui_book_button1_off, pViewport.topLeft() + Pointi(407, 2));
+        drawTab(1, ui_book_button1_off, true, {407, 2});
     } else {
-        render->DrawQuad2D(ui_book_button1_on, pViewport.topLeft() + Pointi(398, 1));
+        drawTab(1, ui_book_button1_on, false, {398, 1});
     }
 
     if ((_bookButtonClicked && _bookButtonAction == BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuestsIdx.size()) {
-        render->DrawQuad2D(ui_book_button2_off, pViewport.topLeft() + Pointi(407, 38));
+        drawTab(0, ui_book_button2_off, true, {407, 38});
     } else {
-        render->DrawQuad2D(ui_book_button2_on, pViewport.topLeft() + Pointi(398, 38));
+        drawTab(0, ui_book_button2_on, false, {398, 38});
     }
 
     // for title

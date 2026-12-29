@@ -5,6 +5,7 @@
 
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Engine.h"
@@ -41,7 +42,7 @@ GUIWindow_CalendarBook::GUIWindow_CalendarBook() : GUIWindow_Book() {
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{570, 354}, Sizei{0, 0}, pBtn_Calendar);
 
-    ui_book_calendar_background = assets->getIcon("sbdate-time");
+    ui_book_calendar_background = assets->getIcon(engine->resources()->isMm6() ? "time_bg" : "sbdate-time");
     ui_book_calendar_moon_new = assets->getIcon("moon_new");
     ui_book_calendar_moon_4 = assets->getIcon("moon_4");
     ui_book_calendar_moon_2 = assets->getIcon("moon_2");
@@ -67,12 +68,16 @@ static std::string getDayPart(int hour) {
 }
 
 void GUIWindow_CalendarBook::Update() {
-    render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
-
-    render->DrawQuad2D(ui_book_calendar_background, pViewport.topLeft());
+    drawBackground(ui_book_calendar_background);
     CivilTime time = pParty->GetPlayingTime().toCivilTime();
+    int moonPhase = pDayMoonPhase[time.day - 1];
 
-    DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_calendar_title_color, localization->str(LSTR_TIME_IN_ERATHIA), 3, pViewport);
+    if (engine->resources()->isMm6()) {
+        const std::array moons = {ui_book_calendar_moon_new, ui_book_calendar_moon_4, ui_book_calendar_moon_2, ui_book_calendar_moon_2_2, ui_book_calendar_moon_full};
+        render->DrawQuad2D(moons[moonPhase], {266, 198});
+    }
+
+    DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_calendar_title_color, localization->str(engine->resources()->isMm6() ? LSTR_TIME_IN_ENROTH_MM6 : LSTR_TIME_IN_ERATHIA), 3, pViewport);
 
     std::string str = fmt::format("{}\t100:\t110{}:{:02} {} - {}", localization->str(LSTR_TIME), time.hourAmPm,
                                   time.minute, localization->amPm(time.isPm), getDayPart(time.hour));
@@ -88,12 +93,12 @@ void GUIWindow_CalendarBook::Update() {
     str = fmt::format("{}\t100:\t110{}", localization->str(LSTR_YEAR), time.year);
     DrawText(assets->pFontBookCalendar.get(), {70, 6 * assets->pFontBookCalendar->GetHeight() + 37}, ui_book_calendar_year_color, str, pViewport);
 
-    str = fmt::format("{}\t100:\t110{}", localization->str(LSTR_MOON), localization->moonPhaseName(pDayMoonPhase[time.day - 1]));
+    str = fmt::format("{}\t100:\t110{}", localization->str(LSTR_MOON), localization->moonPhaseName(moonPhase));
     DrawText(assets->pFontBookCalendar.get(), {70, 8 * assets->pFontBookCalendar->GetHeight() + 31}, ui_book_calendar_moon_color, str, pViewport);
 
     std::string pMapName = "Unknown";
-    if (engine->_currentLoadedMapId != MAP_INVALID)
-        pMapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
+    if (const MapData *map = engine->currentMapData())
+        pMapName = map->name;
 
     str = fmt::format("{}\t100:\t110{}", localization->str(LSTR_LOCATION), pMapName);
     DrawText(assets->pFontBookCalendar.get(), {70, 10 * assets->pFontBookCalendar->GetHeight() + 25}, ui_book_calendar_location_color, str, pViewport);

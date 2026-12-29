@@ -389,6 +389,17 @@ void GameStarter::run() {
                 snap("05f_rings");
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(3);
+                // Look at every book.
+                game->pressAndReleaseKey(PlatformKey::KEY_Q);
+                snap("05g_quests");
+                game->pressAndReleaseKey(PlatformKey::KEY_N);
+                snap("05h_notes");
+                game->pressAndReleaseKey(PlatformKey::KEY_T);
+                snap("05i_calendar");
+                game->pressAndReleaseKey(PlatformKey::KEY_M);
+                snap("05j_map");
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);
