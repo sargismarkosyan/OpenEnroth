@@ -678,6 +678,7 @@ struct Character_MM6 {
     uint8_t numArmageddonCasts;
     std::array<uint8_t, 2> field_161A;
 };
+static_assert(offsetof(Character_MM6, attackSpell) == 0x137E);
 static_assert(sizeof(Character_MM6) == 0x161C);
 
 void reconstruct(const Character_MM6 &src, Character_MM7 *dst);
