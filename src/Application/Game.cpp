@@ -964,6 +964,7 @@ void Game::processMm6Messages() {
             processMm6CharacterMessage(msg, param);
         }
     }
+    engine->_messageQueue->clear(); // A new screen drops what is left for the old one.
     engine->_messageQueue->swapFrames();
     castQueuedSpells(animTimer->dt());
     updateEnchantmentAnimation(animTimer->dt());

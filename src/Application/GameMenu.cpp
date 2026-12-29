@@ -47,6 +47,7 @@ std::unordered_map<InputAction, PlatformKey> curr_key_map;
 
 void Game_StartNewGameWhilePlaying(bool force_start) {
     if (confirmationState == CONFIRM_NEW_GAME || force_start) {
+        confirmationState = CONFIRM_NONE;
         engine->_messageQueue->clear();
         // pGUIWindow_CurrentMenu->Release();
         uGameState = GAME_STATE_NEWGAME_OUT_GAMEMENU;
@@ -61,6 +62,7 @@ void Game_StartNewGameWhilePlaying(bool force_start) {
 
 void Game_QuitGameWhilePlaying(bool force_quit) {
     if (confirmationState == CONFIRM_QUIT || force_quit) {
+        confirmationState = CONFIRM_NONE;
         engine->_messageQueue->clear();
         // pGUIWindow_CurrentMenu->Release();
         current_screen_type = SCREEN_GAME;
