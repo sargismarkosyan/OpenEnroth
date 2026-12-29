@@ -863,14 +863,20 @@ void ProcessActorCollisionsODM(Actor &actor, bool isFlying) {
 
 /**
  * @return                              Direction to slide along after bumping into the decoration recorded in
- *                                      `collision_state`, or a zero vector if the collision happened at the
- *                                      starting position.
+ *                                      `collision_state`.
  */
 static Vec3f decorationSlideDirection() {
     assert(collision_state.pid.type() == OBJECT_Decoration);
 
-    if (collision_state.adjusted_move_distance <= 0.0f)
-        return Vec3f();
+    if (collision_state.adjusted_move_distance <= 0.0f) { // Already inside, go around it and slightly outwards.
+        Vec3f outward = collision_state.position_lo - pLevelDecorations[collision_state.pid.id()].vPosition;
+        outward.z = 0;
+        outward.normalize();
+        Vec3f result = collision_state.direction - (dot(collision_state.direction, outward) - 0.1f) * outward;
+        result.z = 0;
+        result.normalize();
+        return result;
+    }
 
     // Create new sliding plane from collision
     Vec3f slidePlaneOrigin = collision_state.collisionPos;
