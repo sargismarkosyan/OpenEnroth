@@ -3096,9 +3096,6 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].power);
     }
     uDamageAmount = v61;
-    auto calcExtraDamage = [&](DamageType type, int damage) { // MM6 doesn't check resistances here.
-        return isMm6 ? damage : pMonster->CalcMagicalDamageToActor(type, damage);
-    };
     if (IsAdditionalDamagePossible) {
         if (projectileSprite) {
             skillLevel =
@@ -3109,7 +3106,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 if (character->health > character->GetMaxHealth())
                     character->health = character->GetMaxHealth();
             }
-            uDamageAmount += calcExtraDamage(attackElement, skillLevel);
+            uDamageAmount += pMonster->CalcMagicalDamageToActor(attackElement, skillLevel);
         } else {
             for (ItemSlot i : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND}) {
                 if (InventoryEntry item = character->inventory.functionalEntry(i)) {
@@ -3120,7 +3117,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                         if (character->health > character->GetMaxHealth())
                             character->health = character->GetMaxHealth();
                     }
-                    uDamageAmount += calcExtraDamage(attackElement, skillLevel);
+                    uDamageAmount += pMonster->CalcMagicalDamageToActor(attackElement, skillLevel);
                 }
             }
         }

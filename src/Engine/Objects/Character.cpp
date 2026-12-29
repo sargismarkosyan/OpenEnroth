@@ -4882,7 +4882,7 @@ MerchantPhrase Character::SelectPhrasesTransaction(Item *pItem, HouseType buildi
     if (engine->resources()->isMm6()) {
         if (!pItem->isMm6ShopItem(building_type))
             return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-        if (pItem->isMm6Unsellable() && (ShopMenuType == SHOP_SCREEN_SELL || ShopMenuType == SHOP_SCREEN_SELL_FOR_CHEAP))
+        if ((pItem->isMm6Unsellable() || pItem->skill() == SKILL_BLASTER) && (ShopMenuType == SHOP_SCREEN_SELL || ShopMenuType == SHOP_SCREEN_SELL_FOR_CHEAP))
             return MERCHANT_PHRASE_INVALID_ACTION;
     } else {
         switch (building_type) {

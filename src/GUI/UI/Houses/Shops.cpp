@@ -873,7 +873,8 @@ void GUIWindow_Shop::houseScreenClick() {
             if (!entry)
                 return;
 
-            if (entry->canSellRepairIdentifyAt(houseId())) {
+            bool isMm6Blaster = engine->resources()->isMm6() && entry->skill() == SKILL_BLASTER;
+            if (!isMm6Blaster && entry->canSellRepairIdentifyAt(houseId())) {
                 _transactionPerformed = true;
                 pParty->activeCharacter().SalesProcess(entry, houseId());
                 pParty->activeCharacter().playReaction(SPEECH_ITEM_SOLD);
