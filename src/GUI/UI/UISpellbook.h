@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <string>
 
 #include "Engine/Spells/SpellEnums.h"
 
@@ -23,6 +24,8 @@ class GUIWindow_Spellbook : public GUIWindow {
     void drawCurrentSchoolBackground();
     void onCloseSpellBook();
     void onCloseSpellBookPage();
+    void openMm6Page();
+    void drawMm6Page();
 
     std::shared_ptr<GraphicsImage> ui_spellbook_btn_quckspell;
     std::shared_ptr<GraphicsImage> ui_spellbook_btn_quckspell_click;
@@ -37,3 +40,9 @@ class GUIWindow_Spellbook : public GUIWindow {
 };
 
 extern SpellId spellbookSelectedSpell;
+
+/**
+ * @param spell                         Regular spell.
+ * @return                              Name of the spell's picture in MM6.
+ */
+std::string mm6SpellIconName(SpellId spell);

@@ -28,8 +28,11 @@ void StatusBar::draw() {
 
     const std::string &status = get();
     int textY = engine->resources()->isMm6() ? 355 : 357;
+    GUIFont *font = assets->pFontLucida.get();
+    if (engine->resources()->isMm6() && assets->pFontBookLloyds && font->GetLineWidth(status) > 450)
+        font = assets->pFontBookLloyds.get(); // Narrower, some translated hints are too long.
     if (status.length() > 0)
-        GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, status) + 11, textY}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
+        GUIWindow::DrawText(font, { font->AlignText_Center(450, status) + 11, textY}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
 }
 
 void StatusBar::drawForced(std::string_view str, Color color) {

@@ -1415,9 +1415,10 @@ std::string GetReputationString(int reputation) {
 void GameUI_handleHintMessage(UIMessageType type, int param) {
     switch (type) {
         case UIMSG_HintSelectRemoveQuickSpellBtn: {
-            if (spellbookSelectedSpell != SPELL_NONE && spellbookSelectedSpell != pParty->activeCharacter().uQuickSpell) {
+            bool isMm6 = engine->resources()->isMm6(); // Has one button that sets the spell and one that removes it.
+            if (!(isMm6 && param) && spellbookSelectedSpell != SPELL_NONE && (isMm6 || spellbookSelectedSpell != pParty->activeCharacter().uQuickSpell)) {
                 engine->_statusBar->setPermanent(LSTR_SET_S_AS_THE_READY_SPELL, pSpellStats->pInfos[spellbookSelectedSpell].name);
-            } else if (pParty->activeCharacter().uQuickSpell != SPELL_NONE) {
+            } else if (isMm6 ? param : pParty->activeCharacter().uQuickSpell != SPELL_NONE) {
                 engine->_statusBar->setPermanent(LSTR_CLICK_HERE_TO_REMOVE_YOUR_QUICK_SPELL);
             } else {
                 engine->_statusBar->setPermanent(LSTR_SELECT_A_SPELL_THEN_CLICK_HERE_TO_SET_A);

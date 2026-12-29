@@ -93,12 +93,13 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     CreateButton("Game_Viewport", {7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
     CreateCharacterButtons();
 
-    // TODO(sargism): Spells and hirelings do nothing yet.
+    // TODO(sargism): Hirelings do nothing yet.
     pBtn_Quests = CreateButton({495, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenQuestBook, 0, INPUT_ACTION_OPEN_QUESTS, localization->str(LSTR_CURRENT_QUESTS), {assets->getIcon("buttbk1")});
     pBtn_Autonotes = CreateButton({527, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenAutonotes, 0, INPUT_ACTION_OPEN_AUTONOTES, localization->str(LSTR_AUTO_NOTES), {assets->getIcon("buttbk2")});
     pBtn_Maps = CreateButton({558, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenMapBook, 0, INPUT_ACTION_OPEN_MAP, localization->str(LSTR_MAPS), {assets->getIcon("buttbk3")});
     pBtn_Calendar = CreateButton({588, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenCalendar, 0, INPUT_ACTION_OPEN_CALENDAR, localization->str(LSTR_CALENDAR), {assets->getIcon("buttbk4")});
-    CreateButton("Game_CastSpell", {491, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_SpellBookWindow, 0, INPUT_ACTION_OPEN_SPELLBOOK, localization->str(LSTR_CAST_SPELL));
+    pBtn_CastSpell = CreateButton("Game_CastSpell", {491, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_SpellBookWindow, 0, INPUT_ACTION_OPEN_SPELLBOOK, localization->str(LSTR_CAST_SPELL),
+                                  {assets->getIcon("buttcast")});
     pBtn_Rest = CreateButton("Game_Rest", {525, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_RestWindow, 0, INPUT_ACTION_REST, localization->str(LSTR_REST), {assets->getIcon("buttcamp")});
     pBtn_QuickReference = CreateButton("Game_QuickReference", {560, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_QuickReference, 0, INPUT_ACTION_OPEN_QUICK_REFERENCE,
                                        localization->str(LSTR_QUICK_REFERENCE), {assets->getIcon("buttref")});

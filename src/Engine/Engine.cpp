@@ -925,8 +925,7 @@ void Engine::SecondaryInitialization() {
         pMonsterStats->InitializePlacements(engine->resources()->eventsText("placemon.txt"));
 
     pSpellStats = new SpellStats();
-    if (!isMm6)
-        pSpellStats->Initialize(engine->resources()->eventsText("spells.txt"));
+    pSpellStats->Initialize(engine->resources()->eventsText("spells.txt"), isMm6);
 
     pHostilityTable = new HostilityTable();
     if (engine->resources()->hasEventsFile("hostile.txt"))
