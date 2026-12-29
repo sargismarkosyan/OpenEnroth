@@ -121,6 +121,7 @@ void Mm6MapViewer::update() {
     if (gameTimer->isPaused()) // A target is being picked.
         return;
 
+    engine->particle_engine->UpdateParticles();
     onTimer();
     if (gameTimer->isTurnBased()) {
         maybeWakeSoloSurvivor();

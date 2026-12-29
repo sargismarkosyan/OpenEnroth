@@ -24,6 +24,7 @@
 #include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -930,4 +931,66 @@ MM6_TEST(MouseLookFlight) {
     game.tick(1);
     EXPECT_GT(climb(200), 10);
     EXPECT_LT(climb(-200), -10);
+}
+
+MM6_TEST(WimpsFightUntilHurt) {
+    // Goblins and other monsters with the lowest courage fled as soon as they saw the party.
+    prepareDrinker();
+    auto position = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.monsterInfo.aiType == MONSTER_AI_WIMP && pMonsterStats->infos[actor.monsterId].hostilityType == HOSTILITY_LONG;
+    });
+    ASSERT_NE(position, pActors.end());
+    Actor &goblin = *position;
+    for (Actor &actor : pActors)
+        if (&actor != &goblin)
+            actor.aiState = Removed;
+
+    for (bool isTurnBased : {false, true}) {
+        for (bool isHurt : {false, true}) {
+            goblin.monsterInfo.hostilityType = HOSTILITY_LONG;
+            goblin.monsterInfo.hp = 100;
+            goblin.hp = isHurt ? 39 : 41;
+            goblin.pos = pParty->pos + Vec3f::fromPolar(800, pParty->_viewYaw, 0);
+            goblin.aiState = Standing;
+            goblin.currentActionLength = 0_ticks;
+            goblin.attributes = ActorAttributes(ACTOR_HOSTILE) | ACTOR_ACTIVE | ACTOR_NEARBY;
+            if (isTurnBased) {
+                game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+                game.tick(1);
+                ASSERT_TRUE(pParty->bTurnBasedModeOn);
+            }
+
+            bool hasFled = false;
+            for (int i = 0; i < 40; i++) {
+                game.tick(1);
+                hasFled |= goblin.aiState == Fleeing;
+            }
+            EXPECT_EQ(hasFled, isHurt) << isTurnBased;
+
+            if (isTurnBased) {
+                game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+                game.tick(5);
+                ASSERT_FALSE(pParty->bTurnBasedModeOn);
+            }
+        }
+    }
+}
+
+MM6_TEST(SpellTrailsFade) {
+    // The trails of spells hung in the air until the party left the map.
+    Character &character = prepareDrinker();
+    pActors.clear();
+    character.setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    character.bHaveSpell[SPELL_MM6_FIRE_BOLT] = true;
+    character.uQuickSpell = SPELL_MM6_FIRE_BOLT;
+    character.mana = 50;
+    auto particleCount = [] {
+        return std::ranges::count_if(engine->particle_engine->pParticles, [](const Particle &particle) { return particle.type != ParticleType_Invalid; });
+    };
+
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    game.tick(5);
+    EXPECT_GT(particleCount(), 0);
+    game.tick(200); // The bolt flies away and its trail burns out.
+    EXPECT_EQ(particleCount(), 0);
 }

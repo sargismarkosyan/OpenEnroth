@@ -16,6 +16,8 @@
 
 #include "Engine/Random/Random.h"
 
+#include "Engine/Resources/ResourceManager.h"
+
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 
@@ -868,9 +870,11 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
     }
     if (pActors[uActorID].monsterInfo.hostilityType ==
         HOSTILITY_LONG) {
-        if (!(pActors[uActorID].attributes & ACTOR_FLEEING) ||
-            pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP) {
-            if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP) {
+        bool isMm6 = engine->resources()->isMm6();
+        bool isMm6Wimp = isMm6 && pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP;
+        bool isMm7Wimp = !isMm6 && pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP;
+        if (!(pActors[uActorID].attributes & ACTOR_FLEEING) || isMm7Wimp) {
+            if (isMm7Wimp) {
                 if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY) {
                     Actor::AI_Stand(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
                 } else {
@@ -880,8 +884,8 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
                 pTurnEngine->pQueue[queue_position].uActionLength = pActors[uActorID].currentActionLength;
                 return true;
             }
-            if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_NORMAL) {
-                if (((double)pActors[uActorID].monsterInfo.hp * 0.2) >
+            if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_NORMAL || isMm6Wimp) {
+                if (((double)pActors[uActorID].monsterInfo.hp * (isMm6Wimp ? 0.4 : 0.2)) >
                     (double)pActors[uActorID].hp &&
                     (v11 < 10240)) {
                     if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY) {

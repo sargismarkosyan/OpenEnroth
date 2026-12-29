@@ -2647,7 +2647,8 @@ void Actor::UpdateActorAI() {
 
         if (pActor->monsterInfo.hostilityType == HOSTILITY_LONG &&
             target_pid) {
-            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
+            bool isMm6 = engine->resources()->isMm6();
+            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP && !isMm6) {
                 if (pActor->monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY) {
                     Actor::AI_Stand(actor_id, target_pid, pActor->monsterInfo.recoveryTime * flt_debugrecmod3, pDir);
                 } else {
@@ -2656,7 +2657,10 @@ void Actor::UpdateActorAI() {
                 }
             }
             if (!(pActor->attributes & ACTOR_FLEEING)) {
-                if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE) {
+                if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE ||
+                    (pActor->monsterInfo.aiType == MONSTER_AI_WIMP && isMm6)) {
+                    if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP)
+                        v43 = pActor->monsterInfo.hp * 0.4;
                     if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL)
                         v43 = pActor->monsterInfo.hp * 0.2;
                     if (pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE)
