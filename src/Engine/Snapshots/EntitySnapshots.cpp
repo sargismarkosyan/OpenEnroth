@@ -43,6 +43,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Snapshots/CommonSnapshots.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Memory/MemSet.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/MapAccess.h"
@@ -367,6 +368,160 @@ void reconstruct(const TextureFrameData_MM7 &src, TextureFrameData *dst) {
         dst->flags |= FRAME_FIRST;
 }
 
+void reconstruct(const Character_MM6 &src, Character_MM7 *dst) {
+    static constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
+    static constexpr std::array<CharacterBuff, 12> buffs = {
+        CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_HASTE, CHARACTER_BUFF_SHIELD, CHARACTER_BUFF_STONESKIN,
+        CHARACTER_BUFF_LUCK, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED,
+        CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_ENDURANCE
+    };
+
+    memzero(dst);
+
+    if (src.classType >= classes.size() * 3 || src.sex > 1)
+        throw Exception("Invalid MM6 character, class {}, sex {}", src.classType, src.sex);
+
+    std::ranges::copy(src.conditions, dst->conditions.times.begin());
+    dst->experience = src.experience;
+    dst->name = src.name;
+    dst->sex = src.sex;
+    dst->classType = std::to_underlying(classes[src.classType / 3]) + src.classType % 3;
+    dst->currentFace = src.currentFace;
+    dst->might = src.stats[0];
+    dst->mightBonus = src.stats[1];
+    dst->intelligence = src.stats[2];
+    dst->intelligenceBonus = src.stats[3];
+    dst->personality = src.stats[4];
+    dst->personalityBonus = src.stats[5];
+    dst->endurance = src.stats[6];
+    dst->enduranceBonus = src.stats[7];
+    dst->speed = src.stats[8];
+    dst->speedBonus = src.stats[9];
+    dst->accuracy = src.stats[10];
+    dst->accuracyBonus = src.stats[11];
+    dst->luck = src.stats[12];
+    dst->luckBonus = src.stats[13];
+    dst->acModifier = src.acModifier;
+    dst->level = src.level;
+    dst->levelModifier = src.levelModifier;
+    dst->ageModifier = src.ageModifier;
+
+    for (size_t i = 0; i < src.activeSkills.size(); i++) {
+        Skill skill = i == 30 ? SKILL_LEARNING : static_cast<Skill>(i); // MM7 has more skills before learning.
+        dst->activeSkills[std::to_underlying(skill)] = src.activeSkills[i];
+    }
+    dst->achievedAwardsBits = src.achievedAwardsBits;
+    dst->haveSpell = src.haveSpell;
+    dst->pureMightUsed = src.essencesUsed[0];
+    dst->pureIntellectUsed = src.essencesUsed[1];
+    dst->purePersonalityUsed = src.essencesUsed[2];
+    dst->pureEnduranceUsed = src.essencesUsed[3];
+    dst->pureAccuracyUsed = src.essencesUsed[4];
+    dst->pureSpeedUsed = src.essencesUsed[5];
+    dst->pureLuckUsed = src.essencesUsed[6];
+
+    for (size_t i = 0; i < dst->inventoryItems.size(); i++)
+        reconstruct(src.inventoryItems[i], &dst->inventoryItems[i]);
+    dst->inventoryMatrix = src.inventoryMatrix;
+    dst->equipment = src.equipment;
+
+    dst->resFireBase = src.resistances[0];
+    dst->resFireBonus = src.resistances[1];
+    dst->resWaterBase = src.resistances[2];
+    dst->resWaterBonus = src.resistances[3];
+    dst->resAirBase = src.resistances[4];
+    dst->resAirBonus = src.resistances[5];
+    dst->resBodyBase = src.resistances[6];
+    dst->resBodyBonus = src.resistances[7];
+    dst->resMindBase = src.resistances[8];
+    dst->resMindBonus = src.resistances[9];
+
+    for (size_t i = 0; i < buffs.size(); i++)
+        dst->playerBuffs[std::to_underlying(buffs[i])] = src.characterBuffs[i];
+
+    dst->voiceId = src.currentFace;
+    dst->prevVoiceId = src.currentFace;
+    dst->prevFace = src.currentFace;
+    dst->timeToRecovery = src.timeToRecovery;
+    dst->skillPoints = src.skillPoints;
+    dst->health = src.health;
+    dst->mana = src.mana;
+    dst->birthYear = src.birthYear;
+    dst->lastOpenedSpellbookPage = src.lastOpenedSpellbookPage;
+    dst->quickSpell = src.quickSpell;
+    dst->playerEventBits = src.characterEventBits;
+    dst->portrait = std::to_underlying(PORTRAIT_NORMAL);
+    dst->installedBeacons = src.installedBeacons;
+    dst->numDivineInterventionCasts = src.numDivineInterventionCasts;
+    dst->numArmageddonCasts = src.numArmageddonCasts;
+}
+
+void reconstruct(const Party_MM6 &src, Party_MM7 *dst) {
+    static constexpr std::array<std::pair<int, PartyBuff>, 11> buffs = {{
+        {0, PARTY_BUFF_RESIST_FIRE},
+        {1, PARTY_BUFF_RESIST_WATER},
+        {2, PARTY_BUFF_RESIST_AIR},
+        {3, PARTY_BUFF_RESIST_MIND},
+        {4, PARTY_BUFF_RESIST_BODY},
+        {5, PARTY_BUFF_FEATHER_FALL},
+        {6, PARTY_BUFF_WATER_WALK},
+        {7, PARTY_BUFF_FLY},
+        {8, PARTY_BUFF_MM6_GUARDIAN_ANGEL},
+        {10, PARTY_BUFF_WIZARD_EYE},
+        {11, PARTY_BUFF_TORCHLIGHT}
+    }};
+
+    memzero(dst);
+
+    dst->partyHeight = src.partyHeight;
+    dst->defaultPartyHeight = src.defaultPartyHeight;
+    dst->eyeLevel = src.eyeLevel;
+    dst->defaultEyeLevel = src.defaultEyeLevel;
+    dst->radius = src.radius;
+    dst->yawGranularity = src.yawGranularity;
+    dst->walkSpeed = src.walkSpeed;
+    dst->yawRotationSpeed = src.yawRotationSpeed;
+    dst->jumpStrength = src.jumpStrength;
+    dst->timePlayed = src.timePlayed;
+    dst->lastRegenerationTime = src.lastRegenerationTime;
+    dst->position = src.position;
+    dst->viewYaw = src.viewYaw;
+    dst->viewPitch = src.viewPitch;
+    dst->fallSpeed = src.fallSpeed;
+    dst->savedFlightZ = src.savedFlightZ;
+    dst->fallStartZ = src.fallStartZ;
+    dst->flying = src.flying;
+    dst->currentYear = src.date[0];
+    dst->currentMonth = src.date[1];
+    dst->currentMonthWeek = src.date[2];
+    dst->currentDayOfMonth = src.date[3];
+    dst->currentHour = src.date[4];
+    dst->currentMinute = src.date[5];
+    dst->currentTimeSecond = src.date[6];
+    dst->numFoodRations = src.numFoodRations;
+    dst->numGold = src.numGold;
+    dst->numGoldInBank = src.numGoldInBank;
+    dst->numDeaths = src.numDeaths;
+    dst->numPrisonTerms = src.numPrisonTerms;
+    dst->numBountiesCollected = src.numBountiesCollected;
+    dst->daysPlayedWithoutRest = src.daysPlayedWithoutRest;
+    dst->questBits = src.questBits;
+    std::ranges::copy(src.autonoteBits, dst->autonoteBits.begin());
+    uint32_t artifacts = 0;
+    for (size_t i = 0; i < src.isArtifactGenerated.size(); i++)
+        artifacts |= static_cast<uint32_t>(src.isArtifactGenerated[i]) << i;
+    dst->artifactsGeneratedMm6 = artifacts;
+    dst->alignment = 1; // Neutral.
+
+    for (auto [index, buff] : buffs)
+        dst->partyBuffs[std::to_underlying(buff)] = src.partyBuffs[index];
+    for (size_t i = 0; i < src.characters.size(); i++)
+        reconstruct(src.characters[i], &dst->characters[i]);
+    for (size_t i = 0; i < src.hirelings.size(); i++)
+        reconstruct(src.hirelings[i], &dst->hirelings[i]);
+    reconstruct(src.pickedItem, &dst->pickedItem);
+}
+
 void snapshot(const Timer &src, Timer_MM7 *dst) {
     memzero(dst);
 
@@ -409,6 +564,26 @@ void snapshot(const NPCData &src, NPCData_MM7 *dst) {
     dst->evt_E = src.dialogue_5_evt_id;
     dst->evt_F = src.dialogue_6_evt_id;
     dst->sex = std::to_underlying(src.sex);
+    dst->hasUsedAbility = src.hasUsedAbility;
+    dst->newsTopic = src.newsTopic;
+}
+
+void reconstruct(const NPCData_MM6 &src, NPCData_MM7 *dst) {
+    memzero(dst);
+
+    dst->name = src.name;
+    dst->portraitId = src.portraitId;
+    dst->flags = src.flags;
+    dst->fame = src.fame;
+    dst->rep = src.rep;
+    dst->house = src.house;
+    dst->profession = src.profession;
+    dst->canJoin = src.canJoin;
+    dst->field_24 = src.field_20;
+    dst->evt_A = src.evt_A;
+    dst->evt_B = src.evt_B;
+    dst->evt_C = src.evt_C;
+    dst->sex = src.sex;
     dst->hasUsedAbility = src.hasUsedAbility;
     dst->newsTopic = src.newsTopic;
 }
@@ -470,6 +645,21 @@ void snapshot(const ActiveOverlayList &src, ActiveOverlayList_MM7 *dst) {
 
 void reconstruct(const ActiveOverlayList_MM7 &src, ActiveOverlayList *dst) {
     reconstruct(src.overlays, &dst->pOverlays);
+}
+
+void reconstruct(const Item_MM6 &src, Item_MM7 *dst) {
+    memzero(dst);
+
+    dst->itemId = src.itemId;
+    dst->standardEnchantmentOrPotionPower = src.standardEnchantment;
+    if (src.standardEnchantment == 14) // Poison, body resistance in MM7.
+        dst->standardEnchantmentOrPotionPower = std::to_underlying(ATTRIBUTE_RESIST_BODY) + 1;
+    dst->standardEnchantmentStrength = src.standardEnchantmentStrength;
+    dst->specialEnchantmentOrGoldAmount = src.specialEnchantmentOrGoldAmount;
+    dst->numCharges = src.numCharges;
+    dst->flags = src.flags;
+    dst->equippedSlot = src.equippedSlot;
+    dst->maxCharges = src.maxCharges;
 }
 
 void snapshot(const SpellBuff &src, SpellBuff_MM7 *dst) {
@@ -639,6 +829,11 @@ void snapshot(const Party &src, Party_MM7 *dst) {
 
     for (ItemId artifact : allSpawnableArtifacts())
         dst->isArtifactGenerated[std::to_underlying(artifact) - std::to_underlying(ITEM_FIRST_SPAWNABLE_ARTIFACT)] = src.isArtifactGenerated[artifact];
+    uint32_t artifactsMm6 = 0;
+    for (int i = 0; i < 30; i++)
+        if (src.isArtifactGenerated[static_cast<ItemId>(std::to_underlying(ITEM_FIRST_MM6_ARTIFACT) + i)])
+            artifactsMm6 |= 1u << i;
+    dst->artifactsGeneratedMm6 = artifactsMm6;
     snapshot(src._autonoteBits, &dst->autonoteBits, tags::reverseBits);
 
     dst->numArcomageWins = src.uNumArcomageWins;
@@ -761,6 +956,9 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
     dst->isArtifactGenerated.fill(false);
     for (ItemId artifact : allSpawnableArtifacts())
         dst->isArtifactGenerated[artifact] = src.isArtifactGenerated[std::to_underlying(artifact) - std::to_underlying(ITEM_FIRST_SPAWNABLE_ARTIFACT)];
+    for (int i = 0; i < 30; i++)
+        if (src.artifactsGeneratedMm6 >> i & 1)
+            dst->isArtifactGenerated[static_cast<ItemId>(std::to_underlying(ITEM_FIRST_MM6_ARTIFACT) + i)] = true;
     reconstruct(src.autonoteBits, &dst->_autonoteBits, tags::reverseBits);
 
     dst->uNumArcomageWins = src.numArcomageWins;

@@ -4,6 +4,8 @@
 #include <unordered_map>
 #include <string>
 #include <string_view>
+#include <algorithm>
+#include <optional>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -190,29 +192,77 @@ void saveCurrentMapDelta() {
     pMapDeltas[deltaFileNameForMap(currentMapName)] = lod::encodeCompressedDataMm7(uncompressed);
 }
 
-bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRestorePartyPosition) {
-    *outRestorePartyPosition = false;
-    std::string path = fmt::format("saves/{}", fileName);
-    if (!ufs->exists(path)) {
-        pAudioPlayer->playUISound(SOUND_error);
-        MM_WARNING("loadMm6Game: '{}' doesn't exist", fileName);
-        return false;
+/**
+ * Loads the party and the people from a save of the original MM6.
+ *
+ * @param reader                        Save to read.
+ * @return                              Reputation of the party.
+ * @throws Exception                    If the save is damaged.
+ */
+static int loadOriginalMm6Party(const LodReader &reader) {
+    auto original = std::make_unique<Party_MM6>();
+    deserialize(reader.read("party.bin"), original.get());
+    std::array<NPCData_MM6, 400> people;
+    deserialize(reader.read("npcdata.bin"), &people);
+
+    std::vector<std::string> maps; // Beacons store the index of a map in games.lod.
+    for (const std::string &name : pGames_LOD->ls())
+        if (name.ends_with(".blv") || name.ends_with(".odm"))
+            maps.push_back(name);
+    std::ranges::sort(maps);
+
+    auto converted = std::make_unique<Party_MM7>();
+    reconstruct(*original, converted.get());
+    for (Character_MM7 &character : converted->characters)
+        for (LloydBeacon_MM7 &beacon : character.installedBeacons)
+            if (beacon.beaconTime != 0)
+                beacon.mapIndexInGamesLod = std::to_underlying(pMapTable->GetMapInfo(maps.at(beacon.mapIndexInGamesLod)));
+    reconstruct(*converted, pParty);
+
+    for (int i = 0; i < pParty->pCharacters.size(); i++) {
+        for (int j = 0; j < pParty->pCharacters[i].vBeacons.size(); j++) {
+            if (!pParty->pCharacters[i].vBeacons[j])
+                continue;
+            std::string picture = fmt::format("lloyd{}{}.pcx", i + 1, j + 1);
+            pParty->pCharacters[i].vBeacons[j]->image = GraphicsImage::Create(
+                reader.exists(picture) ? pcx::decode(reader.read(picture)) : RgbaImage::solid(colorTable.Black, 92, 68));
+        }
     }
 
-    Blob raw = Blob::copy(ufs->read(path));
-    engine->_lastLoadedSaveFileName = fileName;
-    engine->_messageQueue->clearAll();
-    CastSpellInfoHelpers::clearSpellQueue();
-    current_character_screen_window = WINDOW_CHARACTER_STATS;
-    mouse->pickedItemOffset = {};
+    pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
+    for (size_t i = 1; i < std::min<size_t>(people.size(), pNPCStats->uNumNewNPCs); i++) {
+        NPCData_MM7 person;
+        reconstruct(people[i], &person);
+        reconstruct(person, &pNPCStats->pNPCData[i]);
+        pNPCStats->pNPCData[i].name = pNPCStats->pNPCUnicNames[i];
+    }
 
+    for (size_t i = 0; i < pParty->pHirelings.size(); i++) {
+        NPCData &hireling = pParty->pHirelings[i];
+        if (hireling.name.empty())
+            continue;
+        // Saves have no names, only their addresses in the memory of the original.
+        auto pos = std::ranges::find(people, original->hirelings[i].name.value, [] (const NPCData_MM6 &person) { return person.name.value; });
+        bool isKnown = pos != people.end() && pos - people.begin() < pNPCStats->uNumNewNPCs;
+        hireling.name = isKnown ? pNPCStats->pNPCUnicNames[pos - people.begin()] : pNPCStats->randomPersonMm6(hireling.sex).name;
+    }
+    pParty->pHireling1Name = pParty->pHirelings[0].name;
+    pParty->pHireling2Name = pParty->pHirelings[1].name;
+    pMapDeltas.clear();
+    return original->reputation;
+}
+
+bool loadMm6Game(std::string_view fileName, std::string *outMapName, std::optional<int> *outReputation) {
     try {
+        Blob raw = Blob::copy(ufs->read(fmt::format("saves/{}", fileName)));
         LodReader reader(Blob::share(raw), LOD_ALLOW_DUPLICATES);
-        if (reader.exists("npcgroup.bin")) {
-            // OpenEnroth-created MM6 save (SaveGame_MM7 container format).
+        SaveGameHeader header;
+
+        if (reader.exists("npcgroup.bin")) { // Only our saves have it.
             SaveGame state;
             deserialize(raw, &state, tags::via<SaveGame_MM7>);
 
+            header = state.header;
             *pParty = std::move(state.party);
             *gameTimer = std::move(state.eventTimer);
             *pActiveOverlayList = std::move(state.overlays);
@@ -220,49 +270,36 @@ bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRe
             pNPCStats->pGroups = std::move(state.npcGroups);
             pMapDeltas = std::move(state.mapDeltas);
             setNPCNamesOnLoad();
+            *outReputation = std::nullopt;
+        } else {
+            SaveGameLite state;
+            deserialize(raw, &state, tags::via<SaveGameLite_MM7>);
 
-            gameTimer->setPaused(true);
-            gameTimer->setTurnBased(false);
-            pParty->bTurnBasedModeOn = false;
-            pParty->setActiveCharacterIndex(-1);
-            pParty->setActiveToFirstCanAct();
-
-            if (!state.header.locationName.empty()) {
-                size_t dot = state.header.locationName.rfind('.');
-                *outMapName = dot == std::string::npos ? state.header.locationName : state.header.locationName.substr(0, dot);
-            }
-            *outRestorePartyPosition = true;
-            MM_INFO("Loaded OpenEnroth MM6 save '{}': map '{}', {} map deltas.", fileName, *outMapName, pMapDeltas.size());
-            return true;
+            header = state.header;
+            *outReputation = loadOriginalMm6Party(reader);
+            *pActiveOverlayList = ActiveOverlayList();
         }
-    } catch (const std::exception &e) {
-        MM_WARNING("loadMm6Game: full deserialize failed for '{}', falling back to header: {}", fileName, e.what());
-    }
 
-    // Vanilla / GrayFace MM6 save: restore map name and playing time from header.bin.
-    try {
-        SaveGameLite save;
-        deserialize(raw, &save, tags::via<SaveGameLite_MM7>);
-        if (!save.header.locationName.empty()) {
-            size_t dot = save.header.locationName.rfind('.');
-            *outMapName = dot == std::string::npos ? save.header.locationName : save.header.locationName.substr(0, dot);
-        }
-        pMapDeltas.clear();
-        pParty->GetPlayingTime() = save.header.playingTime;
-        CivilTime civil = save.header.playingTime.toCivilTime();
-        pParty->uCurrentTimeSecond = civil.second;
-        pParty->uCurrentMinute = civil.minute;
-        pParty->uCurrentHour = civil.hour;
-        pParty->uCurrentMonthWeek = civil.week - 1;
-        pParty->uCurrentDayOfMonth = civil.day - 1;
-        pParty->uCurrentMonth = civil.month - 1;
-        pParty->uCurrentYear = civil.year;
-        MM_INFO("Loaded vanilla MM6 save header '{}': map '{}'.", fileName, *outMapName);
-        return true;
+        if (!header.locationName.empty()) // Empty in saves of early MM6 mode builds.
+            *outMapName = header.locationName.substr(0, header.locationName.rfind('.'));
     } catch (const std::exception &e) {
-        MM_WARNING("loadMm6Game: failed to read '{}': {}", fileName, e.what());
+        pAudioPlayer->playUISound(SOUND_error);
+        MM_WARNING("Can't load '{}': {}", fileName, e.what());
         return false;
     }
+
+    engine->_lastLoadedSaveFileName = fileName;
+    engine->_messageQueue->clearAll();
+    CastSpellInfoHelpers::clearSpellQueue();
+    current_character_screen_window = WINDOW_CHARACTER_STATS;
+    mouse->pickedItemOffset = {};
+    gameTimer->setPaused(true);
+    gameTimer->setTurnBased(false);
+    pParty->bTurnBasedModeOn = false;
+    pParty->setActiveCharacterIndex(-1);
+    pParty->setActiveToFirstCanAct();
+    MM_INFO("Loaded '{}': map '{}', {} map deltas.", fileName, *outMapName, pMapDeltas.size());
+    return true;
 }
 
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title) {
