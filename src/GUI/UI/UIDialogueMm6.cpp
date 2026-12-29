@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "Engine/ArenaEnumFunctions.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
@@ -14,8 +15,10 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
@@ -26,6 +29,7 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 
+#include "Utility/Segment.h"
 #include "Utility/String/Format.h"
 
 /**
@@ -46,6 +50,8 @@ static constexpr int EVENT_FIRST_TEACHER = 200;
 static constexpr int EVENT_LAST_TEACHER = 259;
 static constexpr int EVENT_FIRST_GUILD = 381;
 static constexpr int EVENT_LAST_GUILD = 397;
+static constexpr int EVENT_BOUNTY = 399;
+static constexpr int EVENT_ARENA = 400;
 
 static constexpr int MONTHS_SINCE_START = 12 * 1165; // Months until the year MM6 starts in.
 
@@ -61,6 +67,7 @@ struct Mm6Offer {
 static int openOfferEvent = 0; // Teacher or guild whose offer is shown.
 static bool isHireOfferOpen = false;
 static bool isBenefitShown = false;
+static bool isArenaChoiceOpen = false;
 static bool isPersuaded = false; // Begging, a bribe or a threat has just worked.
 
 /**
@@ -470,6 +477,71 @@ static void askForLostItem() {
     pParty->setHoldingItem(item);
 }
 
+static HouseId townHallSlot(HouseId townHall) {
+    return static_cast<HouseId>(std::to_underlying(HOUSE_FIRST_TOWN_HALL) + std::to_underlying(townHall) - 89);
+}
+
+static MonsterId randomBounty() {
+    static constexpr std::array<Segment<int>, 5> EXCLUDED = {{{88, 90}, {103, 105}, {121, 126}, {133, 135}, {148, 150}}};
+
+    int id;
+    do {
+        id = grng->randomInSegment(1, 171);
+    } while (std::ranges::any_of(EXCLUDED, [&](Segment<int> range) { return range.contains(id); }));
+    return static_cast<MonsterId>(id);
+}
+
+/**
+ * Names the monster of the month, or pays for it once it's dead.
+ */
+static void askForBounty() {
+    HouseId slot = townHallSlot(window_SpeakInHouse->houseId());
+    MonsterId &monster = pParty->monster_id_for_hunting[slot];
+    bool &isKilled = pParty->monster_for_hunting_killed[slot];
+    if (pParty->PartyTimes.bountyHuntNextGenTime[slot] < pParty->GetPlayingTime()) {
+        pParty->PartyTimes.bountyHuntNextGenTime[slot] = Time::fromMonths(pParty->GetPlayingTime().toMonths() + 1);
+        monster = randomBounty();
+        isKilled = false;
+    }
+
+    if (monster == MONSTER_INVALID) {
+        current_npc_text = npcText(370);
+        return;
+    }
+
+    const MonsterInfo &info = pMonsterStats->infos[monster];
+    std::string name = fmt::format("{::}{}{::}", colorTable.PaleCanary.tag(), info.name, colorTable.White.tag());
+    current_npc_text = fmt::sprintf(npcText(isKilled ? 369 : 368), name, 100 * info.level); // NOLINT: not std::sprintf.
+    if (!isKilled)
+        return;
+
+    pParty->partyFindsGold(100 * info.level, GOLD_RECEIVE_SHARE);
+    for (Character &character : pParty->pCharacters)
+        character._achievedAwardsBits.set(static_cast<AwardId>(81));
+    currentLocationInfo().reputation += info.level;
+    pParty->uNumBountiesCollected++;
+    monster = MONSTER_INVALID;
+    isKilled = false;
+}
+
+static void talkToArenaMaster() {
+    switch (arenaMainDialogue()) {
+    case DIALOGUE_ARENA_WELCOME:
+        isArenaChoiceOpen = true;
+        current_npc_text = localization->str(LSTR_WELCOME_TO_THE_ARENA_OF_LIFE_AND_DEATH);
+        break;
+    case DIALOGUE_ARENA_REWARD:
+        current_npc_text = localization->format(LSTR_CONGRATULATIONS_ON_YOUR_WIN_HERES_YOUR, gold_transaction_amount);
+        break;
+    case DIALOGUE_ARENA_ALREADY_WON:
+        current_npc_text = localization->str(LSTR_YOU_ALREADY_WON_THIS_TRIP_TO_THE_ARENA);
+        break;
+    default:
+        current_npc_text = localization->str(LSTR_GET_BACK_IN_THERE_YOU_WIMPS);
+        break;
+    }
+}
+
 static void selectEvent(int eventId) {
     if (isTeacher(eventId)) {
         openOfferEvent = eventId;
@@ -481,9 +553,13 @@ static void selectEvent(int eventId) {
         askForPilgrimage();
     } else if (eventId == EVENT_LOST_ITEMS) {
         askForLostItem();
+    } else if (eventId == EVENT_BOUNTY) {
+        askForBounty();
+    } else if (eventId == EVENT_ARENA) {
+        talkToArenaMaster();
     } else {
         current_npc_text.clear();
-        runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId)); // TODO(sargism): The arena, events 399 and 400.
+        runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId));
     }
 }
 
@@ -491,6 +567,7 @@ static void closeOffer() {
     openOfferEvent = 0;
     isHireOfferOpen = false;
     isBenefitShown = false;
+    isArenaChoiceOpen = false;
 }
 
 static void takeOffer(NPCData *npc) {
@@ -521,7 +598,7 @@ void resetMm6Conversation() {
 }
 
 bool isMm6OfferOpen() {
-    return openOfferEvent || isHireOfferOpen;
+    return openOfferEvent || isHireOfferOpen || isArenaChoiceOpen;
 }
 
 std::vector<DialogueId> mm6DialogueOptions(NPCData *npc, bool isStranger) {
@@ -529,6 +606,8 @@ std::vector<DialogueId> mm6DialogueOptions(NPCData *npc, bool isStranger) {
         return {isTeacher(openOfferEvent) ? DIALOGUE_MASTERY_TEACHER_LEARN : DIALOGUE_MAGIC_GUILD_JOIN};
     if (isHireOfferOpen)
         return {DIALOGUE_PROFESSION_DETAILS, DIALOGUE_HIRE_FIRE};
+    if (isArenaChoiceOpen)
+        return {DIALOGUE_ARENA_SELECT_PAGE, DIALOGUE_ARENA_SELECT_SQUIRE, DIALOGUE_ARENA_SELECT_KNIGHT, DIALOGUE_ARENA_SELECT_LORD};
 
     if (isStranger && !npc->Hired()) {
         if (isFameTooLow(npc))
@@ -631,6 +710,12 @@ void selectMm6DialogueOption(DialogueId option, NPCData *npc) {
     case DIALOGUE_MASTERY_TEACHER_LEARN:
     case DIALOGUE_MAGIC_GUILD_JOIN:
         takeOffer(npc);
+        break;
+    case DIALOGUE_ARENA_SELECT_PAGE:
+    case DIALOGUE_ARENA_SELECT_SQUIRE:
+    case DIALOGUE_ARENA_SELECT_KNIGHT:
+    case DIALOGUE_ARENA_SELECT_LORD:
+        prepareArenaFight(arenaLevelForDialogue(option));
         break;
     default:
         assert(false);

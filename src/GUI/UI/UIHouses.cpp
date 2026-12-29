@@ -438,13 +438,23 @@ static constexpr IndexedArray<const char *, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_M
     {HOUSE_TYPE_MIRRORED_PATH_GUILD,   "MAGSHELF"}
 }};
 
+/**
+ * @param house                         600 for the good ending and 601 for the bad one, `hive.evt` enters them like houses.
+ * @return                              Always false, there is no house to enter.
+ */
+static bool finishGameMm6(int house) {
+    if (house == 600 || house == 601)
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, house == 600, 0);
+    return false;
+}
+
 bool enterHouse(HouseId uHouseID) {
     engine->_statusBar->clearAll();
     engine->_messageQueue->clear();
 
     bool isMm6 = engine->resources()->isMm6();
     if (isMm6 && !houseTable.indices().contains(uHouseID))
-        return false; // TODO(sargism): Houses from 600 are the endings of the game.
+        return finishGameMm6(std::to_underlying(uHouseID));
 
     if (uHouseID == HOUSE_THRONEROOM_WIN_GOOD || uHouseID == HOUSE_THRONEROOM_WIN_EVIL) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, 0, 0);
@@ -494,7 +504,18 @@ bool enterHouse(HouseId uHouseID) {
     }
 
     uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
-    if (!isMm6 && houseRoom(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) { // going to jail
+    if (isMm6 && houseRoom(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && currentLocationInfo().reputation <= -1000) {
+        uHouseID = static_cast<HouseId>(167); // Jail.
+        uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
+        pParty->GetPlayingTime() += Duration::fromYears(1);
+        pParty->last_regenerated = pParty->GetPlayingTime(); // No regeneration over the skipped year.
+        ++pParty->uNumPrisonTerms;
+        currentLocationInfo().reputation = 0;
+        for (Character &player : pParty->pCharacters) {
+            player.timeToRecovery = 0_ticks;
+            player.giveAward(static_cast<AwardId>(83));
+        }
+    } else if (!isMm6 && houseRoom(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) { // going to jail
         uHouseID = HOUSE_JAIL;
         uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
         restAndHeal(Duration::fromYears(1));
@@ -758,7 +779,7 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    if (engine->resources()->isMm6()) { // TODO(sargism): Jail.
+    if (engine->resources()->isMm6()) {
         switch (houseTable[houseId].uType) {
           case HOUSE_TYPE_WEAPON_SHOP:
           case HOUSE_TYPE_ARMOR_SHOP:

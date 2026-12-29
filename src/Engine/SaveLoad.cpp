@@ -311,9 +311,9 @@ std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title) {
     bool isMm6 = engine->resources()->isMm6();
     assert(isAutoSave || !title.empty());
-    assert(isMm6 || engine->_currentLoadedMapId != MAP_ARENA || isAutoSave); // No manual saves in Arena.
+    assert(!isInArena() || isAutoSave); // No manual saves in Arena.
 
-    if (!isMm6 && engine->_currentLoadedMapId == MAP_ARENA)
+    if (isInArena())
         return {};
 
     auto [header, blob] = createSaveData(resetWorld, title);
@@ -344,7 +344,7 @@ void autoSave() {
 }
 
 void doSavegame(std::string fileName, std::string_view title) {
-    assert(engine->resources()->isMm6() || engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
+    assert(!isInArena()); // Not Arena.
 
     if (fileName.empty()) {
         for (int i = 0;; i++) { // New save, pick the first free numbered name.
@@ -380,8 +380,12 @@ void saveNewGame() {
     saveGame(true, true, fmt::format("saves/{}", currentAutosaveFileName()), localization->str(LSTR_AUTOSAVE));
 }
 
+bool isInArena() {
+    return engine->resources()->isMm6() ? engine->_mm6MapId == MapId(52) : engine->_currentLoadedMapId == MAP_ARENA;
+}
+
 void quickSaveGame() {
-    assert(engine->resources()->isMm6() || engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
+    assert(!isInArena()); // Not Arena.
 
     engine->config->gameplay.QuickSavesCount.cycleIncrement();
     saveGame(false, false, fmt::format("saves/{}", getCurrentQuickSave()), localization->str(LSTR_QUICKSAVE));

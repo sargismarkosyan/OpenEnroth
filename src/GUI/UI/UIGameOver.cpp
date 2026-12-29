@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Timer.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -16,7 +17,11 @@ GUIWindow_GameOver::GUIWindow_GameOver(UIMessageType releaseEvent) : GUIWindow(W
     prev_screen_type = current_screen_type;
     current_screen_type = SCREEN_GAMEOVER_WINDOW;
     GameOver_Setup();
-    _winnerCert = CreateWinnerCertificate();
+    _winnerCert = CreateWinnerCertificate(releaseEvent == UIMSG_OnGameOverWindowClose);
+    if (engine->resources()->isMm6()) {
+        _showPopUp = true;
+        return;
+    }
     this->sHint = fmt::format(
         "{}\n \n{}\n \n{}",
         localization->str(LSTR_CONGRATULATIONS_ADVENTURER),
@@ -30,7 +35,7 @@ void GUIWindow_GameOver::Update() {
     render->DrawQuad2D(_winnerCert, {0, 0});
 
     // draw pop up box
-    if (_showPopUp) {
+    if (_showPopUp && !sHint.empty()) {
         Recti popupRect(120, 140, 400, 100);
         DrawMessageBox(popupRect, fmt::format("{}\n \n{}", sHint, localization->str(LSTR_PRESS_ESCAPE)));
     }

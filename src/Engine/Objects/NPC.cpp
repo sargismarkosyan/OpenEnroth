@@ -10,6 +10,7 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/MapEnumFunctions.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
 
@@ -102,6 +103,20 @@ const std::string &GetProfessionActionText(NpcProfession prof) {
     }
 }
 
+/**
+ * Puts a spell on all characters, as strong as MM6 companions cast it.
+ *
+ * @param spell                         MM6 id of the spell.
+ * @param buff                          What the spell gives.
+ */
+static void blessPartyMm6(SpellId spell, CharacterBuff buff) {
+    for (int i = 0; i < pParty->pCharacters.size(); i++) {
+        pParty->pCharacters[i].pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromHours(2), MASTERY_MASTER, 5, 0, 0);
+        engine->spell_fx_renedrer->SetPlayerBuffAnim(spell, i);
+    }
+    pAudioPlayer->playSpellSound(spell, false, SOUND_MODE_UI);
+}
+
 //----- (004BB756) --------------------------------------------------------
 int UseNPCSkill(NpcProfession profession, int id) {
     switch (profession) {
@@ -175,15 +190,27 @@ int UseNPCSkill(NpcProfession profession, int id) {
         } break;
 
         case NPC_PROFESSION_GATE_MASTER: {
-            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-            engine->_messageQueue->addMessageNextFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pParty->pCharacters.size() + id).packed(), 0);
+            if (engine->resources()->isMm6()) {
+                engine->_messageQueue->addMessageNextFrame(UIMSG_OnCastTownPortal, 0, 0);
+            } else {
+                engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+                engine->_messageQueue->addMessageNextFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pParty->pCharacters.size() + id).packed(), 0);
+            }
         } break;
 
         case NPC_PROFESSION_CHAPLAIN:
-            pushNPCSpell(SPELL_SPIRIT_BLESS);
+            if (engine->resources()->isMm6()) {
+                blessPartyMm6(SPELL_MM6_BLESS, CHARACTER_BUFF_BLESS);
+            } else {
+                pushNPCSpell(SPELL_SPIRIT_BLESS);
+            }
             break;
         case NPC_PROFESSION_PIPER:
-            pushNPCSpell(SPELL_SPIRIT_HEROISM);
+            if (engine->resources()->isMm6()) {
+                blessPartyMm6(SPELL_MM6_HEROISM, CHARACTER_BUFF_HEROISM);
+            } else {
+                pushNPCSpell(SPELL_SPIRIT_HEROISM);
+            }
             break;
         case NPC_PROFESSION_FALLEN_WIZARD:
             pushNPCSpell(SPELL_LIGHT_HOUR_OF_POWER);

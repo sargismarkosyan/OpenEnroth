@@ -63,6 +63,11 @@ void autoSave();
 void doSavegame(std::string fileName, std::string_view title);
 void saveNewGame();
 
+/**
+ * @return                              Whether the party is in the arena, where the game can't be saved.
+ */
+bool isInArena();
+
 void quickSaveGame();
 void quickLoadGame();
 std::string getCurrentQuickSave();

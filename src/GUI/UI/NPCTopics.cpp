@@ -20,6 +20,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Evt/Processor.h"
@@ -263,7 +264,8 @@ DialogueId arenaMainDialogue() {
     } else {
         teleportPartyToArena();
         pAudioPlayer->playUISound(SOUND_51heroism03);
-        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+        if (!engine->resources()->isMm6())
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
         return DIALOGUE_NULL;
     }
 }
@@ -275,31 +277,42 @@ void prepareArenaFight(ArenaLevel level) {
     pParty->arenaState = ARENA_STATE_FIGHTING;
     pParty->arenaLevel = level;
 
-    // TODO(pskelton): This doesnt work properly and we dont want draw calls here
-    render->BeginScene3D();
-    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-        pIndoor->Draw();
-    } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-        pOutdoor->Draw();
+    bool isMm6 = engine->resources()->isMm6();
+    if (!isMm6) {
+        // TODO(pskelton): This doesnt work properly and we dont want draw calls here
+        render->BeginScene3D();
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+            pIndoor->Draw();
+        } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+            pOutdoor->Draw();
+        }
+        render->DoRenderBillboards_D3D();
+        engine->draw_debug_outlines();
+        engine->spell_fx_renedrer->RenderSpecialEffects();
+        render->BeginScene2D();
+        pDialogueWindow->DrawDialoguePanel(localization->str(LSTR_PLEASE_WAIT_WHILE_I_SUMMON_THE_MONSTERS));
+        render->Present();
     }
-    render->DoRenderBillboards_D3D();
-    engine->draw_debug_outlines();
-    engine->spell_fx_renedrer->RenderSpecialEffects();
-    render->BeginScene2D();
-    pDialogueWindow->DrawDialoguePanel(localization->str(LSTR_PLEASE_WAIT_WHILE_I_SUMMON_THE_MONSTERS));
-    render->Present();
 
     teleportPartyToArena();
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 
     int characterMaxLevel = std::ranges::max(pParty->pCharacters | std::views::transform(&Character::GetActualLevel));
-    int monsterMinLevel = std::clamp(characterMaxLevel / 2, 2, 100);
-    int monsterMaxLevel = std::clamp(static_cast<int>(characterMaxLevel * monsterLevelMultiplierForArenaLevel(level)), 2, 100);
+    int lowestLevel = isMm6 ? 1 : 2;
+    int monsterMinLevel = std::clamp(isMm6 && level == ARENA_LEVEL_LORD ? characterMaxLevel : characterMaxLevel / 2, lowestLevel, 100);
+    int monsterMaxLevel = std::clamp(static_cast<int>(characterMaxLevel * monsterLevelMultiplierForArenaLevel(level)), lowestLevel, 100);
 
     std::vector<MonsterId> candidateIds;
-    for (MonsterId i : allArenaMonsters())
-        if (pMonsterStats->infos[i].level >= monsterMinLevel && pMonsterStats->infos[i].level <= monsterMaxLevel)
-            candidateIds.push_back(i);
+    auto addCandidate = [&](MonsterId id) {
+        if (pMonsterStats->infos[id].level >= monsterMinLevel && pMonsterStats->infos[id].level <= monsterMaxLevel)
+            candidateIds.push_back(id);
+    };
+    if (isMm6) {
+        for (int i = 1; i <= 171; i++) // The two monsters after these are left out.
+            addCandidate(static_cast<MonsterId>(i));
+    } else {
+        std::ranges::for_each(allArenaMonsters(), addCandidate);
+    }
     assert(!candidateIds.empty());
 
     int maxIdsNum = std::min(6, static_cast<int>(candidateIds.size()));

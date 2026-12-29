@@ -141,6 +141,8 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     }
     CastSpellInfoHelpers::clearSpellQueue();
     attackList.clear();
+    pParty->arenaState = ARENA_STATE_INITIAL;
+    pParty->arenaLevel = ARENA_LEVEL_INVALID;
     pActors.clear();
     pSpriteObjects.clear();
     pStationaryLightsStack->uNumLightsActive = 0;
