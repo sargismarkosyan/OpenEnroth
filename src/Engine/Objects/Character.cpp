@@ -923,6 +923,15 @@ int Character::GetPerception() const {
 //----- (004912B0) --------------------------------------------------------
 int Character::GetDisarmTrap() const {
     CombinedSkillValue val = getActualSkillValue(SKILL_TRAP_DISARM);
+    if (engine->resources()->isMm6()) { // From MM6.exe 0x4853E0, helpers don't count for the doubling by items.
+        int ownLevel = pActiveSkills[SKILL_TRAP_DISARM].level();
+        int helpersLevel = val.level() - GetItemsBonus(ATTRIBUTE_SKILL_TRAP_DISARM) - ownLevel;
+        for (bool isDoubled : {wearsItem(ITEM_MM6_ARTIFACT_PENDRAGON), wearsItem(ITEM_MM6_ARTIFACT_HADES), wearsEnchantedItem(ITEM_ENCHANTMENT_OF_THIEVERY)})
+            if (isDoubled)
+                ownLevel *= 2;
+        return (ownLevel + helpersLevel) * GetMultiplierForSkillLevel(SKILL_TRAP_DISARM, 2, 3, 4, 4);
+    }
+
     int multiplier =
         GetMultiplierForSkillLevel(SKILL_TRAP_DISARM, 1, 2, 3, 5);
 
@@ -4234,6 +4243,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (playerPtr->wearsItem(ITEM_ARTIFACT_GOVERNORS_ARMOR))
                     shielded = true;
                 if (playerPtr->wearsItem(ITEM_RELIC_KELEBRIM))
+                    shielded = true;
+                if (playerPtr->wearsItem(ITEM_MM6_ARTIFACT_VALERIA) || playerPtr->wearsItem(ITEM_MM6_ARTIFACT_AEGIS))
                     shielded = true;
                 if (playerPtr->wearsItem(ITEM_ARTIFACT_ELFBANE))
                     shielded = true;
