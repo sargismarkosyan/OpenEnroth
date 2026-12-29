@@ -32,6 +32,11 @@ class GUIWindow_Temple : public GUIWindow_House {
      */
     bool isEvilTemple() const;
 
+    /**
+     * @return                          Whether this is the MM6 Temple of Baa, which can't raise the dead.
+     */
+    bool isBaaTemple() const;
+
  private:
     std::vector<int> _templeSpellCounter;
 };

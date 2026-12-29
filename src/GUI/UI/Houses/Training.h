@@ -21,6 +21,11 @@ class GUIWindow_Training : public GUIWindow_House {
     void mainDialogue();
     void trainDialogue();
 
+    /**
+     * @return                          Level up to which this hall trains characters.
+     */
+    int maxLevel() const;
+
  private:
     std::vector<int> _charactersTrainedLevels;
 };

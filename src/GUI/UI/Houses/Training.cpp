@@ -9,11 +9,13 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Localization.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 
 static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL, HOUSE_LAST_TRAINING_HALL> trainingHallMaxLevels = {
     {HOUSE_TRAINING_HALL_EMERALD_ISLAND, 5},
@@ -28,6 +30,19 @@ static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL, HOUSE_LAST_TRAININ
     {HOUSE_TRAINING_HALL_STONE_CITY, 100},
 };
 
+static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL_MM6, HOUSE_LAST_TRAINING_HALL_MM6> trainingHallMaxLevelsMm6 = { // 0x4C3E80 in MM6.exe.
+    {static_cast<HouseId>(79), 15},
+    {static_cast<HouseId>(80), 60},
+    {static_cast<HouseId>(81), 40},
+    {static_cast<HouseId>(82), std::numeric_limits<int>::max()}, // no limit
+    {static_cast<HouseId>(83), 20},
+    {static_cast<HouseId>(84), 100},
+    {static_cast<HouseId>(85), 200},
+    {static_cast<HouseId>(86), 30},
+    {static_cast<HouseId>(87), 80},
+    {static_cast<HouseId>(88), 50},
+};
+
 void GUIWindow_Training::mainDialogue() {
     if (!checkIfPlayerCanInteract())
         return;
@@ -36,13 +51,24 @@ void GUIWindow_Training::mainDialogue() {
     uint64_t expForNextLevel = 1000ull * pParty->activeCharacter().uLevel * (pParty->activeCharacter().uLevel + 1) / 2;
     std::string trainText = "";
 
-    if (pParty->activeCharacter().uLevel >= trainingHallMaxLevels[houseId()]) {
+    if (pParty->activeCharacter().uLevel >= maxLevel()) {
         trainText = fmt::format("{}\n \n{}", localization->str(LSTR_WITH_YOUR_SKILLS_YOU_SHOULD_BE_WORKING), localization->str(LSTR_SORRY_BUT_WE_ARE_UNABLE_TO_TRAIN_YOU));
     } else if (pParty->activeCharacter().experience < expForNextLevel) {
         uint64_t expDelta = expForNextLevel - pParty->activeCharacter().experience;
         trainText = localization->format(LSTR_YOU_NEED_D_MORE_EXPERIENCE_TO_TRAIN_TO, expDelta, pParty->activeCharacter().uLevel + 1);
     } else {
         trainText = localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, pParty->activeCharacter().uLevel + 1, pPrice);
+    }
+
+    if (engine->resources()->isMm6()) {
+        Recti window = this->frameRect;
+        window.x = SIDE_TEXT_BOX_POS_X;
+        window.w = SIDE_TEXT_BOX_WIDTH;
+        GUIButton *button = pDialogueWindow->GetControl(pDialogueWindow->pStartingPosActiveItem);
+        button->rect.h = assets->pFontArrus->CalcTextHeight(trainText, window.w, 0);
+        button->rect.y = (212 - button->rect.h) / 2 + 101;
+        DrawTitleText(assets->pFontArrus.get(), 0, button->rect.y, colorTable.Sunflower, trainText, 3, window);
+        return;
     }
 
     std::vector<std::string> optionsText = {trainText, localization->str(LSTR_LEARN_SKILLS)};
@@ -59,7 +85,7 @@ void GUIWindow_Training::trainDialogue() {
         return;
     }
 
-    if (pParty->activeCharacter().uLevel < trainingHallMaxLevels[houseId()]) {
+    if (pParty->activeCharacter().uLevel < maxLevel()) {
         if (pParty->activeCharacter().experience >= expForNextLevel) {
             if (pParty->GetGold() >= pPrice) {
                 pParty->TakeGold(pPrice);
@@ -71,9 +97,10 @@ void GUIWindow_Training::trainDialogue() {
                 int maxLevelStepsBefore = *std::max_element(_charactersTrainedLevels.begin(), _charactersTrainedLevels.end());
                 _charactersTrainedLevels[pParty->activeCharacterIndex()]++;
                 int maxLevelStepsAfter = *std::max_element(_charactersTrainedLevels.begin(), _charactersTrainedLevels.end());
-                if (maxLevelStepsAfter > maxLevelStepsBefore) {
+                bool isMm6 = engine->resources()->isMm6();
+                if (isMm6 ? maxLevelStepsBefore == 0 : maxLevelStepsAfter > maxLevelStepsBefore) { // In MM6 only the first training of a visit takes time.
                     Duration trainingTime = timeUntilDawn() + Duration::fromHours(4);
-                    if (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON)
+                    if (!isMm6 && (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON))
                         trainingTime += Duration::fromHours(12);
                     restAndHeal(trainingTime + Duration::fromDays(7));
                     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
@@ -135,6 +162,8 @@ void GUIWindow_Training::houseSpecificDialogue() {
 std::vector<DialogueId> GUIWindow_Training::listDialogueOptions() {
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
+        if (engine->resources()->isMm6())
+            return {DIALOGUE_TRAINING_HALL_TRAIN};
         return {DIALOGUE_TRAINING_HALL_TRAIN, DIALOGUE_LEARN_SKILLS};
       case DIALOGUE_LEARN_SKILLS:
         return {DIALOGUE_LEARN_ARMSMASTER, DIALOGUE_LEARN_BODYBUILDING};
@@ -153,4 +182,8 @@ void GUIWindow_Training::updateDialogueOnEscape() {
         return;
     }
     _currentDialogue = DIALOGUE_MAIN;
+}
+
+int GUIWindow_Training::maxLevel() const {
+    return engine->resources()->isMm6() ? trainingHallMaxLevelsMm6[houseId()] : trainingHallMaxLevels[houseId()];
 }
