@@ -5,9 +5,11 @@
 #include <memory>
 #include "Engine/Objects/Item.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h" // Add this include at the top of the file
 #include "Engine/mm7_data.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 static int roundIntDown(int a, int b) {
     return a - a % b;
@@ -25,6 +27,10 @@ int itemOffset(int dimension) {
 
     assert(-9 <= offset && offset <= 9);
     return offset;
+}
+
+Pointi packGridTopLeft() {
+    return engine->resources()->isMm6() ? Pointi(8, 8) : Pointi(14, 17);
 }
 
 Pointi mapToInventoryGrid(Pointi mousePos, Pointi inventoryTopLeft, Item* heldItem) {

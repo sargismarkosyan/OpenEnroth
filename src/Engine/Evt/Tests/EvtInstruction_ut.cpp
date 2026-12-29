@@ -147,7 +147,12 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EXPECT_EQ(bit.data.model_faces_descr.face_bit, FACE_IsInvisible);
     EXPECT_TRUE(bit.data.model_faces_descr.is_on);
 
-    EvtInstruction chest = parseMm6({5, 7, 1}); // Not supported yet, keeps its step so that the event goes on.
-    EXPECT_EQ(chest.opcode, EVENT_Invalid);
+    EvtInstruction chest = parseMm6({5, 7, 1});
+    EXPECT_EQ(chest.opcode, EVENT_OpenChest);
     EXPECT_EQ(chest.step, 5);
+    EXPECT_EQ(chest.data.chest_id, 1);
+
+    EvtInstruction house = parseMm6({5, 2, 1, 0, 0, 0}); // Not supported yet, keeps its step so that the event goes on.
+    EXPECT_EQ(house.opcode, EVENT_Invalid);
+    EXPECT_EQ(house.step, 5);
 }

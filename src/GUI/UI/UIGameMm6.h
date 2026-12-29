@@ -8,6 +8,13 @@
 class GraphicsImage;
 
 /**
+ * Adds buttons for the portraits and the health and mana bars, at their places in MM6.
+ *
+ * @param window                        Window to add the buttons to.
+ */
+void createMm6CharacterButtons(GUIWindow *window);
+
+/**
  * The frame around the game view in MM6, with the portraits, the minimap and the buttons.
  */
 class GUIWindow_Mm6Game : public GUIWindow {

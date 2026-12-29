@@ -323,7 +323,7 @@ struct Party {
     ArenaState arenaState = ARENA_STATE_INITIAL;
     ArenaLevel arenaLevel = ARENA_LEVEL_INVALID;
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;
-    IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactGenerated;
+    IndexedArray<bool, ITEM_FIRST_MM6_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactGenerated; // Covers the artifacts of MM6 and MM7.
     IndexedBitset<1, 208> _autonoteBits;
     int uNumArcomageWins = 0;
     int uNumArcomageLoses = 0;

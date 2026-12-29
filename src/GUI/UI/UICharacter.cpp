@@ -10,6 +10,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
@@ -592,20 +593,20 @@ void draw_leather() {
 void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
     render->DrawQuad2D(ui_character_inventory_background, {8, 8});
 
-    if (Cover_Strip) {
+    if (Cover_Strip && !engine->resources()->isMm6()) { // MM6 has no such picture.
         ui_character_inventory_background_strip = assets->getIcon("fr_strip");
         render->DrawQuad2D(ui_character_inventory_background_strip, {8, 305});
     }
 
-    render->SetUIClipRect({ 14, 17, 32 * 14, 32 * 9 });
-    CharacterUI_DrawPickedItemUnderlay({ 14, 17 });
+    render->SetUIClipRect(Recti(packGridTopLeft(), Sizei(32 * 14, 32 * 9)));
+    CharacterUI_DrawPickedItemUnderlay(packGridTopLeft());
     render->ResetUIClipRect();
 
     for (InventoryEntry entry : player->inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;
 
-        Pointi cellPos = mapFromInventoryGrid(entry.geometry().topLeft(), Pointi(14, 17));
+        Pointi cellPos = mapFromInventoryGrid(entry.geometry().topLeft(), packGridTopLeft());
 
         std::shared_ptr<GraphicsImage> pTexture = assets->getIcon(entry->GetIconName());
 

@@ -484,7 +484,7 @@ LABEL_25:
 }
 
 void SpriteObject::explosionTraps() {
-    MapData *mapData = &pMapTable->pInfos[engine->_currentLoadedMapId];
+    const MapData *mapData = engine->currentMapData();
     int dir_x = pParty->pos.x - this->vPosition.x;
     int dir_y = pParty->pos.y - this->vPosition.y;
     int dir_z = pParty->pos.z + pParty->eyeLevel - this->vPosition.z;

@@ -18,6 +18,7 @@
 #include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/Widgets/MinimapWidget.h"
@@ -51,6 +52,14 @@ static void drawBar(const std::shared_ptr<GraphicsImage> &image, int x, float ra
     render->ResetUIClipRect();
 }
 
+void createMm6CharacterButtons(GUIWindow *window) {
+    for (int i = 0; i < 4; i++) {
+        window->CreateButton(fmt::format("Game_Character{}", i + 1), {PORTRAIT_X[i], PORTRAIT_Y}, {59, 79}, BUTTON_TYPE_CHARACTER,
+                             UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, i, SELECT_ACTIONS[i]);
+        window->CreateButton({BARS_X[i] - 3, 378}, {21, 89}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_ManaHP, UIMSG_0, i + 1);
+    }
+}
+
 GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, render->GetRenderDimensions()) {
     for (int i = 0; i < 4; i++)
         _minimapFrames[i] = assets->getIcon(fmt::format("tap{}", i + 1));
@@ -64,6 +73,9 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
         game_ui_minimap_dirs[i] = assets->getIcon(fmt::format("mapdir{}", i + 1));
     game_ui_minimap_compass = assets->getIcon("compass");
     game_ui_statusbar = assets->getIcon("footer");
+    ui_exit_cancel_button_background = assets->getIcon("buttesc1");
+    ui_leather_mm7 = assets->getIcon("leather");
+    ui_character_inventory_background = assets->getIcon("fr_inven");
     game_ui_bar_green = assets->getIcon("hitsfull");
     game_ui_bar_yellow = assets->getIcon("hitshalf");
     game_ui_bar_red = assets->getIcon("hitsqtr");
@@ -73,11 +85,7 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     game_ui_player_alert_red = assets->getIcon("buttred");
 
     CreateButton("Game_Viewport", {7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
-    for (int i = 0; i < 4; i++) {
-        CreateButton(fmt::format("Game_Character{}", i + 1), {PORTRAIT_X[i], PORTRAIT_Y}, {59, 79}, BUTTON_TYPE_CHARACTER,
-                     UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, i, SELECT_ACTIONS[i]);
-        CreateButton({BARS_X[i] - 3, 378}, {21, 89}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_ManaHP, UIMSG_0, i + 1);
-    }
+    CreateCharacterButtons();
 
     // TODO(sargism): The books, resting, spells, the quick reference and hirelings do nothing yet.
     CreateButton({495, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenQuestBook, 0, INPUT_ACTION_OPEN_QUESTS, localization->str(LSTR_CURRENT_QUESTS));

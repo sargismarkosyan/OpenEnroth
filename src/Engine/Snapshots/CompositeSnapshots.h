@@ -85,7 +85,8 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
  * @param[out] actors                   Actors, they need the monster table to be converted.
  * @param ctx                           Map that the state is for.
  */
-void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors, ContextTag<IndoorLocation_MM7> ctx);
+void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors,
+                    std::vector<SpriteObject_MM6> *spriteObjects, std::vector<Chest_MM6> *chests, ContextTag<IndoorLocation_MM7> ctx);
 
 
 struct BSPModelExtras_MM7 {
@@ -139,7 +140,9 @@ struct OutdoorDelta_MM6 {
     int32_t lastRespawnDay;
     std::array<std::array<uint8_t, 11>, 88> fullyRevealedCells;
     std::array<std::array<uint8_t, 11>, 88> partiallyRevealedCells;
-    std::vector<Actor_MM6> actors; // TODO(sargism): Items on the ground and chests come next, they are not read yet.
+    std::vector<Actor_MM6> actors;
+    std::vector<SpriteObject_MM6> spriteObjects;
+    std::vector<Chest_MM6> chests;
 };
 
 void deserialize(InputStream &src, OutdoorDelta_MM6 *dst);

@@ -1682,6 +1682,8 @@ bool SpawnEncounterMonsters(const MapData &mapData, int encounterIndex) {
 int DropTreasureAt(ItemTreasureLevel trs_level, RandomItemType trs_type, Vec3f pos, uint16_t facing) {
     SpriteObject a1;
     pItemTable->generateItem(trs_level, trs_type, &a1.containing_item);
+    if (a1.containing_item.itemId == ITEM_NULL)
+        return -1;
     a1.spriteId = pItemTable->items[a1.containing_item.itemId].spriteId;
     a1.uObjectDescID = pObjectTable->ObjectIDByItemID(a1.spriteId);
     a1.vPosition = pos;
@@ -1710,7 +1712,10 @@ void SpawnRandomTreasure(const MapData &mapData, const SpawnPoint &spawn) {
             return;
 
         if (typeRandom >= 60) {
-            DropTreasureAt(levelRandom, grng->randomSample(allSpawnableRandomItemTypes()), spawn.position, 0);
+            Segment<RandomItemType> itemTypes = allSpawnableRandomItemTypes();
+            if (engine->resources()->isMm6())
+                itemTypes = {itemTypes.front(), RANDOM_ITEM_SPELL_SCROLL}; // MM6 leaves out potions, reagents and gems.
+            DropTreasureAt(levelRandom, grng->randomSample(itemTypes), spawn.position, 0);
             return;
         }
 
@@ -1725,7 +1730,8 @@ void SpawnRandomTreasure(const MapData &mapData, const SpawnPoint &spawn) {
 
         spawnedObject.spriteId = pItemTable->items[spawnedObject.containing_item.itemId].spriteId;
         spawnedObject.uObjectDescID = pObjectTable->ObjectIDByItemID(spawnedObject.spriteId);
-        spawnedObject.containing_item.Reset(); // TODO(captainurist): Leaves an object that looks like the artifact but holds no item. Vanilla MM7 does the same.
+        if (!engine->resources()->isMm6())
+            spawnedObject.containing_item.Reset(); // TODO(captainurist): Leaves an object that looks like the artifact but holds no item. Vanilla MM7 does the same.
     }
 
     spawnedObject.uAttributes = 0;

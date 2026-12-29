@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "Io/KeyboardInputHandler.h"
@@ -21,11 +22,20 @@ class Game {
 
     int run();
 
+    /**
+     * Starts an MM6 game with the default party, without the main menu.
+     *
+     * @param mapName                   Map to start at, without the extension, e.g. "oute3".
+     * @param exitAfterStart            Whether to save a screenshot and return as soon as the map is on the screen.
+     */
+    void runMm6Map(const std::string &mapName, bool exitAfterStart);
+
  private:
     bool loop();
     void processQueuedMessages();
     void gameLoop();
-    void mm6GameLoop();
+    void mm6GameLoop(std::string mapName = "oute3", bool exitAfterStart = false);
+    void processMm6Messages();
     void onPressSpace();
 
  private:

@@ -17,6 +17,11 @@
 int itemOffset(int dimension);
 
 /**
+ * @return                              Top left position of the grid of a character's backpack on the screen.
+ */
+Pointi packGridTopLeft();
+
+/**
  * @param mousePos                      Mouse position.
  * @param inventoryTopLeft              Top left position of the inventory grid.
  * @param heldItem						The Item the player is holding (if exists).

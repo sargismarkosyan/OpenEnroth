@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -26,11 +25,11 @@
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/Viewport.h"
-#include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/SpawnPoint.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
@@ -39,24 +38,16 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Tables/DecorationTable.h"
-#include "Engine/Tables/HostilityTable.h"
-#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
-#include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/TextureFrameTable.h"
 
-#include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 
-#include "Io/KeyboardInputHandler.h"
-
 #include "Library/Color/ColorTable.h"
-#include "Library/Image/Png.h"
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/Logger/Logger.h"
-#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -85,6 +76,10 @@ void Mm6MapViewer::update() {
     gameTimer->tick();
     animTimer->tick();
     Actor::UpdateActorAI();
+    UpdateObjects();
+    for (Character &character : pParty->pCharacters) // TODO(sargism): Game time stands still, only recovery passes.
+        if (character.timeToRecovery)
+            character.Recover(gameTimer->dt());
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         BLV_UpdateUserInputAndOther();
     } else {
@@ -101,76 +96,6 @@ void Mm6MapViewer::update() {
         uGameState = GAME_STATE_PLAYING;
     }
     pAudioPlayer->UpdateSounds();
-}
-
-void Mm6MapViewer::interact() {
-    Pid pid = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid;
-
-    int eventId = 0;
-    if (pid.type() == OBJECT_Face) {
-        const BLVFace &face = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[pid.id()] : pOutdoor->faces[pid.id()];
-        if (face.Clickable() && !(face.attributes & FACE_EVENT_IS_HINT))
-            eventId = face.eventId;
-    } else if (pid.type() == OBJECT_Decoration) {
-        eventId = pLevelDecorations[pid.id()].uEventID;
-    }
-
-    if (eventId)
-        runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
-}
-
-void Mm6MapViewer::run(bool exitAfterStart) {
-    window->activate();
-    loadTables();
-    load();
-
-    current_screen_type = SCREEN_GAME;
-    uGameState = GAME_STATE_PLAYING;
-    gameTimer->setPaused(false);
-
-    int framesLeft = 10; // The first frames have no time step yet.
-    while (uGameState != GAME_FINISHED) {
-        MessageLoopWithWait();
-
-        keyboardInputHandler->GenerateInputActions();
-        while (engine->_messageQueue->haveMessages()) {
-            UIMessageType message = UIMSG_0;
-            int param = 0;
-            int param2 = 0;
-            engine->_messageQueue->popMessage(&message, &param, &param2);
-            if (message == UIMSG_Escape)
-                return;
-            if (message == UIMSG_Game_Action)
-                interact();
-        }
-
-        update();
-
-        engine->drawWorld();
-        render->flushAndScale();
-
-        if (exitAfterStart && --framesLeft == 0) {
-            std::string path = fmt::format("screenshots/{}.png", _mapName);
-            ufs->write(path, png::encode(render->MakeFullScreenshot()));
-            MM_INFO("Saved '{}'.", ufs->displayPath(path));
-            return;
-        }
-
-        render->swapBuffers();
-    }
-}
-
-void Mm6MapViewer::loadTables() {
-    pMapTable = new MapTable();
-    pMapTable->Initialize(engine->resources()->eventsText("mapstats.txt"), *pMonsterTable, true);
-    pMonsterStats = new MonsterStats();
-    pMonsterStats->Initialize(engine->resources()->eventsText("monsters.txt"), true);
-    pHostilityTable = new HostilityTable(); // TODO(sargism): Everyone is friendly, there is no combat yet.
-    pNPCStats = new NPCStats(); // TODO(sargism): Empty, nobody can be talked to or hired yet.
-    pItemTable = new ItemTable();
-    pItemTable->Initialize(engine->resources());
-
-    pParty->Zero();
 }
 
 void Mm6MapViewer::loadMap(const MapDestination &destination) {
@@ -198,7 +123,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination) {
     engine->_persistentVariables = {};
     pParty->floor_face_id = -1;
 
-    MapId mapId = pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, indoor ? "blv" : "odm"));
+    MapId mapId = engine->_mm6MapId = pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, indoor ? "blv" : "odm"));
     loadMapEventsAndStrings(mapId); // Before the map, faces look up whether their event is only a hint.
 
     if (indoor) {
@@ -241,8 +166,10 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
 
     IndoorDelta_MM7 delta;
     std::vector<Actor_MM6> actors;
+    std::vector<SpriteObject_MM6> spriteObjects;
+    std::vector<Chest_MM6> chests;
     BlobInputStream deltaStream(readMapFile("dlv"));
-    deserializeMm6(deltaStream, &delta, &actors, tags::context(*location));
+    deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
 
     uCurrentlyLoadedLevelType = LEVEL_INDOOR;
     reconstruct(*location, pIndoor, tags::context<std::string_view>(_mapName));
@@ -260,6 +187,7 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
         pStationaryLightsStack->AddLight(pos, pIndoor->GetSector(pos), data->uLightRadius, colorTable.White, _4E94D0_light_type);
     }
 
+    loadItems(spriteObjects, chests);
     loadActors(actors, pIndoor->pSpawnPoints);
     MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors.", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size());
 }
@@ -279,6 +207,7 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     OutdoorDelta_MM6 delta;
     BlobInputStream deltaStream(readMapFile("ddm"));
     deserialize(deltaStream, &delta);
+    loadItems(delta.spriteObjects, delta.chests);
     loadActors(delta.actors, pOutdoor->pSpawnPoints);
 
     pWeather->Initialize();
@@ -303,13 +232,22 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
         actor->PrepareSprites(0);
     }
 
-    std::vector<SpawnPoint> spawns;
-    std::ranges::copy_if(spawnPoints, std::back_inserter(spawns), [] (const SpawnPoint &spawn) {
-        return spawn.type == OBJECT_Actor; // TODO(sargism): Treasure needs the item table.
-    });
-    spawnAtSpawnPoints(pMapTable->pInfos[pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, uCurrentlyLoadedLevelType == LEVEL_INDOOR ? "blv" : "odm"))], spawns);
+    spawnAtSpawnPoints(*engine->currentMapData(), spawnPoints);
 
     ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
     ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
     Actor::InitializeActors();
+}
+
+void Mm6MapViewer::loadItems(std::span<const SpriteObject_MM6> spriteObjects, std::span<const Chest_MM6> chests) {
+    for (const SpriteObject_MM6 &src : spriteObjects) {
+        SpriteObject &object = pSpriteObjects.emplace_back();
+        reconstruct(src, &object);
+        object.uSectorID = pIndoor->GetSector(object.vPosition);
+    }
+
+    vChests.resize(chests.size());
+    for (size_t i = 0; i < chests.size(); i++)
+        reconstruct(chests[i], &vChests[i]);
+    GenerateItemsInChest();
 }

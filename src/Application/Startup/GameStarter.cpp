@@ -10,7 +10,6 @@
 #include "Application/Game.h"
 #include "Application/GameWindowHandler.h"
 #include "Application/GameTraceHandler.h"
-#include "Application/Mm6MapViewer.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -111,14 +110,6 @@ void GameStarter::initialize() {
 
     if (isMm6Options(_options)) {
         _config->graphics.GenerateTiles.setValue(false); // Transitions are generated from MM7 tiles.
-    }
-
-    if (!_options.mm6Map.empty()) {
-        // There is no game UI around the viewport.
-        _config->graphics.ViewPortX1.setValue(0);
-        _config->graphics.ViewPortY1.setValue(0);
-        _config->graphics.ViewPortX2.setValue(0);
-        _config->graphics.ViewPortY2.setValue(0);
     }
 
     // Finish logger init now that we have user fs and know the desired log level.
@@ -318,7 +309,7 @@ void GameStarter::migrateSaves() {
 
 void GameStarter::run() {
     if (!_options.mm6Map.empty()) {
-        Mm6MapViewer(_options.mm6Map).run(_options.exitAfterStart);
+        _game->runMm6Map(_options.mm6Map, _options.exitAfterStart);
         return;
     }
 

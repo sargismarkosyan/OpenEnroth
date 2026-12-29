@@ -42,6 +42,12 @@ struct ItemTable {
     /** Data for special item enchantments. */
     IndexedArray<SpecialEnchantmentData, ITEM_ENCHANTMENT_FIRST_VALID, ITEM_ENCHANTMENT_LAST_VALID> specialEnchantments;
 
+    /** Items that can be randomly generated as loot. */
+    Segment<ItemId> spawnableItems = allSpawnableItems();
+
+    /** Artifacts and relics that can be randomly generated as loot. */
+    Segment<ItemId> spawnableArtifacts = allSpawnableArtifacts();
+
     char field_9FC4[5000];
     char field_B348[5000];
     char field_C6D0[5000];

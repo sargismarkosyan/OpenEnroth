@@ -286,7 +286,7 @@ void GUIWindow_Shop::sellDialogue() {
         if (pt.x <= 13 || pt.x >= 462)
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
         if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos)) {
             MerchantPhrase phrases_id = pParty->activeCharacter().SelectPhrasesTransaction(entry.get(), buildingType(), houseId(), SHOP_SCREEN_SELL);
@@ -312,7 +312,7 @@ void GUIWindow_Shop::identifyDialogue() {
         if (pt.x <= 13 || pt.x >= 462)
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
         if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos)) {
             Item *item = entry.get();
@@ -347,7 +347,7 @@ void GUIWindow_Shop::repairDialogue() {
         if (pt.x <= 13 || pt.x >= 462)
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
         InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
         if (!entry)
@@ -879,7 +879,7 @@ void GUIWindow_Shop::houseScreenClick() {
             if (pt.x <= 13 || pt.x >= 462)
                 return;
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry)
@@ -901,7 +901,7 @@ void GUIWindow_Shop::houseScreenClick() {
             if (pt.x <= 13 || pt.x >= 462)
                 return;
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry)
@@ -940,7 +940,7 @@ void GUIWindow_Shop::houseScreenClick() {
             if (pt.x <= 13 || pt.x >= 462)
                 return;
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry)

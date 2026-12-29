@@ -958,7 +958,7 @@ void GameUI_WritePointedObjectStatusString() {
                     // inventoryXCoord = (pX - 14) / 32;
                     // invMatrixIndex = inventoryXCoord + (INVETORYSLOTSWIDTH *
                     // inventoryYCoord);
-                    Pointi gridPos = mapToInventoryGrid(Pointi(pX, pY), Pointi(14, 17));
+                    Pointi gridPos = mapToInventoryGrid(Pointi(pX, pY), packGridTopLeft());
 
                     // if (mouse.x <= 13 || mouse.x >= 462)
                     // return;

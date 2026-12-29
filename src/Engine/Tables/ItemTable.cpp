@@ -247,6 +247,10 @@ void ItemTable::LoadRandomItems(const Blob &rnditems, bool isMm6) {
 //----- (00456D84) --------------------------------------------------------
 void ItemTable::Initialize(ResourceManager *resourceManager) {
     bool isMm6 = resourceManager->isMm6();
+    if (isMm6) {
+        spawnableItems = {ITEM_FIRST_SPAWNABLE, ITEM_LAST_MM6_SPAWNABLE};
+        spawnableArtifacts = {ITEM_FIRST_MM6_ARTIFACT, ITEM_LAST_MM6_ARTIFACT};
+    }
     if (!isMm6) { // TODO(sargism): MM6 has its potion recipes in useitems.txt.
         LoadPotions(resourceManager->eventsText("potion.txt"));
         LoadPotionNotes(resourceManager->eventsText("potnotes.txt"));
@@ -334,6 +338,7 @@ void ItemTable::LoadItemSizes() {
 void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *outItem) {
     assert(isRandomTreasureLevel(treasureLevel));
 
+    bool isMm6 = engine->resources()->isMm6();
     std::vector<ItemId> possibleItems;
     std::vector<ItemEnchantment> possibleEnchantments;
     std::vector<int> cumulativeWeights;
@@ -344,7 +349,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
 
     if (uTreasureType != RANDOM_ITEM_ANY) { // generate known treasure type
         auto [requestedType, requestedSkill] = itemTypeOrSkillForRandomItemType(uTreasureType);
-        for (ItemId itemId : allSpawnableItems()) {
+        for (ItemId itemId : spawnableItems) {
             if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && (requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill)) {
                 if (items[itemId].uChanceByTreasureLvl[treasureLevel]) {
                     weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
@@ -361,6 +366,8 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
             assert(foundWeight != cumulativeWeights.end());
 
             outItem->itemId = possibleItems[std::distance(cumulativeWeights.begin(), foundWeight)];
+        } else if (isMm6) {
+            return; // MM6 has no such items at this level, e.g. belts at level 1.
         } else {
             outItem->itemId = ITEM_CRUDE_LONGSWORD;
         }
@@ -368,8 +375,8 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         // Try to generate an artifact.
         if (treasureLevel == ITEM_TREASURE_LEVEL_6) {
             int artifactsGenerated = 0;
-            ItemId artifactRandomId = grng->randomSample(allSpawnableArtifacts());
-            for (ItemId i : allSpawnableArtifacts())
+            ItemId artifactRandomId = grng->randomSample(spawnableArtifacts);
+            for (ItemId i : spawnableArtifacts)
                 artifactsGenerated += pParty->isArtifactGenerated[i];
             bool artifactLimitReached = (engine->config->gameplay.ArtifactLimit.value() != 0 && artifactsGenerated >= engine->config->gameplay.ArtifactLimit.value());
             if ((grng->random(100) < 5) && !pParty->isArtifactGenerated[artifactRandomId] && !artifactLimitReached) {
@@ -382,7 +389,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
 
         // Otherwise try to spawn any random item.
         int randomWeight = grng->random(this->itemChanceSumByTreasureLevel[treasureLevel]) + 1;
-        for (ItemId itemId : allSpawnableItems()) {
+        for (ItemId itemId : spawnableItems) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {
                 outItem->itemId = itemId;
@@ -390,7 +397,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
             }
         }
     }
-    if (outItem->isPotion() && outItem->itemId != ITEM_POTION_BOTTLE) // if it potion set potion spec
+    if (outItem->isPotion() && outItem->itemId != ITEM_POTION_BOTTLE && !isMm6) // if it potion set potion spec
         outItem->potionPower = grng->randomDice(2, 4) * std::to_underlying(treasureLevel);
 
     if (outItem->itemId == ITEM_SPELLBOOK_DIVINE_INTERVENTION && !pParty->_questBits[QBIT_DIVINE_INTERVENTION_RETRIEVED])
@@ -454,7 +461,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         }
             break;
         case ITEM_TYPE_WAND:
-            outItem->numCharges = grng->random(6) + outItem->GetDamageMod() + 1;
+            outItem->numCharges = grng->random(6) + outItem->GetDamageMod() + (isMm6 ? 0 : 1);
             outItem->maxCharges = outItem->numCharges;
             return;
         default:

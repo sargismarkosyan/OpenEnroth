@@ -90,6 +90,7 @@
 #include "Media/MediaPlayer.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Image/Png.h"
 #include "Library/Logger/Logger.h"
 #include "Library/Fsm/Fsm.h"
 
@@ -171,6 +172,15 @@ int Game::run() {
     pPrimaryWindow = nullptr;
 
     return 0;
+}
+
+void Game::runMm6Map(const std::string &mapName, bool exitAfterStart) {
+    window->activate();
+    engine->SecondaryInitialization();
+    initMm6DefaultParty();
+    uGameState = GAME_STATE_PLAYING;
+    mm6GameLoop(mapName, exitAfterStart);
+    pPrimaryWindow = nullptr;
 }
 
 bool Game::loop() {
@@ -258,18 +268,17 @@ bool Game::loop() {
     return true;
 }
 
-void Game::mm6GameLoop() {
-    std::string mapFileName = "oute3.odm";
+void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     if (!engine->_pendingLoadFileName.empty()) {
         std::string savePath = fmt::format("saves/{}", engine->_pendingLoadFileName);
         if (ufs->exists(savePath)) {
             try {
                 SaveGameLite save;
                 deserialize(ufs->read(savePath), &save, tags::via<SaveGameLite_MM7>);
-                if (!save.header.locationName.empty())
-                    mapFileName = save.header.locationName;
+                if (pGames_LOD->exists(save.header.locationName))
+                    mapName = save.header.locationName.substr(0, save.header.locationName.rfind('.'));
                 engine->_lastLoadedSaveFileName = engine->_pendingLoadFileName;
-                MM_INFO("Loaded MM6 save header '{}': map '{}'.", engine->_pendingLoadFileName, mapFileName);
+                MM_INFO("Loaded MM6 save header '{}': map '{}'.", engine->_pendingLoadFileName, mapName);
             } catch (const std::exception &e) {
                 MM_WARNING("Failed to read MM6 save '{}': {}", engine->_pendingLoadFileName, e.what());
             }
@@ -277,10 +286,7 @@ void Game::mm6GameLoop() {
         engine->_pendingLoadFileName.clear();
     }
 
-    if (!pGames_LOD->exists(mapFileName))
-        mapFileName = "oute3.odm";
-
-    Mm6MapViewer viewer(mapFileName.substr(0, mapFileName.rfind('.')));
+    Mm6MapViewer viewer(mapName);
     viewer.load();
     GameUI_LoadPlayerPortraitsAndVoices();
 
@@ -289,34 +295,13 @@ void Game::mm6GameLoop() {
     gameTimer->setPaused(false);
     pGUIWindow_CurrentMenu = nullptr;
 
+    int framesLeft = 10; // The first frames have no time step yet.
     while (uGameState == GAME_STATE_PLAYING || uGameState == GAME_STATE_CHANGE_LOCATION) {
         MessageLoopWithWait();
         keyboardInputHandler->GenerateInputActions();
 
-        if (current_screen_type == SCREEN_GAME) {
-            while (engine->_messageQueue->haveMessages()) {
-                UIMessageType msg = UIMSG_0;
-                int param = 0;
-                int param2 = 0;
-                engine->_messageQueue->popMessage(&msg, &param, &param2);
-                if (msg == UIMSG_Escape || msg == UIMSG_GameMenuButton) {
-                    gameTimer->setPaused(true);
-                    current_screen_type = SCREEN_MENU;
-                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
-                    break;
-                }
-                if (msg == UIMSG_Game_Action) {
-                    viewer.interact();
-                } else if (msg == UIMSG_ClickZoomInBtn) {
-                    setMinimapZoom(viewparams->uMinimapZoom * 2);
-                } else if (msg == UIMSG_ClickZoomOutBtn) {
-                    setMinimapZoom(viewparams->uMinimapZoom / 2);
-                } else if (msg == UIMSG_SelectCharacter && param != pParty->activeCharacterIndex()) {
-                    GameUI_OnPlayerPortraitLeftClick(param); // TODO(sargism): Open the character screen on the 2nd click.
-                } else if (msg == UIMSG_CycleCharacters && pParty->hasActiveCharacter()) {
-                    pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
-                }
-            }
+        if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY) {
+            processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
             GameUI_WritePointedObjectStatusString();
@@ -333,11 +318,61 @@ void Game::mm6GameLoop() {
         mouse->DrawCursor();
         render->flushAndScale();
         engine->drawOverlay();
+
+        if (exitAfterStart && --framesLeft == 0) {
+            std::string path = fmt::format("screenshots/{}.png", mapName);
+            ufs->write(path, png::encode(render->MakeFullScreenshot()));
+            MM_INFO("Saved '{}'.", ufs->displayPath(path));
+            break;
+        }
+
         render->swapBuffers();
     }
 
+    pGUIWindow_CurrentChest = nullptr;
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;
+}
+
+void Game::processMm6Messages() {
+    while (engine->_messageQueue->haveMessages()) {
+        UIMessageType msg = UIMSG_0;
+        int param = 0;
+        int param2 = 0;
+        engine->_messageQueue->popMessage(&msg, &param, &param2);
+        bool inGame = current_screen_type == SCREEN_GAME;
+
+        if (inGame && (msg == UIMSG_Escape || msg == UIMSG_GameMenuButton)) {
+            gameTimer->setPaused(true);
+            current_screen_type = SCREEN_MENU;
+            pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
+            break;
+        } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
+            current_screen_type = SCREEN_CHEST;
+        } else if (msg == UIMSG_Escape) {
+            pGUIWindow_CurrentChest = nullptr;
+            current_screen_type = SCREEN_GAME;
+            gameTimer->setPaused(false);
+        } else if (msg == UIMSG_Game_Action && inGame) {
+            onPressSpace();
+        } else if (msg == UIMSG_Game_Action && current_screen_type == SCREEN_CHEST) {
+            Chest::GrabItem(keyboardInputHandler->IsTakeAllToggled());
+        } else if (msg == UIMSG_MouseLeftClickInGame && inGame) {
+            engine->onGameViewportClick();
+        } else if (msg == UIMSG_CHEST_ClickItem && current_screen_type == SCREEN_CHEST) {
+            Chest::OnChestLeftClick();
+        } else if (msg == UIMSG_CHEST_ClickItem && current_screen_type == SCREEN_CHEST_INVENTORY) {
+            pParty->activeCharacter().OnInventoryLeftClick();
+        } else if (msg == UIMSG_ClickZoomInBtn && inGame) {
+            setMinimapZoom(viewparams->uMinimapZoom * 2);
+        } else if (msg == UIMSG_ClickZoomOutBtn && inGame) {
+            setMinimapZoom(viewparams->uMinimapZoom / 2);
+        } else if (msg == UIMSG_SelectCharacter && pParty->hasActiveCharacter() && !(inGame && param == pParty->activeCharacterIndex())) {
+            GameUI_OnPlayerPortraitLeftClick(param); // TODO(sargism): Open the character screen on the 2nd click in the game.
+        } else if (msg == UIMSG_CycleCharacters && pParty->hasActiveCharacter()) {
+            pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
+        }
+    }
 }
 
 std::unique_ptr<GraphicsImage> gamma_preview_image; // 506E40

@@ -98,7 +98,6 @@ void main() {
             result += CalcPointLight(fspointlights[i], fragnorm, vsPos, fragviewdir);
     }
 
-    result = min(result, vec3(maxLight));
     result *= fragcol.rgb;
 
     // stack mobile
@@ -107,6 +106,8 @@ void main() {
         if (fspointlights[i].type == 2.0)
             result += CalcPointLight(fspointlights[i], fragnorm, vsPos, fragviewdir);
     }
+
+    result = min(result, max(fragcol.rgb * maxLight, vec3(maxLight - 1.0))); // At maxLight 1 nothing gets brighter than its texture.
 
     vec3 clamps = result; // fragcol.rgb * // clamp(result,0,1) * ;
 

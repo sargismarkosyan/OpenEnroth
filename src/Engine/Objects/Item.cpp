@@ -5,6 +5,7 @@
 #include <unordered_map>
 
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Localization.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/ItemEnchantment.h"
@@ -235,7 +236,7 @@ bool Item::GenerateArtifact() {
     artifacts_list.fill(ITEM_NULL);
     uNumArtifactsNotGenerated = 0;
 
-    for (ItemId i : allSpawnableArtifacts())
+    for (ItemId i : pItemTable->spawnableArtifacts)
         if (!pParty->isArtifactGenerated[i])
             artifacts_list[uNumArtifactsNotGenerated++] = i;
 
@@ -728,7 +729,7 @@ void Item::postGenerate(ItemSource source) {
         standardEnchantmentStrength = pItemTable->items[itemId].standardEnchantmentStrength;
     }
 
-    if (type() == ITEM_TYPE_POTION && itemId != ITEM_POTION_BOTTLE && potionPower == 0) {
+    if (type() == ITEM_TYPE_POTION && itemId != ITEM_POTION_BOTTLE && potionPower == 0 && !engine->resources()->isMm6()) { // MM6 potions have no power.
         if (source == ITEM_SOURCE_MAP || source == ITEM_SOURCE_CHEST || source == ITEM_SOURCE_SCRIPT) {
             potionPower = grng->random(15) + 5;
         } else if (source == ITEM_SOURCE_MONSTER) {
@@ -766,6 +767,15 @@ Segment<ItemTreasureLevel> RemapTreasureLevel(ItemTreasureLevel itemTreasureLeve
         {{{2, 2}, {2, 2}, {4, 4}, {4, 5}, {5, 5}, {5, 6}, {6, 6}}},
         {{{2, 2}, {2, 2}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}}}
     }};
+    static constexpr std::array<std::array<Segment<int>, 7>, 7> mm6Mapping = {{
+        {{{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}}},
+        {{{1, 1}, {1, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}}},
+        {{{1, 2}, {2, 2}, {2, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}}},
+        {{{2, 2}, {2, 3}, {3, 3}, {3, 4}, {4, 4}, {4, 4}, {4, 4}}},
+        {{{2, 3}, {3, 3}, {3, 4}, {4, 4}, {4, 5}, {5, 5}, {5, 5}}},
+        {{{3, 3}, {3, 4}, {4, 4}, {4, 5}, {5, 5}, {5, 6}, {6, 6}}},
+        {{{7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}}}
+    }};
     static_assert(std::to_underlying(ITEM_TREASURE_LEVEL_1) == 1);
     static_assert(std::to_underlying(ITEM_TREASURE_LEVEL_7) == 7); // Otherwise static_casts at the end of this function won't work.
 
@@ -774,6 +784,6 @@ Segment<ItemTreasureLevel> RemapTreasureLevel(ItemTreasureLevel itemTreasureLeve
 
     int itemIdx = std::to_underlying(itemTreasureLevel) - std::to_underlying(ITEM_TREASURE_LEVEL_1);
     int mapIdx = std::to_underlying(mapTreasureLevel) - std::to_underlying(MAP_TREASURE_LEVEL_1);
-    Segment<int> result = mapping[itemIdx][mapIdx];
+    Segment<int> result = (engine->resources()->isMm6() ? mm6Mapping : mapping)[itemIdx][mapIdx];
     return {static_cast<ItemTreasureLevel>(result.front()), static_cast<ItemTreasureLevel>(result.back())};
 }

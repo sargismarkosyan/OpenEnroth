@@ -11,8 +11,10 @@
 #include "Utility/Memory/Blob.h"
 
 struct Actor_MM6;
+struct Chest_MM6;
 class MapDestination;
 struct SpawnPoint;
+struct SpriteObject_MM6;
 
 /**
  * Lets the player walk around in MM6 maps. People and monsters are there, but nobody fights. Events that need a game
@@ -38,25 +40,13 @@ class Mm6MapViewer {
      */
     void update();
 
-    /**
-     * Runs the event of the door, lever or another object in front of the party, if there is one.
-     */
-    void interact();
-
-    /**
-     * Loads the tables and shows the map without menus until the player presses Esc or closes the window.
-     *
-     * @param exitAfterStart            Whether to save a screenshot and return as soon as the map is on the screen.
-     */
-    void run(bool exitAfterStart);
-
  private:
-    void loadTables();
     void loadMap(const MapDestination &destination);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
     void loadIndoor(const Blob &blob);
     void loadOutdoor(const Blob &blob);
     void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
+    void loadItems(std::span<const SpriteObject_MM6> spriteObjects, std::span<const Chest_MM6> chests);
 
  private:
     std::string _mapName;

@@ -9,6 +9,8 @@
 #include "Engine/Timer.h"
 #include "Engine/Party.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ChestTable.h"
 
 #include "GUI/GUIButton.h"
@@ -17,7 +19,8 @@
 GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, render->GetRenderDimensions()), _chestId(chestId) {
     CreateCharacterButtons();
 
-    pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+    bool isMm6 = engine->resources()->isMm6();
+    pBtn_ExitCancel = CreateButton(isMm6 ? Pointi(392, 318) : Pointi(471, 445), isMm6 ? Sizei(75, 33) : Sizei(169, 35), BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                    localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
     CreateButton({7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
     current_screen_type = SCREEN_CHEST;

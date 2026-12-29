@@ -1013,6 +1013,20 @@ void reconstruct(const SpawnPoint_MM6 &src, SpawnPoint_MM7 *dst);
 void reconstruct(const SpawnPoint_MM7 &src, SpawnPoint *dst, ContextTag<std::string_view> mapFileName);
 
 
+struct SpriteObject_MM6 {
+    uint16_t spriteId;
+    uint16_t objectDescId;
+    Vec3i position;
+    std::array<uint8_t, 20> field_10;
+    int32_t itemId;
+    std::array<uint8_t, 60> field_28; // Rest of the item, spell, caster and target. Not used by MM6's map files.
+};
+static_assert(sizeof(SpriteObject_MM6) == 0x64);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteObject_MM6)
+
+void reconstruct(const SpriteObject_MM6 &src, SpriteObject *dst);
+
+
 struct SpriteObject_MM7 {
     uint16_t spriteId;
     uint16_t objectDescId;
@@ -1085,6 +1099,24 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(DecorationData_MM7)
 
 void reconstruct(const DecorationData_MM6 &src, DecorationData *dst);
 void reconstruct(const DecorationData_MM7 &src, DecorationData *dst);
+
+
+struct Item_MM6 {
+    int32_t itemId;
+    std::array<uint8_t, 24> field_4; // Enchantments, charges and flags. All zeros in the chests of MM6's map files.
+};
+static_assert(sizeof(Item_MM6) == 0x1C);
+
+struct Chest_MM6 {
+    uint16_t chestTypeId;
+    uint16_t flags;
+    std::array<Item_MM6, 140> items;
+    std::array<int16_t, 140> inventoryMatrix; // All zeros in MM6's map files.
+};
+static_assert(sizeof(Chest_MM6) == 4204);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(Chest_MM6)
+
+void reconstruct(const Chest_MM6 &src, Chest *dst);
 
 
 struct Chest_MM7 {

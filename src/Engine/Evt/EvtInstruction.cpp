@@ -341,8 +341,9 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_Jmp:
     case EVENT_OnMapReload:
     case EVENT_OnLongTimer:
+    case EVENT_OpenChest:
         break;
-    default: { // TODO(sargism): Houses, chests, people, items, monsters, spells, damage and messages.
+    default: { // TODO(sargism): Houses, people, items, monsters, spells, damage and messages.
         EvtInstruction result(EVENT_Invalid);
         result.step = static_cast<uint8_t>(record[0]);
         return result;

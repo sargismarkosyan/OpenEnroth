@@ -513,19 +513,15 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->weather);
 }
 
-void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors, ContextTag<IndoorLocation_MM7> ctx) {
+void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors,
+                    std::vector<SpriteObject_MM6> *spriteObjects, std::vector<Chest_MM6> *chests, ContextTag<IndoorLocation_MM7> ctx) {
     memzero(&dst->header);
     deserialize(src, &dst->header.info.respawnCount);
     deserialize(src, &dst->header.info.lastRespawnDay);
     deserialize(src, &dst->visibleOutlines);
     deserialize(src, actors);
-
-    // TODO(sargism): Items on the ground and chests are skipped for now.
-    std::vector<std::array<char, 100>> spriteObjects;
-    std::vector<std::array<char, 4204>> chests;
-    deserialize(src, &spriteObjects);
-    deserialize(src, &chests);
-
+    deserialize(src, spriteObjects);
+    deserialize(src, chests);
     deserialize(src, &dst->doors, tags::presized(ctx->doorCount));
     deserialize(src, &dst->doorsData, tags::presized(ctx->header.doorsDataSizeBytes / sizeof(int16_t)));
     deserialize(src, &dst->eventVariables);
@@ -841,6 +837,8 @@ void deserialize(InputStream &src, OutdoorDelta_MM6 *dst) {
     deserialize(src, &dst->fullyRevealedCells);
     deserialize(src, &dst->partiallyRevealedCells);
     deserialize(src, &dst->actors);
+    deserialize(src, &dst->spriteObjects);
+    deserialize(src, &dst->chests);
 }
 
 void snapshot(const SaveGame &src, SaveGame_MM7 *dst) {

@@ -389,6 +389,11 @@ GUIButton *GUIWindow::CreateButton(std::string id, Pointi position, Sizei dimens
 }
 
 void GUIWindow::CreateCharacterButtons() {
+    if (engine->resources()->isMm6()) {
+        createMm6CharacterButtons(this);
+        return;
+    }
+
     CreateButton("Game_Character1", { 29, 383 }, { 63, 81 }, BUTTON_TYPE_CHARACTER, UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, 0, INPUT_ACTION_SELECT_CHAR_1); // buttons for portraits
     CreateButton("Game_Character2", { 145, 383 }, { 63, 81 }, BUTTON_TYPE_CHARACTER, UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, 1, INPUT_ACTION_SELECT_CHAR_2);
     CreateButton("Game_Character3", { 260, 383 }, { 63, 81 }, BUTTON_TYPE_CHARACTER, UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, 2, INPUT_ACTION_SELECT_CHAR_3);

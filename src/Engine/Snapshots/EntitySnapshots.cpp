@@ -630,7 +630,8 @@ void snapshot(const Party &src, Party_MM7 *dst) {
 
     snapshot(src.uNumArenaWins, &dst->numArenaWins);
 
-    snapshot(src.isArtifactGenerated, &dst->isArtifactGenerated);
+    for (ItemId artifact : allSpawnableArtifacts())
+        dst->isArtifactGenerated[std::to_underlying(artifact) - std::to_underlying(ITEM_FIRST_SPAWNABLE_ARTIFACT)] = src.isArtifactGenerated[artifact];
     snapshot(src._autonoteBits, &dst->autonoteBits, tags::reverseBits);
 
     dst->numArcomageWins = src.uNumArcomageWins;
@@ -745,7 +746,9 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
 
     reconstruct(src.numArenaWins, &dst->uNumArenaWins);
 
-    reconstruct(src.isArtifactGenerated, &dst->isArtifactGenerated);
+    dst->isArtifactGenerated.fill(false);
+    for (ItemId artifact : allSpawnableArtifacts())
+        dst->isArtifactGenerated[artifact] = src.isArtifactGenerated[std::to_underlying(artifact) - std::to_underlying(ITEM_FIRST_SPAWNABLE_ARTIFACT)];
     reconstruct(src.autonoteBits, &dst->_autonoteBits, tags::reverseBits);
 
     dst->uNumArcomageWins = src.numArcomageWins;
@@ -1689,6 +1692,15 @@ void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
     dst->initialPosition = src.initialPosition.toInt();
 }
 
+void reconstruct(const SpriteObject_MM6 &src, SpriteObject *dst) {
+    *dst = SpriteObject();
+    dst->spriteId = static_cast<SpriteId>(src.spriteId);
+    dst->uObjectDescID = src.objectDescId;
+    dst->vPosition = src.position.toFloat();
+    dst->initialPosition = dst->vPosition;
+    dst->containing_item.itemId = static_cast<ItemId>(src.itemId);
+}
+
 void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
     dst->spriteId = static_cast<SpriteId>(src.spriteId);
     dst->uObjectDescID = src.objectDescId;
@@ -1736,6 +1748,19 @@ void reconstruct(const DecorationData_MM7 &src, DecorationData *dst) {
     dst->uColoredLight.g = src.uColoredLightGreen;
     dst->uColoredLight.b = src.uColoredLightBlue;
     dst->uColoredLight.a = 255;
+}
+
+void reconstruct(const Chest_MM6 &src, Chest *dst) {
+    dst->chestTypeId = src.chestTypeId;
+    dst->flags = ChestFlags(src.flags);
+    dst->inventory = ChestInventory(chestTable[src.chestTypeId].size);
+    for (const Item_MM6 &srcItem : src.items) {
+        if (!srcItem.itemId)
+            continue;
+        Item item;
+        item.itemId = static_cast<ItemId>(srcItem.itemId);
+        dst->inventory.stash(item);
+    }
 }
 
 void snapshot(const Chest &src, Chest_MM7 *dst) {

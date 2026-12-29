@@ -290,11 +290,8 @@ std::string GameUI_GetMinimapHintText() {
         (int64_t)((double)pParty->pos.y - (double)(pY - (engine->resources()->isMm6() ? 82 : 74)) * v3);
     if (uCurrentlyLoadedLevelType != LEVEL_OUTDOOR ||
         pOutdoor->pBModels.empty()) {
-        if (engine->_currentLoadedMapId == MAP_INVALID) {
-            result = "No Maze Info for this maze on file!";
-        } else {
-            result = pMapTable->pInfos[engine->_currentLoadedMapId].name;
-        }
+        const MapData *mapData = engine->currentMapData();
+        result = mapData ? mapData->name : "No Maze Info for this maze on file!";
     } else {
         for (BSPModel &model : pOutdoor->pBModels) {
             v7 = Vec2i((int)model.boundingCenter.x - global_coord_X,
@@ -314,11 +311,8 @@ std::string GameUI_GetMinimapHintText() {
                     return result;
             }
         }
-        if (engine->_currentLoadedMapId == MAP_INVALID) {
-            result = "No Maze Info for this maze on file!";
-        } else {
-            result = pMapTable->pInfos[engine->_currentLoadedMapId].name;
-        }
+        const MapData *mapData = engine->currentMapData();
+        result = mapData ? mapData->name : "No Maze Info for this maze on file!";
         return result;
     }
     return result;

@@ -1598,7 +1598,7 @@ void ShowPopupShopItem() {
         }
 
         if (dialogue >= DIALOGUE_SHOP_SELL && dialogue <= DIALOGUE_SHOP_REPAIR || dialogue == DIALOGUE_SHOP_DISPLAY_EQUIPMENT) {
-            Pointi pos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi pos = mapToInventoryGrid(pt, packGridTopLeft());
             if (pt.x <= 13 || pt.x >= 462 || !pParty->activeCharacter().inventory.entry(pos))
                 return;
 
@@ -1982,7 +1982,7 @@ void Inventory_ItemPopupAndAlchemy() {
     int pX = mousePos.x;
     int pY = mousePos.y;
 
-    Pointi gridPos = mapToInventoryGrid(mousePos, Pointi(14, 17));
+    Pointi gridPos = mapToInventoryGrid(mousePos, packGridTopLeft());
 
     if (pX <= 13 || pX >= 462) { // items on the player ragdoll
         static const int glovex = 586;

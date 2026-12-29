@@ -59,6 +59,8 @@ using enum GameState;
 
 extern GameState uGameState;
 
+struct MapData;
+
 struct PersistentVariables {
     std::array<unsigned char, 75> mapVars;
     std::array<unsigned char, 125> decorVars;
@@ -76,6 +78,11 @@ class Engine {
     }
 
     bool isOverlayOpen() const;
+
+    /**
+     * @return                          Map table entry of the current map, `nullptr` if it has none.
+     */
+    const MapData *currentMapData() const;
 
     void Initialize();
     // TODO(captainurist): take a Pointi instead of two coordinates.
@@ -149,6 +156,7 @@ class Engine {
     PersistentVariables _persistentVariables;
     std::array<unsigned char, 50> _OE_transientVariables; // These are cleared on loading a new map
     MapId _currentLoadedMapId = MAP_INVALID;
+    MapId _mm6MapId = MAP_INVALID; // Row in MM6's map table. The same numbers are other maps in `MapId`.
     std::optional<MapDestination> _pendingTransition; // Set while a map change is in flight, consumed by the loaders.
     std::string _lastLoadedSaveFileName; // File name of the last loaded savegame, pre-selected in the save & load menus.
     std::string _pendingLoadFileName; // Savegame to load when the main menu FSM exits into the game loop.

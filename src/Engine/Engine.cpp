@@ -592,6 +592,11 @@ bool Engine::isOverlayOpen() const {
     return _overlaySystem.isEnabled();
 }
 
+const MapData *Engine::currentMapData() const {
+    MapId mapId = _resourceManager->isMm6() ? _mm6MapId : _currentLoadedMapId;
+    return mapId == MAP_INVALID ? nullptr : &pMapTable->pInfos[mapId];
+}
+
 void Engine::disableOverlays() {
     _overlaySystem.setEnabled(false);
 }
@@ -932,6 +937,8 @@ void Engine::SecondaryInitialization() {
     pItemTable = new ItemTable();
     pItemTable->Initialize(engine->resources());
 
+    initializeChests();
+
     if (!isMm6)
         initializeHouses(engine->resources()->eventsText("2dEvents.txt"));
 
@@ -965,7 +972,6 @@ void Engine::SecondaryInitialization() {
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
         initializeMerchants(engine->resources()->eventsText("merchant.txt"));
         initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
-        initializeChests();
 
         engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"));
     }

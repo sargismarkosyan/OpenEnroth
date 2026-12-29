@@ -8,6 +8,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -60,6 +61,13 @@ static Vec3f trapExplosionPoint(Vec3f chestPoint) {
     return chestPoint + toEyes * (step / distance);
 }
 
+static bool canDisarmTrap(const Character &character, int difficulty) {
+    int skill = character.GetDisarmTrap();
+    if (engine->resources()->isMm6())
+        return skill > 0 && skill + grng->random(10) > 5 * difficulty;
+    return skill >= 2 * difficulty;
+}
+
 bool Chest::open(int uChestID, Pid objectPid) {
     bool flag_shout;
     SpriteId pSpriteID[4];
@@ -76,8 +84,8 @@ bool Chest::open(int uChestID, Pid objectPid) {
     if (!pParty->hasActiveCharacter())
         return false;
     flag_shout = false;
-    if (chest->Trapped() && engine->_currentLoadedMapId != MAP_INVALID) {
-        if (pParty->activeCharacter().GetDisarmTrap() < 2 * pMapTable->pInfos[engine->_currentLoadedMapId].disarmDifficulty) {
+    if (const MapData *mapData = engine->currentMapData(); chest->Trapped() && mapData) {
+        if (!canDisarmTrap(pParty->activeCharacter(), mapData->disarmDifficulty)) {
             pSpriteID[0] = SPRITE_TRAP_FIRE;
             pSpriteID[1] = SPRITE_TRAP_LIGHTNING;
             pSpriteID[2] = SPRITE_TRAP_COLD;
@@ -316,7 +324,7 @@ void Chest::GrabItem(bool all) { // new function to grab items from chest using 
 }
 
 void GenerateItemsInChest() {
-    MapData *mapData = &pMapTable->pInfos[engine->_currentLoadedMapId];
+    const MapData *mapData = engine->currentMapData();
     for (int i = 0; i < 20; ++i) {
         for (InventoryEntry entry : vChests[i].inventory.entries()) {
             if (!isRandomItem(entry->itemId))
