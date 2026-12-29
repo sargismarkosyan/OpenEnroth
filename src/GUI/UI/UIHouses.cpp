@@ -41,6 +41,7 @@
 #include "GUI/UI/Houses/Transport.h"
 #include "GUI/UI/Houses/MercenaryGuild.h"
 #include "GUI/UI/Houses/TownHall.h"
+#include "GUI/UI/Houses/ShopMm6.h"
 #include "GUI/UI/Houses/Shops.h"
 
 #include "Io/KeyboardInputHandler.h"
@@ -747,8 +748,16 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    HouseType type = engine->resources()->isMm6() ? HOUSE_TYPE_HOUSE : houseTable[houseId].uType; // TODO(sargism): Shops and other services.
-    switch (type) {
+    if (engine->resources()->isMm6()) { // TODO(sargism): Services other than shops.
+        HouseType type = houseTable[houseId].uType;
+        bool isShop = type == HOUSE_TYPE_GENERAL_STORE || (type >= HOUSE_TYPE_WEAPON_SHOP && type <= HOUSE_TYPE_MAGIC_SHOP);
+        window_SpeakInHouse = isShop ? std::make_unique<GUIWindow_Mm6Shop>(houseId) : std::make_unique<GUIWindow_House>(houseId);
+        if (houseNpcs.size() == 1)
+            updateHouseNPCTopics(0);
+        return;
+    }
+
+    switch (houseTable[houseId].uType) {
       case HOUSE_TYPE_FIRE_GUILD:
       case HOUSE_TYPE_AIR_GUILD:
       case HOUSE_TYPE_WATER_GUILD:
@@ -976,6 +985,7 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
         }
     }
 
+    int padding = engine->resources()->isMm6() ? 0 : 6;
     int spacing = 0;
     int offset = topOptionShift;
     if (!denseSpacing) {
@@ -993,12 +1003,12 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
             Color textColor = (pDialogueWindow->pCurrentPosActiveItem == buttonIndex) ? selectColor : colorTable.White;
             int textHeight = assets->pFontArrus->CalcTextHeight(optionsText[i], window.w, 0);
             button->rect.y = spacing + offset;
-            button->rect.h = textHeight + 6;
+            button->rect.h = textHeight + padding;
             button->label = optionsText[i];
             if (denseSpacing) {
                 offset += assets->pFontArrus->GetHeight() - 3 + textHeight;
             } else {
-                offset = button->rect.y + textHeight - 1 + 6;
+                offset = button->rect.y + textHeight - 1 + padding;
             }
             DrawTitleText(assets->pFontArrus.get(), 0, button->rect.y, textColor, optionsText[i], 3, window);
         } else if (button) {
@@ -1010,6 +1020,9 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
 }
 
 void GUIWindow_House::drawMm6House() {
+    if (current_screen_type == SCREEN_SHOP_INVENTORY)
+        return;
+
     render->DrawQuad2D(_dialogueBackground, {481, 0});
     render->DrawQuad2D(ui_exit_cancel_button_background, houseExitButtonRect().topLeft());
 
@@ -1028,6 +1041,9 @@ void GUIWindow_House::drawMm6House() {
             currentHouseNpc == -1 ? houseTable[houseId()].pProprieterTitle : NameAndTitle(houseTable[houseId()].pProprieterName, houseTable[houseId()].pProprieterTitle);
         DrawTitleText(assets->pFontCreate.get(), 483, 108 + 94 * i, colorTable.EasternBlue, title, 3, window);
     }
+
+    if (currentHouseNpc != -1 && houseNpcs[currentHouseNpc].type == HOUSE_PROPRIETOR)
+        houseSpecificDialogue();
 }
 
 void GUIWindow_House::houseDialogManager() {

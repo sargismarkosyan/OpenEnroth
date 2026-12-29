@@ -3,10 +3,12 @@
 #include "Engine/PriceCalculator.h"
 
 #include "Engine/Data/HouseData.h"
+#include "Engine/Engine.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 int PriceCalculator::baseItemIdentifyPrice(float priceMultiplier) {
     int baseCost = priceMultiplier * 50;
@@ -125,6 +127,9 @@ int PriceCalculator::templeHealingCostForPlayer(const Character *player, float p
 
 int PriceCalculator::playerMerchant(const Character *player) {
     CombinedSkillValue merchantSkill = player->getActualSkillValue(SKILL_MERCHANT);
+    if (engine->resources()->isMm6()) // Reputation doesn't change prices in MM6.
+        return merchantSkill.level() ? merchantSkill.level() * player->GetMultiplierForSkillLevel(SKILL_MERCHANT, 3, 4, 5, 5) + 7 : 0;
+
     int multiplier = player->GetMultiplierForSkillLevel(SKILL_MERCHANT, 1, 2, 3, 5);
 
     if (merchantSkill.mastery() == MASTERY_GRANDMASTER) // gm merchant

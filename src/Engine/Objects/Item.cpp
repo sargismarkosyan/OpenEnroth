@@ -679,6 +679,9 @@ std::string GetItemTextureFilename(ItemId item_id, int index, int shoulder) {
 
 //----- (004BDAAF) --------------------------------------------------------
 bool Item::canSellRepairIdentifyAt(HouseId houseId) {
+    if (engine->resources()->isMm6())
+        return !isMm6Unsellable() && isMm6ShopItem(houseTable[houseId].uType);
+
     if (this->IsStolen())
         return false;
 
@@ -705,6 +708,24 @@ bool Item::canSellRepairIdentifyAt(HouseId houseId) {
         default:
             return false;
     }
+}
+
+bool Item::isMm6ShopItem(HouseType shopType) const {
+    switch (shopType) {
+        case HOUSE_TYPE_WEAPON_SHOP:
+            return isWeapon();
+        case HOUSE_TYPE_ARMOR_SHOP:
+            return isArmor();
+        case HOUSE_TYPE_MAGIC_SHOP:
+            return skill() == SKILL_MISC;
+        default:
+            return shopType == HOUSE_TYPE_GENERAL_STORE;
+    }
+}
+
+bool Item::isMm6Unsellable() const {
+    int id = std::to_underlying(itemId);
+    return (id >= 430 && id <= 435) || id > 445;
 }
 
 ItemType Item::type() const {

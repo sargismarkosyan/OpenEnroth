@@ -18,6 +18,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/MerchantTable.h"
@@ -272,10 +273,6 @@ void GUIWindow_Shop::displayEquipmentDialogue() {
 
 void GUIWindow_Shop::sellDialogue() {
     // TODO(pskelton): extract common code around shop item picking
-    Recti dialogwin = this->frameRect;
-    dialogwin.x = SIDE_TEXT_BOX_POS_X;
-    dialogwin.w = SIDE_TEXT_BOX_WIDTH;
-
     draw_leather();
     CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
 
@@ -289,10 +286,10 @@ void GUIWindow_Shop::sellDialogue() {
         Pointi gridPos = mapToInventoryGrid(pt, packGridTopLeft());
 
         if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos)) {
-            MerchantPhrase phrases_id = pParty->activeCharacter().SelectPhrasesTransaction(entry.get(), buildingType(), houseId(), SHOP_SCREEN_SELL);
-            std::string str = BuildDialogueString(pMerchantsSellPhrases[phrases_id], pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, entry.get(), houseId(), SHOP_SCREEN_SELL);
-            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+            ShopScreen screen = buildingType() == HOUSE_TYPE_GENERAL_STORE ? SHOP_SCREEN_SELL_FOR_CHEAP : SHOP_SCREEN_SELL;
+            MerchantPhrase phrases_id = pParty->activeCharacter().SelectPhrasesTransaction(entry.get(), buildingType(), houseId(), screen);
+            std::string str = BuildDialogueString(pMerchantsSellPhrases[phrases_id], pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, entry.get(), houseId(), screen);
+            drawMerchantPhrase(str);
         }
     }
 }
@@ -325,18 +322,13 @@ void GUIWindow_Shop::identifyDialogue() {
                 str = BuildDialogueString("%24", pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_IDENTIFY);
             }
 
-            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+            drawMerchantPhrase(str);
         }
     }
 }
 
 void GUIWindow_Shop::repairDialogue() {
     // TODO(pskelton): extract common code around shop item picking
-    Recti dialogwin = this->frameRect;
-    dialogwin.x = SIDE_TEXT_BOX_POS_X;
-    dialogwin.w = SIDE_TEXT_BOX_WIDTH;
-
     draw_leather();
     CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
 
@@ -357,8 +349,7 @@ void GUIWindow_Shop::repairDialogue() {
             Item *item = entry.get();
             MerchantPhrase phrases_id = pParty->activeCharacter().SelectPhrasesTransaction(item, buildingType(), houseId(), SHOP_SCREEN_REPAIR);
             std::string str = BuildDialogueString(pMerchantsRepairPhrases[phrases_id], pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_REPAIR);
-            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+            drawMerchantPhrase(str);
         }
     }
 }
@@ -417,8 +408,7 @@ void GUIWindow_WeaponShop::shopWaresDialogue(bool isSpecial) {
                             } else {
                                 str = BuildDialogueString(localization->str(LSTR_STEAL_24), pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_BUY);
                             }
-                            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-                            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+                            drawMerchantPhrase(str);
                         }
                     }
                 }
@@ -502,8 +492,7 @@ void GUIWindow_ArmorShop::shopWaresDialogue(bool isSpecial) {
                             } else {
                                 str = BuildDialogueString(localization->str(LSTR_STEAL_24), pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_BUY);
                             }
-                            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-                            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+                            drawMerchantPhrase(str);
                         }
                     }
                 }
@@ -598,8 +587,7 @@ void GUIWindow_MagicAlchemyShop::shopWaresDialogue(bool isSpecial) {
                             } else {
                                 str = BuildDialogueString(localization->str(LSTR_STEAL_24), pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_BUY);
                             }
-                            int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
-                            DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+                            drawMerchantPhrase(str);
                         }
                     }
                 }
@@ -766,12 +754,12 @@ void GUIWindow_Shop::houseDialogueOptionSelected(DialogueId option) {
 
         HouseType shopType = buildingType();
         const std::array<Item, 12> &itemArray = (option == DIALOGUE_SHOP_BUY_STANDARD) ? pParty->standartItemsInShops[houseId()] : pParty->specialItemsInShops[houseId()];
-        for (int i = 0; i < itemAmountInShop[shopType]; ++i)
+        for (int i = 0; i < itemAmount(); ++i)
             if (itemArray[i].itemId != ITEM_NULL)
                 shop_ui_items_in_store[i] = assets->getIcon(itemArray[i].GetIconName());
         if (shopType == HOUSE_TYPE_WEAPON_SHOP) {
             // Note that we're using grng here for a reason - we want recorded mouse clicks to work.
-            for (int i = 0; i < itemAmountInShop[shopType]; ++i)
+            for (int i = 0; i < itemAmount(); ++i)
                 if (itemArray[i].itemId != ITEM_NULL)
                     weaponYPos[i] = grng->random(300 - (shop_ui_items_in_store[i]->height()));
         }
@@ -1063,46 +1051,7 @@ void GUIWindow_Shop::houseScreenClick() {
                 return;
             }
 
-            float fPriceMultiplier = houseTable[houseId()].fPriceMultiplier;
-            int uPriceItemService = PriceCalculator::itemBuyingPriceForPlayer(&pParty->activeCharacter(), boughtItem->GetValue(), fPriceMultiplier);
-            StealResult stealResult = STEAL_NOTHING;
-            int stealDifficulty = 0;
-            int fine;
-            if (engine->_currentLoadedMapId != MAP_INVALID)
-                stealDifficulty = pMapTable->pInfos[engine->_currentLoadedMapId].baseStealingFine;
-            int partyReputation = pParty->GetPartyReputation();
-            if (isStealingModeActive()) {
-                stealResult = pParty->activeCharacter().StealFromShop(boughtItem, stealDifficulty, partyReputation, false, &fine);
-                if (stealResult == STEAL_NOTHING)
-                    return;
-                if (stealResult == STEAL_BUSTED) {
-                    processStealingResult(stealResult, fine);
-                    return;
-                }
-            } else if (pParty->GetGold() < uPriceItemService) {
-                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
-                engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
-                return;
-            }
-
-            if (std::optional<Pointi> gridPos = pParty->activeCharacter().inventory.findSpace(*boughtItem)) {
-                boughtItem->SetIdentified();
-                InventoryEntry entry = pParty->activeCharacter().inventory.add(*gridPos, *boughtItem);
-                if (stealResult == STEAL_SUCCESS || stealResult == STEAL_SUCCESS_BUSTED) {
-                    entry->SetStolen();
-                    processStealingResult(stealResult, fine);
-                } else {
-                    _transactionPerformed = true;
-                    pParty->TakeGold(uPriceItemService);
-                }
-                boughtItem->Reset();
-                pParty->activeCharacter().playReaction(SPEECH_ITEM_BUY);
-                return;
-            } else {
-                pParty->activeCharacter().playReaction(SPEECH_NO_ROOM);
-                engine->_statusBar->setEvent(LSTR_PACK_IS_FULL);
-                return;
-            }
+            buyItem(boughtItem);
             break;
         }
 
@@ -1110,6 +1059,65 @@ void GUIWindow_Shop::houseScreenClick() {
             // Do nothing
             break;
     }
+}
+
+void GUIWindow_Shop::buyItem(Item *boughtItem) {
+    float fPriceMultiplier = houseTable[houseId()].fPriceMultiplier;
+    int uPriceItemService = PriceCalculator::itemBuyingPriceForPlayer(&pParty->activeCharacter(), boughtItem->GetValue(), fPriceMultiplier);
+    StealResult stealResult = STEAL_NOTHING;
+    int stealDifficulty = 0;
+    int fine;
+    if (engine->_currentLoadedMapId != MAP_INVALID)
+        stealDifficulty = pMapTable->pInfos[engine->_currentLoadedMapId].baseStealingFine;
+    int partyReputation = pParty->GetPartyReputation();
+    if (isStealingModeActive()) {
+        stealResult = pParty->activeCharacter().StealFromShop(boughtItem, stealDifficulty, partyReputation, false, &fine);
+        if (stealResult == STEAL_NOTHING)
+            return;
+        if (stealResult == STEAL_BUSTED) {
+            processStealingResult(stealResult, fine);
+            return;
+        }
+    } else if (pParty->GetGold() < uPriceItemService) {
+        playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
+        engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
+        return;
+    }
+
+    if (std::optional<Pointi> gridPos = pParty->activeCharacter().inventory.findSpace(*boughtItem)) {
+        boughtItem->SetIdentified();
+        InventoryEntry entry = pParty->activeCharacter().inventory.add(*gridPos, *boughtItem);
+        if (stealResult == STEAL_SUCCESS || stealResult == STEAL_SUCCESS_BUSTED) {
+            entry->SetStolen();
+            processStealingResult(stealResult, fine);
+        } else {
+            _transactionPerformed = true;
+            pParty->TakeGold(uPriceItemService);
+        }
+        boughtItem->Reset();
+        pParty->activeCharacter().playReaction(SPEECH_ITEM_BUY);
+        return;
+    } else {
+        pParty->activeCharacter().playReaction(SPEECH_NO_ROOM);
+        engine->_statusBar->setEvent(LSTR_PACK_IS_FULL);
+        return;
+    }
+}
+
+void GUIWindow_Shop::drawMerchantPhrase(std::string_view text) const {
+    Recti window = this->frameRect;
+    window.x = SIDE_TEXT_BOX_POS_X;
+    window.w = SIDE_TEXT_BOX_WIDTH;
+
+    GUIFont *font = assets->pFontArrus.get();
+    if (engine->resources()->isMm6() && font->CalcTextHeight(text, window.w, 0) > SIDE_TEXT_BOX_BODY_TEXT_HEIGHT)
+        font = assets->pFontCreate.get(); // Some Russian phrases are too long for the usual font.
+    int margin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - font->CalcTextHeight(text, window.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
+    DrawTitleText(font, 0, margin, colorTable.White, text, 3, window);
+}
+
+int GUIWindow_Shop::itemAmount() const {
+    return itemAmountInShop[buildingType()];
 }
 
 void GUIWindow_Shop::processStealingResult(StealResult stealingResult, int fineToAdd) {
