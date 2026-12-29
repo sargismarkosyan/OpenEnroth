@@ -198,6 +198,16 @@ void Localization::initializeSpellNames() {
 }
 
 void Localization::initializeNpcProfessionNames() {
+    if (engine->resources()->isMm6()) {
+        static constexpr std::array<int, 77> texts = { // Indices into "global.txt", from MM6.exe.
+            308, 309, 7, 306, 310, 311, 312, 313, 314, 105, 315, 316, 317, 115, 318, 319, 320, 321, 322, 323, 293, 324, 325, 326, 327, 328,
+            329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 305,
+            354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 42, 100, 373, 303, 374, 558};
+        for (auto [text, name] : std::views::zip(texts, this->_npcProfessionNames))
+            name = this->_localizationStrings[static_cast<LstrId>(text)];
+        return;
+    }
+
     this->_npcProfessionNames[NPC_PROFESSION_SMITH]          = this->_localizationStrings[LSTR_SMITH];
     this->_npcProfessionNames[NPC_PROFESSION_ARMORER]        = this->_localizationStrings[LSTR_ARMORER];
     this->_npcProfessionNames[NPC_PROFESSION_ALCHEMIST]      = this->_localizationStrings[LSTR_ALCHEMIST];

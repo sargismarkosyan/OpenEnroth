@@ -1314,8 +1314,9 @@ void GameUI_DrawHiredNPCs() {
 
         for (int i = pParty->hirelingScrollPosition, count = 0; i < buf.Size() && count < 2; i++, count++) {
             std::string pContainer = fmt::format("NPC{:03}", buf.Get(i)->portraitId);
-            int npcX = pHiredNPCsIconsOffsetsX[count];
-            int npcY = pHiredNPCsIconsOffsetsY[count];
+            bool isMm6 = engine->resources()->isMm6();
+            int npcX = isMm6 ? 491 + 70 * count : pHiredNPCsIconsOffsetsX[count];
+            int npcY = isMm6 ? 149 : pHiredNPCsIconsOffsetsY[count];
             render->DrawQuad2D(assets->getIcon(pContainer), {npcX, npcY});
 
             // Dark sacrifice animation.

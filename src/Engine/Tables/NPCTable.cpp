@@ -86,13 +86,25 @@ void NPCStats::InitializeNPCDataMm6(const Blob &npcData) {
     pOriginalNPCData.fill(NPCData());
     uNumNewNPCs = 1;
     for (std::string_view line : split(npcData.str()).by("\r\n").drop(2).skip("")) {
-        std::array<std::string_view, 7> tokens = split(line).by('\t');
-        int i = fromString<int>(tokens[0]); // File indices are 1-based.
+        std::array<std::string_view, 13> tokens = split(line).by('\t');
+        auto number = [&](int column) { return tokens[column].empty() ? 0 : fromString<int>(tokens[column]); };
+
+        int i = number(0); // File indices are 1-based.
         pNPCUnicNames[i] = unquote(tokens[1]);
-        pOriginalNPCData[i].name = pNPCUnicNames[i];
-        pOriginalNPCData[i].portraitId = fromString<int>(tokens[2]);
-        pOriginalNPCData[i].house = static_cast<HouseId>(fromString<int>(tokens[6]));
-        uNumNewNPCs = std::max(uNumNewNPCs, i + 1); // TODO(sargism): Professions, hiring, news and topics.
+        NPCData &npc = pOriginalNPCData[i];
+        npc.name = pNPCUnicNames[i];
+        npc.portraitId = number(2);
+        npc.flags = NpcFlags(number(3));
+        npc.fame = number(4);
+        npc.rep = number(5);
+        npc.house = static_cast<HouseId>(number(6));
+        npc.profession = static_cast<NpcProfession>(number(7));
+        npc.canJoin = number(8);
+        npc.field_24 = number(9);
+        npc.dialogue_1_evt_id = number(10);
+        npc.dialogue_2_evt_id = number(11);
+        npc.dialogue_3_evt_id = number(12);
+        uNumNewNPCs = std::max(uNumNewNPCs, i + 1);
     }
 }
 
@@ -135,7 +147,7 @@ void NPCStats::InitializeNPCNewsMm6(const Blob &npcNews) {
         std::array<std::string_view, 4> tokens = split(line).by('\t');
         if (tokens[3].empty())
             continue;
-        newsMm6.push_back({fromString<int>(trim(tokens[1])), unquote(tokens[3])});
+        newsMm6.push_back({fromString<int>(trim(tokens[1])), unquote(tokens[2]), unquote(tokens[3])});
     }
 }
 
@@ -152,6 +164,88 @@ int NPCStats::randomNewsMm6(MapId map) const {
 }
 
 //----- (0047702F) --------------------------------------------------------
+void NPCStats::InitializeNPCProfsMm6(const Blob &npcProfs, const Blob &dailyTopics) {
+    static constexpr std::array<std::string_view, 13> personalities = {
+        "Peasant", "Monster", "Thief", "Merchant", "Sorcerer", "Scholar", "Adventurer", "Priest", "Official", "Guard", "Fanatic", "Paladin", "Noble"};
+
+    // npcprof.txt table structure in MM6: profession id | profession name (localized, not used) | chance | hire price |
+    //                                     personality | action text (not used) | benefit description (localized) |
+    //                                     join text (localized).
+    for (std::string_view line : split(npcProfs.str()).by("\r\n").drop(4)) {
+        std::array<std::string_view, 8> tokens = split(line).by('\t');
+        int id = 0;
+        if (!tryDeserialize(tokens[0], &id))
+            continue; // Totals and notes past the last profession.
+
+        NPCProfession &profession = pProfessions[static_cast<NpcProfession>(id)];
+        if (!tryDeserialize(tokens[2], &profession.chanceMm6))
+            profession.chanceMm6 = 0; // Children have "??" here, nobody in the streets is one.
+        profession.uHirePrice = fromString<int>(tokens[3]);
+        profession.personalityMm6 = static_cast<Mm6Personality>(std::ranges::find(personalities, tokens[4]) - personalities.begin());
+        profession.pBenefits = unquote(tokens[6]);
+        profession.pJoinText = unquote(tokens[7]);
+    }
+
+    // proftext.txt table structure: profession id | profession name (not used) | topic and text (localized) for each day
+    //                               of the week.
+    for (std::string_view line : split(dailyTopics.str()).by("\r\n").drop(2)) {
+        std::array<std::string_view, 16> tokens = split(line).by('\t');
+        int id = 0;
+        if (!tryDeserialize(tokens[0], &id))
+            continue;
+        for (int day = 0; day < 7; day++)
+            pProfessions[static_cast<NpcProfession>(id)].dailyTopicsMm6[day] = {unquote(tokens[2 + 2 * day]), unquote(tokens[3 + 2 * day])};
+    }
+}
+
+void NPCStats::InitializeNPCPhrasesMm6(const Blob &npcPhrases) {
+    // npcbtb.txt table structure: name | notes | phrase (localized) of each personality.
+    for (auto [line, phrase] : split(npcPhrases.str()).by("\r\n").drop(1).zip(phrasesMm6.indices())) {
+        std::array<std::string_view, 15> tokens = split(line).by('\t');
+        for (Mm6Personality personality : phrasesMm6[phrase].indices())
+            phrasesMm6[phrase][personality] = unquote(tokens[2 + std::to_underlying(personality)]);
+    }
+}
+
+NPCData NPCStats::randomPersonMm6(Sex sex) const {
+    // From MM6.exe 0x4C13F0 and 0x4C15D0.
+    static const std::vector<int> malePortraits = {
+        1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+        22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43,
+        44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 64, 65, 66,
+        68, 70, 71, 74, 75, 76, 77, 78, 81, 89, 96, 101, 102, 103, 106, 119, 123, 128, 129, 130,
+        145, 152, 157, 158, 159, 161, 162, 163, 166, 168, 169, 170, 173, 177, 181, 182, 183, 184, 187, 188,
+        189, 191, 192, 195, 196, 197, 199, 213, 214, 223, 289, 357, 367, 369, 370, 372, 373, 374, 377, 389};
+    static const std::vector<int> femalePortraits = {
+        30, 63, 82, 83, 84, 86, 87, 88, 99, 100, 104, 105, 107, 108, 109, 110, 113, 114, 115, 118,
+        124, 125, 126, 132, 136, 139, 144, 146, 148, 149, 150, 155, 160, 164, 165, 167, 171, 185, 186, 190,
+        194, 240, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 296, 297, 299, 300, 301, 302, 303,
+        304, 305, 306, 316, 326, 348};
+
+    NPCData result;
+    result.sex = sex;
+    result.name = grng->randomSample(pNPCNames[sex]);
+    result.portraitId = grng->randomSample(sex == SEX_MALE ? malePortraits : femalePortraits);
+    result.canJoin = true;
+    result.field_24 = 1;
+
+    int reputationRoll = grng->random(100) + 1;
+    result.rep = reputationRoll < 60 ? 0 : reputationRoll < 90 ? 200 : reputationRoll < 95 ? -300 : reputationRoll < 98 ? 400 : -600;
+
+    int total = 0;
+    for (const NPCProfession &profession : pProfessions)
+        total += profession.chanceMm6;
+    int professionRoll = grng->random(total);
+    for (NpcProfession profession : pProfessions.indices()) {
+        professionRoll -= pProfessions[profession].chanceMm6;
+        if (professionRoll < 0) {
+            result.profession = profession;
+            break;
+        }
+    }
+    return result;
+}
+
 void NPCStats::Initialize(ResourceManager *resourceManager) {
     pOriginalNPCData.fill(NPCData());
     InitializeNPCData(resourceManager->eventsText("npcdata.txt"));

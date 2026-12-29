@@ -527,6 +527,9 @@ enum class LstrId {
     LSTR_RECALL_BEACON = 523,                            // "Recall Beacon"
     LSTR_ONCE_AGAIN_YOUVE_CHEATED_DEATH = 524,           // "Once again you've cheated death!  "
     LSTR_APOTHECARY = 525,                               // "Apothecary"
+    LSTR_BEG_MM6 = 27,                                   // "Beg" in MM6.
+    LSTR_BRIBE_MM6 = 31,                                 // "Bribe" in MM6.
+    LSTR_THREAT_MM6 = 226,                               // "Threat" in MM6.
     LSTR_TIP_INNKEEPER_MM6 = 399,                        // "Tip Innkeeper" in MM6.
     LSTR_TIME_IN_ENROTH_MM6 = 525,                       // "Time in Enroth" in MM6.
     LSTR_TIME = 526,                                     // "Time"

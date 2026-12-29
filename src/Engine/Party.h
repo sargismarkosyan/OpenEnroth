@@ -323,6 +323,8 @@ struct Party {
     IndexedArray<bool, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> pArcomageWins;
     IndexedArray<bool, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernDrinksMm6; // Taverns where the party had a drink.
     IndexedArray<uint16_t, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernNewsMm6; // News told in each tavern, 0 if none.
+    int numBribesMm6 = 0; // Every bribe makes the next one more expensive.
+    int nextPilgrimageMonthMm6 = 0; // Months since the start of the first year of MM6.
     ArenaState arenaState = ARENA_STATE_INITIAL;
     ArenaLevel arenaLevel = ARENA_LEVEL_INVALID;
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;

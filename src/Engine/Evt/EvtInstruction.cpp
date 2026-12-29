@@ -301,6 +301,39 @@ static EvtVariable variableFromMm6(uint8_t variable) {
     return static_cast<EvtVariable>(variable - 0x57 + std::to_underlying(VAR_Cursed));
 }
 
+/**
+ * @param classType                     Number of a class in MM6.
+ * @return                              The same class in MM7's numbering.
+ */
+static Class classFromMm6(uint8_t classType) {
+    static constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
+    if (classType / 3 >= classes.size())
+        throw Exception("Invalid MM6 class {}", classType);
+    return static_cast<Class>(std::to_underlying(classes[classType / 3]) + classType % 3); // Each class has two promotions.
+}
+
+/**
+ * @param damageType                    Number of a damage type in MM6.
+ * @return                              The same type in MM7's numbering.
+ */
+static DamageType damageTypeFromMm6(uint8_t damageType) {
+    static constexpr std::array<DamageType, 7> types = {
+        DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_BODY, DAMAGE_ENERGY};
+    if (damageType >= types.size())
+        throw Exception("Invalid MM6 damage type {}", damageType);
+    return types[damageType];
+}
+
+/**
+ * @param step                          Step of a command that can't be run.
+ * @return                              A command that does nothing, so that the event goes on.
+ */
+static EvtInstruction invalidStep(uint8_t step) {
+    EvtInstruction result(EVENT_Invalid);
+    result.step = step;
+    return result;
+}
+
 EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     std::string record = stream.readAll();
     if (record.size() < 2)
@@ -316,6 +349,8 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
         int variable = std::to_underlying(variableFromMm6(record[2])); // One byte in MM6, two in MM7.
         record[2] = static_cast<char>(variable & 0xFF);
         record.insert(3, 1, static_cast<char>(variable >> 8));
+        if (variable == std::to_underlying(VAR_Class) && record.size() > 4)
+            record[4] = static_cast<char>(classFromMm6(record[4]));
         break;
     }
     case EVENT_ShowMovie: // MM6 has no such command, its number sets the texture of a model's face.
@@ -347,15 +382,25 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_ShowMessage:
     case EVENT_PressAnyKey:
         break;
+    case EVENT_ShowFace:
+    case EVENT_ReceiveDamage:
     case EVENT_SpeakInHouse:
-        if (record.size() >= 6)
-            break;
-        [[fallthrough]]; // Some of the unused maps have it without a house.
-    default: { // TODO(sargism): People, items, monsters, spells and damage.
-        EvtInstruction result(EVENT_Invalid);
-        result.step = static_cast<uint8_t>(record[0]);
-        return result;
-    }
+    case EVENT_SummonMonsters:
+    case EVENT_SpeakNPC:
+    case EVENT_SummonItem:
+    case EVENT_SetNPCTopic:
+    case EVENT_MoveNPC:
+    case EVENT_GiveItem:
+    case EVENT_ChangeEvent:
+        if (record.size() <= 3) // Some of the unused maps have commands without parameters.
+            return invalidStep(record[0]);
+        if (static_cast<EvtOpcode>(record[1]) == EVENT_ReceiveDamage)
+            record[3] = static_cast<char>(damageTypeFromMm6(record[3]));
+        if (static_cast<EvtOpcode>(record[1]) == EVENT_SummonMonsters)
+            record.append(8, '\0'); // No group and no name in MM6.
+        break;
+    default: // TODO(sargism): Spells.
+        return invalidStep(record[0]);
     }
 
     MemoryInputStream recordStream(record.data(), record.size());

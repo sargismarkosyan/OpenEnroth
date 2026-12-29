@@ -8,6 +8,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
@@ -54,6 +55,8 @@ bool PartyHasDragon() { return pNPCStats->pNPCData[57].Hired(); }
 bool CheckHiredNPCSpeciality(NpcProfession prof) {
     if (isHirelingsBlockedOnMap(engine->_currentLoadedMapId))
         return false;
+    if (engine->resources()->isMm6() && prof > NPC_PROFESSION_BURGLAR)
+        return false; // Other professions in MM6.
 
     for (unsigned i = 0; i < pNPCStats->uNumNewNPCs; ++i)
         if (pNPCStats->pNPCData[i].profession == prof && (pNPCStats->pNPCData[i].flags & NPC_HIRED))
@@ -245,7 +248,7 @@ void FlatHirelings::Prepare() {
             assert(!npc->name.empty()); // Important for the checks below.
 
             if (npc->name != pParty->pHirelings[0].name && npc->name != pParty->pHirelings[1].name) {
-                assert(i + 2 < 256); // Won't fit into uint8_t otherwise.
+                assert(count < ids.size());
                 ids[count++] = i + 2;
             }
         }
@@ -261,7 +264,7 @@ bool FlatHirelings::IsFollower(size_t index) const {
 NPCData *FlatHirelings::Get(size_t index) const {
     assert(index < count);
 
-    uint8_t id = ids[index];
+    uint16_t id = ids[index];
 
     if (id < 2) {
         return &pParty->pHirelings[id];
@@ -273,7 +276,7 @@ NPCData *FlatHirelings::Get(size_t index) const {
 NPCSacrificeStatus *FlatHirelings::GetSacrificeStatus(size_t index) const {
     assert(index < count);
 
-    uint8_t id = ids[index];
+    uint16_t id = ids[index];
     if (id < 2) {
         return &pParty->pHirelingsSacrifice[id];
     } else {

@@ -134,7 +134,9 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     } else {
         loadOutdoor(outdoor);
     }
-    currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world.
+    if (!restorePartyPosition)
+        currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world. Saves have it with the map.
+    createPeople();
 
     if (!restorePartyPosition) {
         engine->_currentLoadedMapId = mapId;
@@ -290,6 +292,20 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
     ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
     ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
     Actor::InitializeActors();
+}
+
+void Mm6MapViewer::createPeople() {
+    pNPCStats->uNewlNPCBufPos = 0;
+    for (Actor &actor : pActors) {
+        actor.npcId = 0;
+        int type = (std::to_underlying(actor.monsterInfo.id) - 1) / 3; // Each type has three monsters.
+        bool isMale = type == 44;
+        bool isFemale = type == 40 || type == 41;
+        if ((!isMale && !isFemale) || pNPCStats->uNewlNPCBufPos == pNPCStats->pAdditionalNPC.size())
+            continue;
+        pNPCStats->pAdditionalNPC[pNPCStats->uNewlNPCBufPos] = pNPCStats->randomPersonMm6(isMale ? SEX_MALE : SEX_FEMALE);
+        actor.npcId = 5000 + pNPCStats->uNewlNPCBufPos++;
+    }
 }
 
 void Mm6MapViewer::loadItems(std::span<const SpriteObject_MM6> spriteObjects, std::span<const Chest_MM6> chests) {

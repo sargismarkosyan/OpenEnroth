@@ -79,7 +79,7 @@ static bool checkSeason(Season season) {
 }
 
 void spawnMonsters(int encounterIndex, MonsterTier tier, int countOverride, Vec3f pos, int group, int uniqueNameIndex) {
-    if (engine->_currentLoadedMapId == MAP_INVALID || engine->config->debug.NoActors.value())
+    if (!engine->currentMapData() || engine->config->debug.NoActors.value())
         return;
 
     SpawnPoint spawn;
@@ -90,7 +90,7 @@ void spawnMonsters(int encounterIndex, MonsterTier tier, int countOverride, Vec3
     spawn.fixedMonsterTier = tier;
 
     int oldNumActors = pActors.size();
-    SpawnEncounter(pMapTable->pInfos[engine->_currentLoadedMapId], spawn, countOverride);
+    SpawnEncounter(*engine->currentMapData(), spawn, countOverride);
 
     AIDirection direction;
     Actor::GetDirectionInfo(pos, pParty->pos + Vec3f(0, 0, pParty->eyeLevel), &direction);
@@ -514,7 +514,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (ir.data.npc_topic_descr.index == 3) npc->dialogue_4_evt_id = ir.data.npc_topic_descr.event_id;
             if (ir.data.npc_topic_descr.index == 4) npc->dialogue_5_evt_id = ir.data.npc_topic_descr.event_id;
             if (ir.data.npc_topic_descr.index == 5) npc->dialogue_6_evt_id = ir.data.npc_topic_descr.event_id;
-            if (ir.data.npc_topic_descr.npc_id == 8) {
+            if (ir.data.npc_topic_descr.npc_id == 8 && !engine->resources()->isMm6()) {
                 if (ir.data.npc_topic_descr.event_id == 78) {
                     houseDialogueGoBack();
                     window_SpeakInHouse = nullptr;

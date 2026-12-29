@@ -164,7 +164,24 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EXPECT_EQ(house.data.house_id, HOUSE_WEAPON_SHOP_EMERALD_ISLAND);
     EXPECT_EQ(parseMm6({5, 2}).opcode, EVENT_Invalid); // Some unused maps have no house here.
 
-    EvtInstruction person = parseMm6({5, 22, 1, 0, 0, 0}); // Not supported yet, keeps its step so that the event goes on.
-    EXPECT_EQ(person.opcode, EVENT_Invalid);
-    EXPECT_EQ(person.step, 5);
+    EvtInstruction person = parseMm6({5, 22, 1, 0, 0, 0});
+    EXPECT_EQ(person.opcode, EVENT_SpeakNPC);
+    EXPECT_EQ(person.data.npc_descr.npc_id, 1);
+
+    EvtInstruction warriorMage = parseMm6({0, 14, 2, 14, 0, 0, 0, 0});
+    EXPECT_EQ(warriorMage.data.variable_descr.value, std::to_underlying(CLASS_MASTER_ARCHER)); // MM6's second promotion of archers.
+
+    EvtInstruction cold = parseMm6({0, 9, 5, 4, 50, 0, 0, 0});
+    EXPECT_EQ(cold.data.damage_descr.damage_type, DAMAGE_WATER);
+    EXPECT_EQ(cold.data.damage_descr.damage, 50);
+
+    EvtInstruction monsters = parseMm6({0, 19, 3, 1, 2, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0});
+    EXPECT_EQ(monsters.data.monster_descr.encounter, 3);
+    EXPECT_EQ(monsters.data.monster_descr.count, 2);
+    EXPECT_EQ(monsters.data.monster_descr.z, 3);
+    EXPECT_EQ(monsters.data.monster_descr.group, 0);
+
+    EvtInstruction unknown = parseMm6({5, 69, 1}); // Keeps its step so that the event goes on.
+    EXPECT_EQ(unknown.opcode, EVENT_Invalid);
+    EXPECT_EQ(unknown.step, 5);
 }

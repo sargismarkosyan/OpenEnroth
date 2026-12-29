@@ -9,6 +9,7 @@ set(GUI_UI_SOURCES
         UIChest.cpp
         UICredits.cpp
         UIDialogue.cpp
+        UIDialogueMm6.cpp
         UIBranchlessDialogue.cpp
         UIGame.cpp
         UIGameMm6.cpp
@@ -35,6 +36,7 @@ set(GUI_UI_HEADERS
         UIChest.h
         UICredits.h
         UIDialogue.h
+        UIDialogueMm6.h
         UIBranchlessDialogue.h
         UIGame.h
         UIGameMm6.h
