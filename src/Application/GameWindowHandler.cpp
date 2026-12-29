@@ -219,6 +219,11 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
 
         position = mouse->setPosition(position);
 
+        if (keyboardInputHandler && keyboardInputHandler->isShooting() && !pGUIWindow_CastTargetedSpell) {
+            keyboardInputHandler->holdMouseAction(INPUT_ACTION_ATTACK);
+            return;
+        }
+
         if (GetCurrentMenuID() == MENU_CREATEPARTY)
             UI_OnKeyDown(PlatformKey::KEY_SELECT);
 
@@ -288,12 +293,20 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
     if (tryUseItemOnPortrait(position))
         return; // Item used on character, do not enter popup mode.
 
+    if (keyboardInputHandler && keyboardInputHandler->isShooting() && !pGUIWindow_CastTargetedSpell) {
+        keyboardInputHandler->holdMouseAction(INPUT_ACTION_QUICK_CAST);
+        return;
+    }
+
     // OK, enter popup mode!
     gameTimer->setPaused(true);
     holdingMouseRightButton = true;
 }
 
 void GameWindowHandler::OnMouseLeftUp() {
+    if (keyboardInputHandler)
+        keyboardInputHandler->releaseMouseAction();
+
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(0, 0);
     } else if (!isHoldingMouseRightButton()) {
@@ -302,6 +315,9 @@ void GameWindowHandler::OnMouseLeftUp() {
 }
 
 void GameWindowHandler::OnMouseRightUp() {
+    if (keyboardInputHandler)
+        keyboardInputHandler->releaseMouseAction();
+
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(1, false);
     } else {
@@ -540,6 +556,8 @@ bool GameWindowHandler::mousePressEvent(const PlatformMouseEvent *event) {
         } else {
             OnMouseRightClick(position);
         }
+    } else if (event->button == BUTTON_MIDDLE && engine->resources()->isMm6() && current_screen_type == SCREEN_GAME && GetCurrentMenuID() == MENU_NONE) {
+        mouse->ToggleMouseLook();
     }
     return false;
 }

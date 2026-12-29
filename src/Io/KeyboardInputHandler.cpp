@@ -8,6 +8,7 @@
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Engine.h"
@@ -28,6 +29,14 @@ static constexpr Duration DELAY_TOGGLE_TIME_PERIOD = Duration::fromRealtimeMilli
 std::shared_ptr<Io::KeyboardInputHandler> keyboardInputHandler = nullptr;
 
 extern InputAction currently_selected_action_for_binding; // 506E68
+
+/**
+ * @return                              Whether the shooter mode can be on now.
+ */
+static bool canShoot() {
+    return engine->config->settings.ShooterMode.value() && engine->resources()->isMm6() && current_screen_type == SCREEN_GAME &&
+           mouse->_mouseLook == Io::Mouse::MouseLookState::Enabled;
+}
 
 static bool PartyDoTurnBasedAwareAction(PartyAction action) {
     if (pParty->bTurnBasedModeOn) {
@@ -97,6 +106,12 @@ void Io::KeyboardInputHandler::GenerateActions(bool isPaused) {
             repeatTimer += gameTimer->dt();
         }
 
+        if (action == INPUT_ACTION_ATTACK && isTriggered && !isPaused && canShoot()) {
+            if (resetTimer)
+                _isInFightMode = !_isInFightMode;
+            continue;
+        }
+
         if (isTriggered) {
             if (isPaused) {
                 ProcessPausedAction(action);
@@ -104,6 +119,36 @@ void Io::KeyboardInputHandler::GenerateActions(bool isPaused) {
                 ProcessGameplayAction(action);
             }
         }
+    }
+}
+
+bool Io::KeyboardInputHandler::isShooting() const {
+    return _isInFightMode && canShoot();
+}
+
+void Io::KeyboardInputHandler::holdMouseAction(InputAction action) {
+    _mouseAction = action;
+    _mouseActionDelay = Duration::fromRealtimeMilliseconds(300);
+    ProcessGameplayAction(action);
+}
+
+void Io::KeyboardInputHandler::releaseMouseAction() {
+    _mouseAction = INPUT_ACTION_INVALID;
+}
+
+void Io::KeyboardInputHandler::repeatMouseAction() {
+    if (_mouseAction == INPUT_ACTION_INVALID)
+        return;
+
+    if (!isShooting()) {
+        releaseMouseAction();
+        return;
+    }
+
+    _mouseActionDelay -= gameTimer->dt();
+    if (_mouseActionDelay <= 0_ticks) {
+        _mouseActionDelay = Duration::fromRealtimeMilliseconds(70);
+        ProcessGameplayAction(_mouseAction);
     }
 }
 
@@ -364,6 +409,8 @@ void Io::KeyboardInputHandler::GenerateInputActions() {
         _wheelFlightTime = 0_ticks;
         return;
     }
+
+    repeatMouseAction();
 
     if (_isAutoRunning)
         PartyMove(pParty->uFlags2 & PARTY_FLAGS_2_RUNNING ? PARTY_RunForward : PARTY_WalkForward);

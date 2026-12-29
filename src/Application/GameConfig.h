@@ -493,6 +493,9 @@ class GameConfig : public Config {
 
         Bool HdTextures = {this, "hd_textures", true, "Use the double-size textures and sprites of GrayFace's MM6 patch if they are installed."};
 
+        Bool SpriteAngleCompensation = {this, "sprite_angle_compensation", true,
+                                        "Adjust the height of sprites when looking up or down. Only in MM6."};
+
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};
 
@@ -668,10 +671,26 @@ class GameConfig : public Config {
         Bool DeadCharacterShowsItemInfo = {this, "dead_character_shows_item_info", false,
                                            "Characters who can't act still show item information on right click."};
 
+        Int PaperDollInChests = {this, "paper_doll_in_chests", 1, &ValidatePaperDollInChests,
+                                 "Show the paper doll at a chest. 0 is never, 1 is when the inventory is open, 2 is always. Only in MM6."};
+
+        Bool ShooterMode = {this, "shooter_mode", false,
+                            "With mouse look on, the attack key switches fight mode on and off. The left mouse button then attacks and "
+                            "the right one casts the quick spell, both straight ahead. Only in MM6."};
+
         Bool ReputationNumber = {this, "reputation_number", true, "Show reputation as a number too. Only in MM6."};
 
         Float TurnBasedMonsterSpeed = {this, "turn_based_monster_speed", 1.0f, &ValidateSpeed, "Speed of the monsters' part of a turn."};
         Float TurnBasedPartySpeed = {this, "turn_based_party_speed", 1.0f, &ValidateSpeed, "Speed of the party's part of a turn."};
+
+        Float MouseLookVerticalSensitivity = {this, "mouse_look_vertical_sens", 1.0f,
+                                              "Multiplier for vertical movement in mouse look mode. Negative values invert it."};
+
+        Bool MouseLookWhileRightClick = {this, "mouse_look_while_right_click", false,
+                                         "Whether to look around while the right mouse button pauses the game. Only for MM6, always on in MM7."};
+
+        Bool MouseLookFly = {this, "mouse_look_fly", true,
+                             "Whether walking forward in the air flies where the party looks in mouse look mode. Only in MM6."};
 
         Bool MouseLookEnabled = {this, "mouse_look_enabled", false, "Whether mouse look is enabled. Persisted between sessions."};
 
@@ -690,6 +709,9 @@ class GameConfig : public Config {
         }
         static int ValidateTurnSpeed(int speed) {
             return std::clamp(speed, 0, 1024);
+        }
+        static int ValidatePaperDollInChests(int value) {
+            return std::clamp(value, 0, 2);
         }
         static float ValidateSpeed(float speed) {
             return std::isnan(speed) ? 1.0f : std::clamp(speed, 1.0f, 10.0f);

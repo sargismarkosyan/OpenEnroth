@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Chest.h"
@@ -45,6 +47,10 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/Widgets/PaperdollWidget.h"
+
+#include "Io/KeyboardInputHandler.h"
+#include "Io/Mouse.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Platform/Interface/PlatformEvents.h"
@@ -792,4 +798,136 @@ MM6_TEST(RightButtonClosesDialogs) {
             game.tick(2);
         }
     }
+}
+
+MM6_TEST(SpritesSeenFromAbove) {
+    // Sprites looked too short from above.
+    prepareDrinker();
+    auto heightFactors = [&](int pitch) {
+        std::vector<float> result;
+        game.runGameRoutine([&] { pParty->_viewPitch = pitch; });
+        game.tick(1);
+        for (const RenderBillboard &billboard : std::span(pBillboardRenderList).first(uNumBillboardsToDraw))
+            result.push_back(billboard.screenspace_projection_factor.y / billboard.screenspace_projection_factor.x);
+        return result;
+    };
+
+    for (float factor : heightFactors(0))
+        EXPECT_FLOAT_EQ(factor, 1);
+    EXPECT_GT(std::ranges::max(heightFactors(-128)), 1.01f);
+}
+
+MM6_TEST(PaperDollAtChests) {
+    // Characters can put on what they found without leaving the chest.
+    goToMap(game, "oute3.odm");
+    Character &character = prepareDrinker();
+    character.inventory.clear();
+    game.runGameRoutine([] { ASSERT_TRUE(Chest::open(0, Pid())); });
+    game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST_INVENTORY);
+
+    character.setSkillValue(SKILL_LEATHER, CombinedSkillValue::novice());
+    auto ids = pItemTable->items.indices();
+    ItemId armor = *std::ranges::find_if(ids, [](ItemId id) { return pItemTable->items[id].skill == SKILL_LEATHER; });
+    pParty->setHoldingItem(Item(armor));
+    game.pressAndReleaseButton(BUTTON_LEFT, 560, 180);
+    game.tick(1);
+    EXPECT_TRUE(character.inventory.entry(ITEM_SLOT_ARMOUR));
+
+    game.pressAndReleaseButton(BUTTON_LEFT, 615, 315);
+    game.tick(1);
+    EXPECT_TRUE(bRingsShownInCharScreen);
+    game.pressAndReleaseButton(BUTTON_LEFT, 590, 315);
+    game.tick(1);
+    EXPECT_FALSE(bRingsShownInCharScreen);
+}
+
+MM6_TEST(ShooterMode) {
+    // The mouse buttons shoot straight ahead in fight mode, and work as usual out of it.
+    Character &character = prepareDrinker();
+    character.inventory.clear();
+    character.setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    character.bHaveSpell[SPELL_MM6_FLAME_ARROW] = true;
+    character.uQuickSpell = SPELL_MM6_FLAME_ARROW;
+    character.mana = 10;
+    engine->config->settings.ShooterMode.setValue(true);
+    game.pressAndReleaseKey(PlatformKey::KEY_F10); // Mouse look.
+    game.tick(1);
+
+    auto rightClick = [&] {
+        pSpriteObjects.clear();
+        character.timeToRecovery = 0_ticks;
+        pParty->setActiveCharacterIndex(0);
+        game.pressButton(BUTTON_RIGHT, 0, 0);
+        game.tick(1);
+        bool isPopup = isHoldingMouseRightButton();
+        game.releaseButton(BUTTON_RIGHT, 0, 0);
+        game.tick(1);
+        return isPopup;
+    };
+
+    EXPECT_TRUE(rightClick());
+    EXPECT_TRUE(pSpriteObjects.empty());
+
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(1);
+    EXPECT_TRUE(keyboardInputHandler->isShooting());
+    EXPECT_FALSE(character.timeToRecovery);
+
+    EXPECT_FALSE(rightClick());
+    ASSERT_EQ(pSpriteObjects.size(), 1);
+    EXPECT_EQ(pSpriteObjects[0].uFacing, pParty->_viewYaw);
+    EXPECT_FALSE(pSpriteObjects[0].spell_target_pid);
+
+    character.timeToRecovery = 0_ticks;
+    pParty->setActiveCharacterIndex(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, 0, 0);
+    game.tick(1);
+    EXPECT_TRUE(character.timeToRecovery);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(1);
+    EXPECT_FALSE(keyboardInputHandler->isShooting());
+}
+
+MM6_TEST(MouseLookInMainMenu) {
+    // The mouse was stuck in the main menu after quitting a game with mouse look on.
+    prepareDrinker();
+    game.pressAndReleaseButton(BUTTON_MIDDLE, 0, 0);
+    game.tick(1);
+    EXPECT_EQ(mouse->_mouseLook, Io::Mouse::Enabled);
+    game.goToMainMenu();
+    game.tick(2);
+    EXPECT_EQ(mouse->_mouseLook, Io::Mouse::Suspended);
+}
+
+MM6_TEST(MouseLookFlight) {
+    // With mouse look, the party flies where it looks.
+    prepareDrinker().mana = 100;
+    pActors.clear();
+    pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 5, 0, 0);
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick(1);
+    ASSERT_TRUE(pParty->bFlying);
+
+    auto climb = [&](int pitch) {
+        game.runGameRoutine([&] { pParty->_viewPitch = pitch; });
+        float start = pParty->pos.z;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(3);
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick(1);
+        return pParty->pos.z - start;
+    };
+
+    EXPECT_LT(std::abs(climb(200)), 10); // Only bobbing without mouse look.
+    game.pressAndReleaseKey(PlatformKey::KEY_F10);
+    game.tick(1);
+    EXPECT_GT(climb(200), 10);
+    EXPECT_LT(climb(-200), -10);
 }

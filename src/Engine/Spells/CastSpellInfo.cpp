@@ -38,6 +38,7 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpell.h"
 
+#include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -155,7 +156,8 @@ void CastSpellInfoHelpers::castSpell() {
         }
 
         // Otherwise pick closest live actor
-        if (!spell_targeted_at) {
+        bool isShooting = keyboardInputHandler->isShooting();
+        if (!spell_targeted_at && !isShooting) {
             bool target_undead;
             if (isMm6) {
                 target_undead = pCastSpell->uSpellID == SPELL_MM6_TURN_UNDEAD || pCastSpell->uSpellID == SPELL_MM6_DESTROY_UNDEAD;
@@ -173,7 +175,7 @@ void CastSpellInfoHelpers::castSpell() {
         pSpellSprite.spriteId = spriteForSpell(pCastSpell->uSpellID);
 
         if (pSpellSprite.spriteId != SPRITE_NULL) {
-            if (spell_targeted_at.type() == OBJECT_Actor) {
+            if (spell_targeted_at.type() == OBJECT_Actor && !isShooting) {
                 Pid player_pid = Pid(OBJECT_Character, pCastSpell->casterCharacterIndex + 1);
                 Actor::GetDirectionInfo(player_pid, spell_targeted_at, &target_direction, 0); // target direciton
             } else {

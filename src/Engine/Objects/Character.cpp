@@ -43,6 +43,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Conditions.h"
 
+#include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -4608,7 +4609,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
     ObjectType target_type = target_pid.type();
     int target_id = target_pid.id();
     if (target_type != OBJECT_Actor || !pActors[target_id].CanBeDamaged()) {
-        target_pid = stru_50C198.FindClosestActor(5120, 0, 0);
+        target_pid = keyboardInputHandler->isShooting() ? Pid() : stru_50C198.FindClosestActor(5120, 0, 0);
         target_type = target_pid.type();
         target_id = target_pid.id();
     }

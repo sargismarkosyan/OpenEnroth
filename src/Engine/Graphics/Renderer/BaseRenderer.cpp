@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <numbers>
 #include <utility>
 
 #include "Application/GameConfig.h"
@@ -15,6 +17,8 @@
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -148,6 +152,21 @@ void BaseRenderer::TransformBillboard(const RenderBillboard *pBillboard, int par
     billboard->paletteId = pBillboard->uPaletteId;
 }
 
+/**
+ * Sprites always face the camera upright, so they look wrong when the party looks up or down at them.
+ *
+ * @param slope                         Height of the visible part of the sprite, divided by the distance to it.
+ * @param distance                      Distance to the sprite.
+ * @return                              Factor for the height of the sprite, from GrayFace's MM6 patch.
+ */
+static float spriteAngleFactorMm6(float slope, float distance) {
+    float sine = std::sin(-pCamera3D->_viewPitch * std::numbers::pi_v<float> / 1024 * 0.4f); // The camera looks up when negative.
+    float strength = sine < 0
+        ? std::min(slope, 1.0f) * 0.75f * std::clamp(2.0f - distance / 2500.0f, 0.0f, 1.0f)
+        : std::min(slope - 1.0f, 5.0f) * 0.35f;
+    return 1.0f / std::clamp(1.0f + strength * sine, 0.73f, 2.0f);
+}
+
 bool BaseRenderer::AddBillboardIfVisible(Ptr<GraphicsImage> sprite, int palette, const Vec3f& pos, const Vec2f& scale, BillboardFlags flags, Pid id, int sector) {
     assert(sprite != nullptr); // TODO(pskelton): replace with a warning and return false.
 
@@ -158,6 +177,10 @@ bool BaseRenderer::AddBillboardIfVisible(Ptr<GraphicsImage> sprite, int palette,
     if (pCamera3D->ViewClip(pos, &viewspace)) {
         Vec2f projected = pCamera3D->Project(viewspace);
         Vec2f billScale = scale * pCamera3D->ViewPlaneDistPixels / viewspace.x;
+        if (engine->resources()->isMm6() && config->graphics.SpriteAngleCompensation.value() && pCamera3D->_viewPitch != 0) {
+            float visibleHeight = billScale.y * (sprite->height() - sprite->emptyTopRows());
+            billScale.y *= spriteAngleFactorMm6(visibleHeight / pCamera3D->ViewPlaneDistPixels, viewspace.x);
+        }
         float billboardWidth = billScale.x * sprite->width();
         float billboardHeight = billScale.y * sprite->height();
         Rectf billboardRect(projected.x - billboardWidth / 2, projected.y - billboardHeight, billboardWidth, billboardHeight);

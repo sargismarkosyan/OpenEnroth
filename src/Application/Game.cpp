@@ -949,6 +949,8 @@ void Game::processMm6Messages() {
             engine->onGameViewportClick();
         } else if (msg == UIMSG_CHEST_ClickItem && current_screen_type == SCREEN_CHEST) {
             Chest::OnChestLeftClick();
+        } else if (msg == UIMSG_ClickPaperdoll && isPaperDollShownAtChest()) {
+            clickPaperDollAtChest();
         } else if (msg == UIMSG_CHEST_ClickItem && current_screen_type == SCREEN_CHEST_INVENTORY) {
             pParty->activeCharacter().OnInventoryLeftClick();
         } else if (msg == UIMSG_ClickZoomInBtn && inGame) {

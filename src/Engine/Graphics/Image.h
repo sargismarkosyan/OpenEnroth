@@ -30,6 +30,11 @@ class GraphicsImage {
      */
     RgbaImage &rgba();
 
+    /**
+     * @return                          Number of rows above the first visible pixel, on the scale of `size()`.
+     */
+    int emptyTopRows();
+
     const std::string &name();
 
     [[nodiscard]] TextureRenderId renderId();
@@ -43,5 +48,6 @@ class GraphicsImage {
     std::unique_ptr<ImageLoader> _loader;
     std::optional<Sizei> _size; // From the loader's loadSize(), or from the image if there is no loader.
     std::optional<RgbaImage> _rgba; // Empty image if the loader failed.
+    std::optional<int> _emptyTopRows;
     TextureRenderId _renderId;
 };

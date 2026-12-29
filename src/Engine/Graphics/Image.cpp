@@ -1,8 +1,10 @@
 #include "Engine/Graphics/Image.h"
 
+#include <algorithm>
 #include <cassert>
 #include <utility>
 #include <memory>
+#include <span>
 #include <string>
 
 #include "Engine/Graphics/ImageLoader.h"
@@ -59,6 +61,15 @@ RgbaImage &GraphicsImage::rgba() {
         assert(_rgba->size() == size() * (size().w ? static_cast<int>(_rgba->width()) / size().w : 1));
     }
     return *_rgba;
+}
+
+int GraphicsImage::emptyTopRows() {
+    if (!_emptyTopRows) {
+        std::span<const Color> pixels = rgba().pixels();
+        size_t index = std::ranges::find_if(pixels, [](Color color) { return color.a != 0; }) - pixels.begin();
+        _emptyTopRows = pixels.empty() ? 0 : static_cast<int>(index / rgba().width() * height() / rgba().height());
+    }
+    return *_emptyTopRows;
 }
 
 const std::string &GraphicsImage::name() {
