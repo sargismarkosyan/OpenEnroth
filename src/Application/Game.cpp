@@ -368,6 +368,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     CastSpellInfoHelpers::clearSpellQueue();
     window_SpeakInHouse = nullptr;
     pGUIWindow_BranchlessDialogue = nullptr;
+    pGameOverWindow = nullptr;
     pGUIWindow_CurrentChest = nullptr;
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;

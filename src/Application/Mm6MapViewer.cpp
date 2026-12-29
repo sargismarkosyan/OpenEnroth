@@ -183,6 +183,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
     pActors.clear();
     pSpriteObjects.clear();
     pStationaryLightsStack->uNumLightsActive = 0;
+    ai_arrays_size = 0;
     engine->_persistentVariables = {};
     pParty->floor_face_id = -1;
 

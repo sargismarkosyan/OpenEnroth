@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "Testing/Game/TestCallObserver.h"
 
 #include "Application/Startup/CrashReport.h"
 
@@ -21,6 +22,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
@@ -44,6 +46,7 @@
 #include "Engine/Tables/MonsterTable.h"
 #include "Engine/Timer.h"
 
+#include "GUI/UI/UIChest.h"
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
@@ -1044,4 +1047,124 @@ MM6_TEST(ChestsKeepTheBestItems) {
         EXPECT_EQ(buriedCount(), 8);
         EXPECT_TRUE(std::ranges::any_of(chest.inventory.entries(), [&](const auto &entry) { return entry->itemId == big && entry.zone() == INVENTORY_ZONE_GRID; }));
     }
+}
+
+MM6_TEST(AlwaysStrafe) {
+    // The turn keys can strafe, and turn while Ctrl is held.
+    prepareDrinker();
+    pActors.clear();
+    for (bool isStrafing : {false, true}) {
+        engine->config->settings.AlwaysStrafe.setValue(isStrafing);
+        for (bool isCtrl : {false, true}) {
+            int yaw = pParty->_viewYaw;
+            Vec3f start = pParty->pos;
+            if (isCtrl)
+                game.pressKey(PlatformKey::KEY_CONTROL);
+            game.pressKey(PlatformKey::KEY_LEFT);
+            game.tick(3);
+            game.releaseKey(PlatformKey::KEY_LEFT);
+            if (isCtrl)
+                game.releaseKey(PlatformKey::KEY_CONTROL);
+            game.tick(10); // The party slows down.
+            EXPECT_EQ(pParty->_viewYaw != yaw, isStrafing == isCtrl) << isStrafing << isCtrl;
+            EXPECT_EQ((pParty->pos.xy() - start.xy()).length() > 1, isStrafing != isCtrl) << isStrafing << isCtrl;
+        }
+    }
+}
+
+MM6_TEST(TurnBasedSpeed) {
+    // Both parts of a turn can run faster than the rest of the game.
+    prepareDrinker();
+    pActors.clear();
+    game.tick(1);
+    engine->config->settings.TurnBasedMonsterSpeed.setValue(2.0f);
+    engine->config->settings.TurnBasedPartySpeed.setValue(3.0f);
+    int normal = 13; // Ticks in a frame, some frames have 12.
+
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(1);
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_WAIT);
+    EXPECT_NEAR(gameTimer->dt().ticks(), normal * 2, 2);
+    game.tick(10);
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+    EXPECT_NEAR(gameTimer->dt().ticks(), normal * 3, 3);
+}
+
+MM6_TEST(PaperDollInOpenedChest) {
+    // The paper doll can show up as soon as the chest opens.
+    goToMap(game, "oute3.odm");
+    prepareDrinker();
+    for (int setting : {0, 1, 2}) {
+        engine->config->settings.PaperDollInChests.setValue(setting);
+        game.runGameRoutine([] { ASSERT_TRUE(Chest::open(0, Pid())); });
+        game.tick(1);
+        ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+        EXPECT_EQ(isPaperDollShownAtChest(), setting == 2);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(1);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    }
+}
+
+MM6_TEST(MouseLookVerticalSensitivity) {
+    // Looking up and down has a speed of its own.
+    prepareDrinker();
+    pActors.clear();
+    game.pressAndReleaseKey(PlatformKey::KEY_F10);
+    game.tick(1);
+    auto look = [&](Pointi movement) {
+        pParty->_viewPitch = 0;
+        pParty->_viewYaw = 1024;
+        game.runGameRoutine([&] { mouse->DoMouseLook(movement); });
+        return Pointi(1024 - pParty->_viewYaw, -pParty->_viewPitch);
+    };
+    Pointi normal = look({40, 40});
+    ASSERT_GT(normal.y, 0);
+    engine->config->settings.MouseLookVerticalSensitivity.setValue(2.0f);
+    EXPECT_EQ(look({40, 40}), Pointi(normal.x, normal.y * 2));
+}
+
+MM6_TEST(DeathMovie) {
+    // The movie about the death of the party can be turned off.
+    TestCallObserver observer;
+    EngineCallObserver *previousObserver = std::exchange(engine->callObserver, &observer);
+    observer.setEnabled(true);
+    auto movies = observer.record<std::string>(CALL_PLAY_MOVIE);
+    for (bool isShown : {false, true}) {
+        engine->config->settings.DeathMovie.setValue(isShown);
+        int deaths = pParty->uNumDeaths;
+        for (Character &character : pParty->pCharacters)
+            character.SetCondition(CONDITION_DEAD, false);
+        game.tick(20);
+        EXPECT_EQ(pParty->uNumDeaths, deaths + 1);
+        EXPECT_EQ(std::ranges::contains(movies(), "losegame"), isShown);
+    }
+    engine->callObserver = previousObserver;
+}
+
+MM6_TEST(ItemsOfDeadCharacters) {
+    // A dead character can't tell anything about an item, unless the player wants to know anyway.
+    Character &character = prepareDrinker();
+    character.inventory.clear();
+    character.inventory.add(Pointi(0, 0), Item(ItemId(1)));
+    TestCallObserver observer;
+    EngineCallObserver *previousObserver = std::exchange(engine->callObserver, &observer);
+    observer.setEnabled(true);
+    auto messages = observer.record<std::string>(CALL_DRAW_MESSAGE_BOX);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(1);
+    character.SetCondition(CONDITION_DEAD, false);
+    for (bool isShown : {false, true}) {
+        engine->config->settings.DeadCharacterShowsItemInfo.setValue(isShown);
+        game.pressButton(BUTTON_RIGHT, 20, 30);
+        game.tick(1);
+        game.releaseButton(BUTTON_RIGHT, 20, 30);
+        game.tick(1);
+        AccessibleVector<std::string> texts = messages();
+        ASSERT_EQ(texts.size(), 1);
+        EXPECT_EQ(texts[0].empty(), isShown); // The window with the item draws its text on its own.
+    }
+    engine->callObserver = previousObserver;
 }
