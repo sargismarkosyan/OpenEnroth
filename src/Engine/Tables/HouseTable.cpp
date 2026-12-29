@@ -6,6 +6,8 @@
 
 #include "Engine/Data/HouseEnums.h"
 
+#include "GUI/UI/UIHouses.h"
+
 #include "Library/Serialization/Serialization.h"
 
 #include "Utility/MapAccess.h"
@@ -14,7 +16,7 @@
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
 
-IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> houseTable;
+IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST_MM6> houseTable;
 
 static int intOrZero(std::string_view token) {
     return token.empty() ? 0 : fromString<int>(token);
@@ -24,7 +26,49 @@ static float floatOrZero(std::string_view token) {
     return token.empty() ? 0.0f : fromString<float>(token);
 }
 
-void initializeHouses(const Blob &houses) {
+/**
+ * @param token                         Cell of the MM6 table, many of them have notes in place of numbers.
+ * @return                              Number in the cell, or 0 if there is none.
+ */
+template<class T>
+static T numberOrZero(std::string_view token) {
+    T result = 0;
+    return tryDeserialize(token, &result) ? result : 0;
+}
+
+/**
+ * Reads the MM6 table. It has the columns that `initializeHouses` describes. "A" to "Notes(2)" are descriptions of what
+ * the house sells and to whom, except for "C".
+ *
+ * @param houses                        Contents of `2devents.txt`.
+ */
+static void initializeHousesMm6(const Blob &houses) {
+    houseTable.fill({});
+    for (std::string_view line : split(houses.str()).by("\r\n").drop(2).skip("")) {
+        std::array<std::string_view, 24> tokens = split(line).by('\t').resize(24, "");
+        HouseId houseId = static_cast<HouseId>(numberOrZero<int>(tokens[0]));
+        if (!houseTable.indices().contains(houseId))
+            continue;
+
+        HouseData &house = houseTable[houseId]; // TODO(sargism): Exits to dungeons and other houses.
+        house.uAnimationID = numberOrZero<int>(tokens[4]);
+        house.uType = houseRoom(house.uAnimationID).uBuildingType;
+        house.name = unquote(tokens[5]);
+        house.pProprieterName = unquote(tokens[6]);
+        house.pProprieterTitle = unquote(tokens[7]);
+        house.fPriceMultiplier = numberOrZero<float>(tokens[12]);
+        house.generation_interval_days = numberOrZero<int>(tokens[15]);
+        house.uOpenTime = numberOrZero<int>(tokens[18]);
+        house.uCloseTime = numberOrZero<int>(tokens[19]);
+    }
+}
+
+void initializeHouses(const Blob &houses, bool isMm6) {
+    if (isMm6) {
+        initializeHousesMm6(houses);
+        return;
+    }
+
     // 2devents.txt table structure (column names are the headers from the data file):
     //  0: "#"                  - house id
     //  1: "#"                  - per-type sequence number, resets at each new Type         (not used)

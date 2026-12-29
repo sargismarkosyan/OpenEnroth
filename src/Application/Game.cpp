@@ -323,7 +323,8 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
-            current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK) {
+            current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
+            current_screen_type == SCREEN_HOUSE) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -341,6 +342,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
                 pGUIWindow_CurrentMenu = nullptr;
         }
 
+        pMediaPlayer->HouseMovieLoop();
         engine->drawWorld();
         render->BeginScene2D();
         GUI_UpdateWindows();
@@ -580,6 +582,34 @@ static void toggleMm6Window(WindowType type) {
     }
 }
 
+/**
+ * Handles a message of an MM6 house.
+ *
+ * @param msg                           Message.
+ * @param param                         Parameter of the message.
+ */
+static void processMm6HouseMessage(UIMessageType msg, int param) {
+    switch (msg) {
+    case UIMSG_Escape:
+        if (houseDialogueGoBack())
+            break;
+        window_SpeakInHouse->playHouseGoodbyeSpeech();
+        pAudioPlayer->playHouseSound(SOUND_WoodDoorClosing, false);
+        pMediaPlayer->Unload();
+        pDialogueWindow = nullptr;
+        onEscape();
+        break;
+    case UIMSG_CloseDialogueWindow:
+        pDialogueWindow = nullptr;
+        break;
+    case UIMSG_ClickHouseNPCPortrait:
+        updateHouseNPCTopics(param);
+        break;
+    default:
+        break;
+    }
+}
+
 void Game::processMm6Messages() {
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg = UIMSG_0;
@@ -598,6 +628,8 @@ void Game::processMm6Messages() {
                 engine->_statusBar->clearEvent();
                 releaseBranchlessDialogue();
             }
+        } else if (current_screen_type == SCREEN_HOUSE && msg != UIMSG_SelectCharacter && msg != UIMSG_CycleCharacters) {
+            processMm6HouseMessage(msg, param);
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
             current_screen_type = SCREEN_CHEST;
         } else if (msg == UIMSG_Escape) {

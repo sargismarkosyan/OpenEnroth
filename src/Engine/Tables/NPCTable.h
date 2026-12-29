@@ -92,6 +92,7 @@ struct NPCStats {
     void InitializeNPCTopics(const Blob &npcTopics);
     void InitializeNPCDist(const Blob &npcDist);
     void InitializeNPCData(const Blob &npcData);
+    void InitializeNPCDataMm6(const Blob &npcData);
     void InitializeNPCGreets(const Blob &npcGreets);
     void InitializeNPCGroups(const Blob &npcGroups);
     void InitializeNPCNews(const Blob &npcNews);

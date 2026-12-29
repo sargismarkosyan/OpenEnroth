@@ -159,7 +159,12 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EXPECT_EQ(question.data.question_descr.answer_ids[1], 23);
     EXPECT_EQ(question.target_step, 4);
 
-    EvtInstruction house = parseMm6({5, 2, 1, 0, 0, 0}); // Not supported yet, keeps its step so that the event goes on.
-    EXPECT_EQ(house.opcode, EVENT_Invalid);
-    EXPECT_EQ(house.step, 5);
+    EvtInstruction house = parseMm6({5, 2, 1, 0, 0, 0});
+    EXPECT_EQ(house.opcode, EVENT_SpeakInHouse);
+    EXPECT_EQ(house.data.house_id, HOUSE_WEAPON_SHOP_EMERALD_ISLAND);
+    EXPECT_EQ(parseMm6({5, 2}).opcode, EVENT_Invalid); // Some unused maps have no house here.
+
+    EvtInstruction person = parseMm6({5, 22, 1, 0, 0, 0}); // Not supported yet, keeps its step so that the event goes on.
+    EXPECT_EQ(person.opcode, EVENT_Invalid);
+    EXPECT_EQ(person.step, 5);
 }
