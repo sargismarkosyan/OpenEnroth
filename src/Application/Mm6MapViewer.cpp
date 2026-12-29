@@ -15,6 +15,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Timer.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Evt/Processor.h"
@@ -54,11 +55,12 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobInputStream.h"
+#include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 
 Mm6MapViewer::Mm6MapViewer(std::string_view mapName) : _mapName(mapName) {}
 
-void Mm6MapViewer::load() {
+void Mm6MapViewer::load(bool restorePartyPosition) {
     // GrayFace's patch keeps its map fixes in files like "00 patch.games.lod", later files win.
     std::vector<std::string> lodNames;
     for (const DirectoryEntry &entry : dfs->ls("data"))
@@ -69,8 +71,9 @@ void Mm6MapViewer::load() {
     for (const std::string &name : lodNames)
         _lods.emplace_back(dfs->read(fmt::format("data/{}", name)));
 
-    pParty->uCurrentHour = 9;
-    loadMap({}, 0);
+    if (!restorePartyPosition)
+        pParty->uCurrentHour = 9;
+    loadMap({}, 0, restorePartyPosition);
 }
 
 void Mm6MapViewer::update() {
@@ -91,6 +94,7 @@ void Mm6MapViewer::update() {
 }
 
 void Mm6MapViewer::changeMap() {
+    saveCurrentMapDelta();
     MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
     _mapName = pMapTable->pInfos[destination.map()].fileName;
     _mapName.resize(_mapName.rfind('.'));
@@ -98,13 +102,12 @@ void Mm6MapViewer::changeMap() {
     uGameState = GAME_STATE_PLAYING;
 }
 
-void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation) {
+void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bool restorePartyPosition) {
     Blob indoor = readMapFile("blv");
     Blob outdoor = indoor ? Blob() : readMapFile("odm");
     if (!indoor && !outdoor)
         throw Exception("There is no map '{}' in '{}'", _mapName, dfs->displayPath("data/games.lod"));
 
-    // TODO(sargism): Remember what changed on the map that the party leaves.
     uNumBillboardsToDraw = 0; // Billboards point at sprites that are freed below.
     render->numBillboardsD3D = 0;
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
@@ -133,15 +136,17 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation) {
     }
     currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world.
 
-    engine->_currentLoadedMapId = mapId;
-    std::optional<PartyPlacement> placement = destination.resolvePlacement();
-    engine->_currentLoadedMapId = MAP_INVALID; // MM6 maps have the ids of other maps in MM7, which has special cases for some.
-    if (!placement)
-        placement = placementForStartPoint(MAP_START_POINT_PARTY);
-    if (!placement && indoor)
-        throw Exception("Map '{}' has no place for the party to start at", _mapName);
-    if (placement)
-        placeParty(*placement);
+    if (!restorePartyPosition) {
+        engine->_currentLoadedMapId = mapId;
+        std::optional<PartyPlacement> placement = destination.resolvePlacement();
+        engine->_currentLoadedMapId = MAP_INVALID; // MM6 maps have the ids of other maps in MM7, which has special cases for some.
+        if (!placement)
+            placement = placementForStartPoint(MAP_START_POINT_PARTY);
+        if (!placement && indoor)
+            throw Exception("Map '{}' has no place for the party to start at", _mapName);
+        if (placement)
+            placeParty(*placement);
+    }
     if (indoor)
         pBLVRenderParams->Reset();
 
@@ -166,16 +171,41 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
     BlobInputStream stream(blob);
     deserializeMm6(stream, location.get());
 
-    IndoorDelta_MM7 delta;
-    std::vector<Actor_MM6> actors;
-    std::vector<SpriteObject_MM6> spriteObjects;
-    std::vector<Chest_MM6> chests;
-    BlobInputStream deltaStream(readMapFile("dlv"));
-    deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
-
     uCurrentlyLoadedLevelType = LEVEL_INDOOR;
     reconstruct(*location, pIndoor, tags::context<std::string_view>(_mapName));
-    reconstruct(delta, pIndoor);
+
+    bool loadedFromSavedDelta = false;
+    std::string deltaKey = fmt::format("{}.dlv", ascii::toLower(_mapName));
+    if (auto it = pMapDeltas.find(deltaKey); it != pMapDeltas.end()) {
+        try {
+            IndoorDelta_MM7 savedDelta;
+            BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
+            deserialize(savedStream, &savedDelta, tags::context(*location));
+            reconstruct(savedDelta, pIndoor);
+            for (Actor &actor : pActors)
+                actor.PrepareSprites(0);
+            ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
+            ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
+            Actor::InitializeActors();
+            loadedFromSavedDelta = true;
+        } catch (const std::exception &e) {
+            MM_WARNING("Failed to restore saved indoor delta '{}', loading fresh map: {}", deltaKey, e.what());
+        }
+    }
+
+    if (!loadedFromSavedDelta) {
+        IndoorDelta_MM7 delta;
+        std::vector<Actor_MM6> actors;
+        std::vector<SpriteObject_MM6> spriteObjects;
+        std::vector<Chest_MM6> chests;
+        BlobInputStream deltaStream(readMapFile("dlv"));
+        deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
+
+        reconstruct(delta, pIndoor);
+        loadItems(spriteObjects, chests);
+        loadActors(actors, pIndoor->pSpawnPoints);
+    }
+
     pIndoor->bLoaded = true;
     for (int i = 0; i < pIndoor->faces.size(); i++)
         pIndoor->faces[i].cogNumber = i; // MM6 events refer to faces by index, MM7 events by cog number.
@@ -189,9 +219,7 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
         pStationaryLightsStack->AddLight(pos, pIndoor->GetSector(pos), data->uLightRadius, colorTable.White, _4E94D0_light_type);
     }
 
-    loadItems(spriteObjects, chests);
-    loadActors(actors, pIndoor->pSpawnPoints);
-    MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors.", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size());
+    MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors (savedDelta={}).", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size(), loadedFromSavedDelta);
 }
 
 void Mm6MapViewer::loadOutdoor(const Blob &blob) {
@@ -206,17 +234,38 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     viewparams->location_minimap = assets->getIcon(_mapName);
     pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
 
-    OutdoorDelta_MM6 delta;
-    BlobInputStream deltaStream(readMapFile("ddm"));
-    deserialize(deltaStream, &delta);
-    pOutdoor->uFullyRevealedCellOnMap = delta.fullyRevealedCells;
-    pOutdoor->uPartiallyRevealedCellOnMap = delta.partiallyRevealedCells;
-    loadItems(delta.spriteObjects, delta.chests);
-    loadActors(delta.actors, pOutdoor->pSpawnPoints);
+    bool loadedFromSavedDelta = false;
+    std::string deltaKey = fmt::format("{}.ddm", ascii::toLower(_mapName));
+    if (auto it = pMapDeltas.find(deltaKey); it != pMapDeltas.end()) {
+        try {
+            OutdoorDelta_MM7 savedDelta;
+            BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
+            deserialize(savedStream, &savedDelta, tags::context(*location));
+            reconstruct(savedDelta, pOutdoor);
+            for (Actor &actor : pActors)
+                actor.PrepareSprites(0);
+            ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
+            ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
+            Actor::InitializeActors();
+            loadedFromSavedDelta = true;
+        } catch (const std::exception &e) {
+            MM_WARNING("Failed to restore saved outdoor delta '{}', loading fresh map: {}", deltaKey, e.what());
+        }
+    }
+
+    if (!loadedFromSavedDelta) {
+        OutdoorDelta_MM6 delta;
+        BlobInputStream deltaStream(readMapFile("ddm"));
+        deserialize(deltaStream, &delta);
+        pOutdoor->uFullyRevealedCellOnMap = delta.fullyRevealedCells;
+        pOutdoor->uPartiallyRevealedCellOnMap = delta.partiallyRevealedCells;
+        loadItems(delta.spriteObjects, delta.chests);
+        loadActors(delta.actors, pOutdoor->pSpawnPoints);
+    }
 
     pWeather->Initialize();
     pOutdoor->UpdateSunlightVectors();
-    MM_INFO("Loaded MM6 map '{}': {} models, {} faces, {} actors.", _mapName, pOutdoor->pBModels.size(), pOutdoor->faces.size(), pActors.size());
+    MM_INFO("Loaded MM6 map '{}': {} models, {} faces, {} actors (savedDelta={}).", _mapName, pOutdoor->pBModels.size(), pOutdoor->faces.size(), pActors.size(), loadedFromSavedDelta);
 }
 
 void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints) {

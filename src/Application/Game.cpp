@@ -219,6 +219,8 @@ bool Game::loop() {
                 }
                 pParty->pPickedItem.itemId = ITEM_NULL;
                 engine->_pendingLoadFileName.clear();
+                engine->_lastLoadedSaveFileName.clear();
+                pMapDeltas.clear();
                 uGameState = GAME_STATE_PLAYING;
                 mm6GameLoop();
             } else {
@@ -238,6 +240,10 @@ bool Game::loop() {
             }
             if (uGameState == GAME_STATE_NEWGAME_OUT_GAMEMENU) {
                 SetCurrentMenuID(MENU_NEWGAME);
+                uGameState = GAME_STATE_PLAYING;
+                continue;
+            } else if (uGameState == GAME_STATE_LOADING_GAME) {
+                SetCurrentMenuID(MENU_5);
                 uGameState = GAME_STATE_PLAYING;
                 continue;
             } else if (uGameState == GAME_STATE_GAME_QUITTING_TO_MAIN_MENU) {
@@ -272,25 +278,35 @@ bool Game::loop() {
 }
 
 void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
+    bool restorePartyPosition = false;
     if (!engine->_pendingLoadFileName.empty()) {
-        std::string savePath = fmt::format("saves/{}", engine->_pendingLoadFileName);
-        if (ufs->exists(savePath)) {
-            try {
-                SaveGameLite save;
-                deserialize(ufs->read(savePath), &save, tags::via<SaveGameLite_MM7>);
-                if (pGames_LOD->exists(save.header.locationName))
-                    mapName = save.header.locationName.substr(0, save.header.locationName.rfind('.'));
-                engine->_lastLoadedSaveFileName = engine->_pendingLoadFileName;
-                MM_INFO("Loaded MM6 save header '{}': map '{}'.", engine->_pendingLoadFileName, mapName);
-            } catch (const std::exception &e) {
-                MM_WARNING("Failed to read MM6 save '{}': {}", engine->_pendingLoadFileName, e.what());
+        std::string fileName = std::exchange(engine->_pendingLoadFileName, "");
+        std::string loadedMap;
+        if (loadMm6Game(fileName, &loadedMap, &restorePartyPosition)) {
+            if (!loadedMap.empty())
+                mapName = loadedMap;
+            if (!restorePartyPosition) {
+                // Vanilla MM6 save without Party_MM7: preserve loaded playing time, ensure party is initialized.
+                Time savedTime = pParty->GetPlayingTime();
+                if (!pParty->hasActiveCharacter()) {
+                    pParty->Reset();
+                    pParty->createDefaultParty();
+                }
+                pParty->GetPlayingTime() = savedTime;
+                CivilTime civil = savedTime.toCivilTime();
+                pParty->uCurrentTimeSecond = civil.second;
+                pParty->uCurrentMinute = civil.minute;
+                pParty->uCurrentHour = civil.hour;
+                pParty->uCurrentMonthWeek = civil.week - 1;
+                pParty->uCurrentDayOfMonth = civil.day - 1;
+                pParty->uCurrentMonth = civil.month - 1;
+                pParty->uCurrentYear = civil.year;
             }
         }
-        engine->_pendingLoadFileName.clear();
     }
 
     Mm6MapViewer viewer(mapName);
-    viewer.load();
+    viewer.load(restorePartyPosition);
     GameUI_LoadPlayerPortraitsAndVoices();
 
     SetCurrentMenuID(MENU_NONE);
@@ -619,6 +635,10 @@ void Game::processMm6Messages() {
             static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
         } else if (msg == UIMSG_RestWindow && inGame) {
             openRest();
+        } else if (msg == UIMSG_QuickSave && inGame) {
+            quickSaveGame();
+        } else if (msg == UIMSG_QuickLoad && inGame) {
+            quickLoadGame();
         } else if (current_screen_type == SCREEN_REST) {
             processMm6RestMessage(msg);
         } else if (current_screen_type == SCREEN_SPELL_BOOK) {

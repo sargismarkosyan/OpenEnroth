@@ -47,6 +47,8 @@ struct SaveGameLite {
 extern std::unordered_map<std::string, Blob> pMapDeltas;
 
 void loadGame(std::string_view fileName);
+bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRestorePartyPosition);
+void saveCurrentMapDelta();
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title);
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title = {});
 void autoSave();

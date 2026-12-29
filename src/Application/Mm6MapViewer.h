@@ -28,12 +28,12 @@ class Mm6MapViewer {
     explicit Mm6MapViewer(std::string_view mapName);
 
     /**
-     * Loads the map and puts the party at its start point. Needs the tables that `Engine::SecondaryInitialization`
-     * loads.
+     * Loads the map and puts the party at its start point (unless `restorePartyPosition` is true, e.g. when loading
+     * a saved game). Needs the tables that `Engine::SecondaryInitialization` loads.
      *
      * @throws Exception                If there is no such map, or it has no place to start at.
      */
-    void load();
+    void load(bool restorePartyPosition = false);
 
     /**
      * Advances the world by one frame, and moves the party to another map if it's leaving this one.
@@ -46,7 +46,7 @@ class Mm6MapViewer {
     void changeMap();
 
  private:
-    void loadMap(const MapDestination &destination, int reputation);
+    void loadMap(const MapDestination &destination, int reputation, bool restorePartyPosition = false);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
     void loadIndoor(const Blob &blob);
     void loadOutdoor(const Blob &blob);
