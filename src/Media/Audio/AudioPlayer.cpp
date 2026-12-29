@@ -332,15 +332,11 @@ void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
 }
 
 bool AudioPlayer::loadSoundDataSource(SoundInfo* si) {
-    if (!si->dataSource) {
-        Blob buffer;
+    if (si->name.empty())
+        return false; // Silent on purpose, like the fidget sounds of peasants in MM6.
 
-        if (si->name == "") { // enable this for bonus sound effects
-            //logger->Info("AudioPlayer: trying to load bonus sound {}", eSoundID);
-            //buffer = LoadSound(int(eSoundID));
-        } else {
-            buffer = LoadSound(si->name);
-        }
+    if (!si->dataSource) {
+        Blob buffer = LoadSound(si->name);
 
         if (!buffer) {
             MM_WARNING("AudioPlayer: failed to load sound {} ({})", std::to_underlying(si->soundId), si->name);
