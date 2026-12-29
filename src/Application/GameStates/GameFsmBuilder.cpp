@@ -1,6 +1,7 @@
 #include "GameFsmBuilder.h"
 
 #include <Engine/Engine.h>
+#include <Engine/Resources/ResourceManager.h>
 #include <Library/Fsm/FsmBuilder.h>
 
 #include <utility>
@@ -22,6 +23,25 @@ std::unique_ptr<Fsm> GameFsmBuilder::buildFsm(std::string_view startingState) {
 }
 
 void GameFsmBuilder::_buildIntroVideoSequence(FsmBuilder &builder) {
+    if (engine->resources()->isMm6()) {
+        builder
+        .state<StartState>("Start")
+            .on("proceed").jumpTo("3DOVideo")
+
+        .state<VideoState>("3DOVideo", VideoState::VIDEO_LOGO, "3dologo")
+            .on("videoEnd").jumpTo("JVCVideo")
+
+        .state<VideoState>("JVCVideo", VideoState::VIDEO_LOGO, "jvc")
+            .on("videoEnd").jumpTo("IntroVideo")
+
+        .state<VideoState>("IntroVideo", VideoState::VIDEO_INTRO, "MM6Intro")
+            .on("videoEnd").jumpTo("LoadStep2")
+
+        .state<LoadStep2State>("LoadStep2")
+            .on("done").jumpTo("MainMenu");
+        return;
+    }
+
     builder
     .state<StartState>("Start")
         .on("proceed").jumpTo("3DOVideo")
@@ -53,8 +73,16 @@ void GameFsmBuilder::_buildMainMenu(FsmBuilder &builder) {
 
     .state<LoadSlotState>("LoadSlot")
         .on("slotConfirmed").exitFsm()
-        .on("back").jumpTo("MainMenu")
-
-    .state<CreditsState>("Credits")
         .on("back").jumpTo("MainMenu");
+
+    if (engine->resources()->isMm6()) {
+        // MM6 has a credits video in Anims2.vid instead of credits.txt.
+        builder
+        .state<VideoState>("Credits", VideoState::VIDEO_INTRO, "credits")
+            .on("videoEnd").jumpTo("MainMenu");
+    } else {
+        builder
+        .state<CreditsState>("Credits")
+            .on("back").jumpTo("MainMenu");
+    }
 }

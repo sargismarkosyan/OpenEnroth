@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <memory>
@@ -13,6 +14,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
@@ -64,6 +66,24 @@ GUIButton* pPlayerCreationUI_BtnMinus;
 
 
 static Duration errorMessageExpireTime; // expiration time (anim timer) of error message
+
+static constexpr std::array<const char *, 12> kMm6PortraitPrefixes = {
+    "malea", "maleb", "malec", "maled", "malee", "malef", "maleg", "maleh",
+    "girla", "girlb", "girlc", "girld"
+};
+
+static constexpr std::array<Class, 6> kMm6Classes = {
+    CLASS_KNIGHT, CLASS_PALADIN, CLASS_ARCHER,
+    CLASS_CLERIC, CLASS_SORCERER, CLASS_DRUID
+};
+
+static int mm6FaceCount() {
+    return static_cast<int>(kMm6PortraitPrefixes.size());
+}
+
+static bool isMm6Class(Class cls) {
+    return std::ranges::find(kMm6Classes, cls) != kMm6Classes.end();
+}
 
 static const int ARROW_SPIN_PERIOD_MS = 475;
 
@@ -133,17 +153,21 @@ void CreateParty_EventLoop() {
             pParty->pCharacters[param].playReaction(SPEECH_PICK_ME);
             break;
         }
-        case UIMSG_PlayerCreation_FacePrev:
-            // pPlayer = &pParty->pCharacters[pParam];
+        case UIMSG_PlayerCreation_FacePrev: {
+            int maxFace = engine->resources()->isMm6() ? mm6FaceCount() - 1 : 19;
             if (!pParty->pCharacters[param].uCurrentFace) {
-                pParty->pCharacters[param].uCurrentFace = 19;
+                pParty->pCharacters[param].uCurrentFace = maxFace;
             } else {
                 pParty->pCharacters[param].uCurrentFace -= 1;
             }
             pParty->pCharacters[param].uVoiceID =
                 pParty->pCharacters[param].uCurrentFace;
             pParty->pCharacters[param].SetInitialStats();
-            pParty->pCharacters[param].SetSexByVoice();
+            if (engine->resources()->isMm6()) {
+                pParty->pCharacters[param].uSex = (pParty->pCharacters[param].uCurrentFace >= 8) ? SEX_FEMALE : SEX_MALE;
+            } else {
+                pParty->pCharacters[param].SetSexByVoice();
+            }
             pParty->pCharacters[param].RandomizeName();
             pGUIWindow_CurrentMenu->pCurrentPosActiveItem =
                 (pGUIWindow_CurrentMenu->pCurrentPosActiveItem -
@@ -157,15 +181,18 @@ void CreateParty_EventLoop() {
             pAudioPlayer->stopVoiceSounds();
             pParty->pCharacters[param].playReaction(SPEECH_PICK_ME);
             break;
-        case UIMSG_PlayerCreation_FaceNext:
-            // pPlayer = &pParty->pCharacters[pParam];
-            int v20;
-            v20 =
-                (char)((int)pParty->pCharacters[param].uCurrentFace + 1) % 20;
+        }
+        case UIMSG_PlayerCreation_FaceNext: {
+            int faceCount = engine->resources()->isMm6() ? mm6FaceCount() : 20;
+            int v20 = (static_cast<int>(pParty->pCharacters[param].uCurrentFace) + 1) % faceCount;
             pParty->pCharacters[param].uCurrentFace = v20;
             pParty->pCharacters[param].uVoiceID = v20;
             pParty->pCharacters[param].SetInitialStats();
-            pParty->pCharacters[param].SetSexByVoice();
+            if (engine->resources()->isMm6()) {
+                pParty->pCharacters[param].uSex = (v20 >= 8) ? SEX_FEMALE : SEX_MALE;
+            } else {
+                pParty->pCharacters[param].SetSexByVoice();
+            }
             pParty->pCharacters[param].RandomizeName();
             pGUIWindow_CurrentMenu->pCurrentPosActiveItem =
                 (pGUIWindow_CurrentMenu->pCurrentPosActiveItem -
@@ -179,6 +206,7 @@ void CreateParty_EventLoop() {
             pAudioPlayer->stopVoiceSounds();
             pParty->pCharacters[param].playReaction(SPEECH_PICK_ME);
             break;
+        }
         case UIMSG_PlayerCreationClickPlus:
             new OnButtonClick({613, 393}, {0, 0}, pPlayerCreationUI_BtnPlus, std::string(), false);
             pPlayer[uPlayerCreationUI_SelectedCharacter].IncreaseAttribute(
@@ -253,6 +281,138 @@ void CreateParty_EventLoop() {
     }
 }
 
+void initMm6DefaultParty() {
+    static constexpr std::array<int, 4> kDefaultFaces = {0, 1, 8, 9};
+    static constexpr std::array<Class, 4> kDefaultClasses = {CLASS_KNIGHT, CLASS_PALADIN, CLASS_CLERIC, CLASS_SORCERER};
+    static constexpr std::array<std::array<Skill, 4>, 4> kDefaultSkills = {{
+        {SKILL_SWORD, SKILL_LEATHER, SKILL_SHIELD, SKILL_BOW},
+        {SKILL_MACE, SKILL_SPIRIT, SKILL_SWORD, SKILL_SHIELD},
+        {SKILL_MACE, SKILL_BODY, SKILL_SPIRIT, SKILL_SHIELD},
+        {SKILL_STAFF, SKILL_FIRE, SKILL_AIR, SKILL_WATER},
+    }};
+    pParty->Reset();
+    pParty->createDefaultParty();
+    for (int i = 0; i < 4; ++i) {
+        Character &ch = pParty->pCharacters[i];
+        ch.uCurrentFace = kDefaultFaces[i];
+        ch.uVoiceID = kDefaultFaces[i];
+        ch.classType = kDefaultClasses[i];
+        ch.SetInitialStats();
+        ch.uSex = (kDefaultFaces[i] >= 8) ? SEX_FEMALE : SEX_MALE;
+        ch.RandomizeName();
+        ch.pActiveSkills.fill(CombinedSkillValue::none());
+        for (Skill sk : kDefaultSkills[i])
+            ch.pActiveSkills[sk] = CombinedSkillValue::novice();
+    }
+    // Spend the 50 default bonus points across primary stats so the default party is immediately ready (Bonus == 0).
+    pParty->pCharacters[0]._stats[ATTRIBUTE_MIGHT] += 10;
+    pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE] += 3;
+    pParty->pCharacters[1]._stats[ATTRIBUTE_MIGHT] += 8;
+    pParty->pCharacters[1]._stats[ATTRIBUTE_PERSONALITY] += 5;
+    pParty->pCharacters[2]._stats[ATTRIBUTE_PERSONALITY] += 10;
+    pParty->pCharacters[2]._stats[ATTRIBUTE_ENDURANCE] += 3;
+    pParty->pCharacters[3]._stats[ATTRIBUTE_INTELLIGENCE] += 10;
+    pParty->pCharacters[3]._stats[ATTRIBUTE_SPEED] += 3;
+
+    for (int i = 0; i < 4; ++i) {
+        pParty->pCharacters[i].health = pParty->pCharacters[i].GetMaxHealth();
+        pParty->pCharacters[i].mana = pParty->pCharacters[i].GetMaxMana();
+    }
+}
+
+namespace {
+
+class GUIWindow_Mm6NewGameSegue : public GUIWindow {
+ public:
+    GUIWindow_Mm6NewGameSegue() : GUIWindow(WINDOW_MAIN_MENU, {0, 0}, render->GetRenderDimensions()) {
+        _bg = assets->getIcon("segue_bg.pcx");
+        _scroll = assets->getIcon("seg_scrl.pcx");
+        _createDown = assets->getIcon("creat_dn");
+        _quickDown = assets->getIcon("quick_dn");
+
+        CreateButton("NewGameSegue_CreateParty", {73, 433}, {218, 40}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_MainMenu_ShowPartyCreationWnd, 0);
+        CreateButton("NewGameSegue_QuickStart", {348, 433}, {218, 40}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_PlayerCreationClickOK, 0);
+    }
+
+    ~GUIWindow_Mm6NewGameSegue() override {
+        assets->evict(std::move(_bg));
+        assets->evict(std::move(_scroll));
+    }
+
+    void Update() override {
+        render->DrawQuad2D(_bg, {0, 0});
+
+        // Smoothly pan seg_scrl.pcx (512x900) downward inside the 512x320 center viewport.
+        constexpr Recti kViewport(64, 104, 512, 320);
+        if (_scroll) {
+            int maxOffset = std::max(0, _scroll->height() - kViewport.h);
+            int offset = std::min(maxOffset, static_cast<int>(_elapsedSec * 45.0f));
+            render->SetUIClipRect(kViewport);
+            render->DrawQuad2D(_scroll, {kViewport.x, kViewport.y - offset});
+            render->ResetUIClipRect();
+        }
+        _elapsedSec += animTimer->dt().realtimeSecondsFloat();
+    }
+
+ private:
+    std::shared_ptr<GraphicsImage> _bg;
+    std::shared_ptr<GraphicsImage> _scroll;
+    std::shared_ptr<GraphicsImage> _createDown;
+    std::shared_ptr<GraphicsImage> _quickDown;
+    float _elapsedSec = 0.0f;
+};
+
+} // namespace
+
+Mm6NewGameSegueChoice Mm6NewGameSegueLoop() {
+    engine->_messageQueue->clear();
+    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Mm6NewGameSegue>();
+    current_screen_type = SCREEN_GAME;
+    SetCurrentMenuID(MENU_NEWGAME);
+
+    Mm6NewGameSegueChoice choice = Mm6NewGameSegueChoice::SEGUE_BACK;
+    bool running = true;
+    while (running && uGameState != GAME_FINISHED) {
+        MessageLoopWithWait();
+        animTimer->tick();
+
+        while (engine->_messageQueue->haveMessages()) {
+            UIMessageType msg = UIMSG_0;
+            int param = 0;
+            int param2 = 0;
+            engine->_messageQueue->popMessage(&msg, &param, &param2);
+            if (msg == UIMSG_MainMenu_ShowPartyCreationWnd) {
+                pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+                choice = Mm6NewGameSegueChoice::SEGUE_CREATE_PARTY;
+                running = false;
+                break;
+            } else if (msg == UIMSG_PlayerCreationClickOK) {
+                pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+                choice = Mm6NewGameSegueChoice::SEGUE_QUICK_START;
+                running = false;
+                break;
+            } else if (msg == UIMSG_Escape) {
+                choice = Mm6NewGameSegueChoice::SEGUE_BACK;
+                running = false;
+                break;
+            }
+        }
+
+        render->ClearTarget();
+        render->BeginScene2D();
+        GUI_UpdateWindows();
+        mouse->DrawCursor();
+        render->flushAndScale();
+        engine->drawOverlay();
+        render->swapBuffers();
+    }
+
+    pGUIWindow_CurrentMenu = nullptr;
+    return choice;
+}
+
 bool PartyCreationUI_Loop() {
     pAudioPlayer->MusicStop();
     gameTimer->setPaused(true);
@@ -261,12 +421,17 @@ bool PartyCreationUI_Loop() {
     // turn-based queue if we're currently in turn-based combat.
     pTurnEngine->End(false);
 
-    pParty->Reset();
-    pParty->createDefaultParty();
+    if (engine->resources()->isMm6()) {
+        initMm6DefaultParty();
+    } else {
+        pParty->Reset();
+        pParty->createDefaultParty();
+    }
 
     pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
     pNPCStats->pGroups = pNPCStats->pOriginalGroups;
-    pNPCStats->pNPCData[3].flags |= NPC_HIRED; // Lady Margaret.
+    if (!engine->resources()->isMm6())
+        pNPCStats->pNPCData[3].flags |= NPC_HIRED; // Lady Margaret.
 
     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_PartyCreation>();
     return !PartyCreationUI_LoopInternal();
@@ -295,9 +460,11 @@ void GUIWindow_PartyCreation::Update() {
     int pIntervalX;
     int pCorrective;
 
+    bool isMm6 = engine->resources()->isMm6();
+
     // move sky
     render->BeginScene2D();
-    render->DrawQuad2D(main_menu_background, {0, 0});
+    render->DrawQuad2D(main_menu_background, {0, isMm6 ? 23 : 0});
     int sky_slider_anim_timer = static_cast<int>(std::fmod(animTimer->time().realtimeSecondsFloat() * 640.0 / 20, 640.0));
     render->DrawQuad2D(ui_partycreation_sky_scroller, {sky_slider_anim_timer, 2});
     render->DrawQuad2D(ui_partycreation_sky_scroller, {sky_slider_anim_timer - 640, 2});
@@ -334,7 +501,8 @@ void GUIWindow_PartyCreation::Update() {
     render->DrawQuad2D(ui_partycreation_portraits[pParty->pCharacters[3].uCurrentFace], {494, 35});
 
     // arrows
-    render->DrawQuad2D(ui_partycreation_character_frame, {pX, 29});
+    if (ui_partycreation_character_frame)
+        render->DrawQuad2D(ui_partycreation_character_frame, {pX, 29});
     uPosActiveItem = pGUIWindow_CurrentMenu->GetControl(pGUIWindow_CurrentMenu->pCurrentPosActiveItem);
     // cycle arrows backwards
     int arrowAnimTextureNum = ui_partycreation_arrow_l.size() - 1 - (animTimer->time().realtimeMilliseconds() % ARROW_SPIN_PERIOD_MS) / (ARROW_SPIN_PERIOD_MS / ui_partycreation_arrow_l.size());
@@ -353,7 +521,9 @@ void GUIWindow_PartyCreation::Update() {
     for (int i = 0; i < 4; ++i) {
         DrawText(assets->pFontCreate.get(), {pIntervalX + 73, 100}, colorTable.White,
             localization->expand(localization->className(pParty->pCharacters[i].classType)), pGUIWindow_CurrentMenu->frameRect);
-        render->DrawQuad2D(ui_partycreation_class_icons[std::to_underlying(pParty->pCharacters[i].classType) / 4], {pIntervalX + 77, 50});
+        int classIconIdx = std::to_underlying(pParty->pCharacters[i].classType) / 4;
+        if (ui_partycreation_class_icons[classIconIdx])
+            render->DrawQuad2D(ui_partycreation_class_icons[classIconIdx], {pIntervalX + 77, 50});
 
         if (pGUIWindow_CurrentMenu->keyboard_input_status != WINDOW_INPUT_NONE && uPlayerCreationUI_NameEditCharacter == i) {
             switch (pGUIWindow_CurrentMenu->keyboard_input_status) {
@@ -379,8 +549,10 @@ void GUIWindow_PartyCreation::Update() {
             pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontCreate.get(), {pIntervalX, 124}, colorTable.White, pParty->pCharacters[i].name, 130, 0);
         }
 
-        std::string pRaceName = pParty->pCharacters[i].GetRaceName();
-        pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontCreate.get(), {pIntervalX + 72, pIntervalY + 12}, colorTable.White, pRaceName, 130, 0);
+        if (!isMm6) {
+            std::string pRaceName = pParty->pCharacters[i].GetRaceName();
+            pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontCreate.get(), {pIntervalX + 72, pIntervalY + 12}, colorTable.White, pRaceName, 130, 0);
+        }
 
         pTextCenter = assets->pFontCreate->AlignText_Center(150, pText);
         DrawText(assets->pFontCreate.get(), {pTextCenter + uX - 24, 291}, colorTable.Tacha, pText, pGUIWindow_CurrentMenu->frameRect); // Skills
@@ -450,108 +622,151 @@ void GUIWindow_PartyCreation::Update() {
         pText[i] = toupper(pText[i]); // TODO(captainurist): #unicode this won't work for Russian localization.
 
     uClassType = pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].classType;
-    pTextCenter = assets->pFontCreate->AlignText_Center(193, pText);
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 324, 395}, colorTable.Tacha, pText, pGUIWindow_CurrentMenu->frameRect); // Classes
+    if (isMm6) {
+        // MM6 layout: Class box is bottom-left (x=37..229), Skills box is bottom-middle (x=237..473), Bonus/OK is bottom-right (x=481..601).
+        pTextCenter = assets->pFontCreate->AlignText_Center(193, pText);
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 37, 395}, colorTable.Tacha, pText, pGUIWindow_CurrentMenu->frameRect);
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_KNIGHT)
-        pColorText = colorTable.White;
-    pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_KNIGHT));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 323, 417}, pColorText, localization->className(CLASS_KNIGHT), pGUIWindow_CurrentMenu->frameRect);
+        for (int i = 0; i < static_cast<int>(kMm6Classes.size()); ++i) {
+            Class cls = kMm6Classes[i];
+            pColorText = (uClassType == cls) ? colorTable.Aqua : colorTable.White;
+            int col = i / 3;
+            int row = i % 3;
+            pTextCenter = assets->pFontCreate->AlignText_Center(92, localization->className(cls));
+            DrawText(assets->pFontCreate.get(), {pTextCenter + 40 + col * 95, row * pIntervalY + 417}, pColorText, localization->className(cls), pGUIWindow_CurrentMenu->frameRect);
+        }
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_PALADIN)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_PALADIN));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 323, pIntervalY + 417}, pColorText, localization->className(CLASS_PALADIN), pGUIWindow_CurrentMenu->frameRect);
+        pTextCenter = assets->pFontCreate->AlignText_Center(236, localization->str(LSTR_AVAILABLE_SKILLS));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 237, 395}, colorTable.Tacha, localization->str(LSTR_AVAILABLE_SKILLS), pGUIWindow_CurrentMenu->frameRect);
+        for (int i = 0; i < 9; ++i) {
+            pSkillId = pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].GetSkillIdxByOrder(i + 4);
+            pText = localization->skillName(pSkillId);
+            if (pText.size() > 13)
+                pText.resize(12);
+            if (pText == "Body Building")
+                pText = "Body Build";
+            if (pText.starts_with(' '))
+                pText.clear();
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_RANGER)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_RANGER));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 323, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_RANGER), pGUIWindow_CurrentMenu->frameRect);
+            pColorText = pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].pActiveSkills[pSkillId] ? colorTable.Aqua : colorTable.White;
+            pTextCenter = assets->pFontCreate->AlignText_Center(78, pText);
+            DrawText(assets->pFontCreate.get(), {237 + 78 * (i / 3) + pTextCenter, pIntervalY * (i % 3) + 417}, pColorText, pText, pGUIWindow_CurrentMenu->frameRect);
+        }
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_CLERIC)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_CLERIC));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 388, 417}, pColorText, localization->className(CLASS_CLERIC), pGUIWindow_CurrentMenu->frameRect);
+        pTextCenter = assets->pFontCreate->AlignText_Center(78, localization->str(LSTR_BONUS_1));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 503, 394}, colorTable.Tacha, localization->str(LSTR_BONUS_1), pGUIWindow_CurrentMenu->frameRect);
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_DRUID)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_DRUID));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 388, pIntervalY + 417}, pColorText, localization->className(CLASS_DRUID), pGUIWindow_CurrentMenu->frameRect);
+        render->DrawTwodVerts();
+        render->EndTextNew();
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_SORCERER)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_SORCERER));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 388, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_SORCERER), pGUIWindow_CurrentMenu->frameRect);
+        pBonusNum = CharacterCreation_GetUnspentAttributePointCount();
+        auto unspent_attribute_bonus_label = fmt::format("{}", pBonusNum);
+        pTextCenter = assets->pFontCreate->AlignText_Center(78, unspent_attribute_bonus_label);
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 503, 410}, colorTable.White, unspent_attribute_bonus_label, pGUIWindow_CurrentMenu->frameRect);
+    } else {
+        pTextCenter = assets->pFontCreate->AlignText_Center(193, pText);
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 324, 395}, colorTable.Tacha, pText, pGUIWindow_CurrentMenu->frameRect); // Classes
 
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_ARCHER)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_ARCHER));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 453, 417}, pColorText, localization->className(CLASS_ARCHER), pGUIWindow_CurrentMenu->frameRect);
-
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_MONK)
-        pColorText = colorTable.White;
-    pTextCenter =
-        assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_MONK));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 453, pIntervalY + 417}, pColorText, localization->className(CLASS_MONK), pGUIWindow_CurrentMenu->frameRect);
-
-    pColorText = colorTable.Aqua;
-    if (uClassType != CLASS_THIEF)
-        pColorText = colorTable.White;
-    pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_THIEF));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 453, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_THIEF), pGUIWindow_CurrentMenu->frameRect);
-
-    pTextCenter = assets->pFontCreate->AlignText_Center(
-        236, localization->str(LSTR_AVAILABLE_SKILLS));
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 37, 395}, colorTable.Tacha, localization->str(LSTR_AVAILABLE_SKILLS), pGUIWindow_CurrentMenu->frameRect);
-    for (int i = 0; i < 9; ++i) {
-        pSkillId = pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].GetSkillIdxByOrder(i + 4);
-        pText = localization->skillName(pSkillId);
-        // trim skills that are too long
-        if (pText.size() > 13)
-            pText.resize(12);
-        if (pText == "Body Building")
-            pText = "Body Build";
-        if (pText.starts_with(' '))
-            pText.clear();
-
-        pCorrective = -10;
-        //if ((signed int)pLenText < 8) // if ( (signed int)v124 > 2 )
-        //    pCorrective = 0;
         pColorText = colorTable.Aqua;
-        if (!pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].pActiveSkills[pSkillId])
+        if (uClassType != CLASS_KNIGHT)
             pColorText = colorTable.White;
+        pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_KNIGHT));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 323, 417}, pColorText, localization->className(CLASS_KNIGHT), pGUIWindow_CurrentMenu->frameRect);
 
-        pTextCenter = assets->pFontCreate->AlignText_Center(100, pText);
-        DrawText(assets->pFontCreate.get(), {100 * (i / 3) + pTextCenter + pCorrective + 17, pIntervalY * (i % 3) + 417}, pColorText, pText, pGUIWindow_CurrentMenu->frameRect);
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_PALADIN)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_PALADIN));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 323, pIntervalY + 417}, pColorText, localization->className(CLASS_PALADIN), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_RANGER)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_RANGER));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 323, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_RANGER), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_CLERIC)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_CLERIC));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 388, 417}, pColorText, localization->className(CLASS_CLERIC), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_DRUID)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_DRUID));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 388, pIntervalY + 417}, pColorText, localization->className(CLASS_DRUID), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_SORCERER)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_SORCERER));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 388, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_SORCERER), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_ARCHER)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_ARCHER));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 453, 417}, pColorText, localization->className(CLASS_ARCHER), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_MONK)
+            pColorText = colorTable.White;
+        pTextCenter =
+            assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_MONK));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 453, pIntervalY + 417}, pColorText, localization->className(CLASS_MONK), pGUIWindow_CurrentMenu->frameRect);
+
+        pColorText = colorTable.Aqua;
+        if (uClassType != CLASS_THIEF)
+            pColorText = colorTable.White;
+        pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(CLASS_THIEF));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 453, 2 * pIntervalY + 417}, pColorText, localization->className(CLASS_THIEF), pGUIWindow_CurrentMenu->frameRect);
+
+        pTextCenter = assets->pFontCreate->AlignText_Center(
+            236, localization->str(LSTR_AVAILABLE_SKILLS));
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 37, 395}, colorTable.Tacha, localization->str(LSTR_AVAILABLE_SKILLS), pGUIWindow_CurrentMenu->frameRect);
+        for (int i = 0; i < 9; ++i) {
+            pSkillId = pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].GetSkillIdxByOrder(i + 4);
+            pText = localization->skillName(pSkillId);
+            // trim skills that are too long
+            if (pText.size() > 13)
+                pText.resize(12);
+            if (pText == "Body Building")
+                pText = "Body Build";
+            if (pText.starts_with(' '))
+                pText.clear();
+
+            pCorrective = -10;
+            //if ((signed int)pLenText < 8) // if ( (signed int)v124 > 2 )
+            //    pCorrective = 0;
+            pColorText = colorTable.Aqua;
+            if (!pParty->pCharacters[uPlayerCreationUI_SelectedCharacter].pActiveSkills[pSkillId])
+                pColorText = colorTable.White;
+
+            pTextCenter = assets->pFontCreate->AlignText_Center(100, pText);
+            DrawText(assets->pFontCreate.get(), {100 * (i / 3) + pTextCenter + pCorrective + 17, pIntervalY * (i % 3) + 417}, pColorText, pText, pGUIWindow_CurrentMenu->frameRect);
+        }
+
+        pTextCenter = assets->pFontCreate->AlignText_Center(
+                    0x5C, localization->str(LSTR_BONUS_1));
+            DrawText(assets->pFontCreate.get(), {pTextCenter + 533, 394}, colorTable.Tacha, localization->str(LSTR_BONUS_1), pGUIWindow_CurrentMenu->frameRect);
+
+        // force draw so overlays dont get muddled
+        render->DrawTwodVerts();
+        render->EndTextNew();
+
+        pBonusNum = CharacterCreation_GetUnspentAttributePointCount();
+
+        auto unspent_attribute_bonus_label = fmt::format("{}", pBonusNum);
+        pTextCenter = assets->pFontCreate->AlignText_Center(84, unspent_attribute_bonus_label);
+        DrawText(assets->pFontCreate.get(), {pTextCenter + 530, 410}, colorTable.White, unspent_attribute_bonus_label, pGUIWindow_CurrentMenu->frameRect);
     }
-
-    pTextCenter = assets->pFontCreate->AlignText_Center(
-                0x5C, localization->str(LSTR_BONUS_1));
-        DrawText(assets->pFontCreate.get(), {pTextCenter + 533, 394}, colorTable.Tacha, localization->str(LSTR_BONUS_1), pGUIWindow_CurrentMenu->frameRect);
-
-    // force draw so overlays dont get muddled
-    render->DrawTwodVerts();
-    render->EndTextNew();
-
-    pBonusNum = CharacterCreation_GetUnspentAttributePointCount();
-
-    auto unspent_attribute_bonus_label = fmt::format("{}", pBonusNum);
-    pTextCenter = assets->pFontCreate->AlignText_Center(84, unspent_attribute_bonus_label);
-    DrawText(assets->pFontCreate.get(), {pTextCenter + 530, 410}, colorTable.White, unspent_attribute_bonus_label, pGUIWindow_CurrentMenu->frameRect);
 
     if (errorMessageExpireTime > animTimer->time()) {
         auto& sHint = pBonusNum < 0 ? localization->str(LSTR_YOU_CANT_SPEND_MORE_THAN_50_POINTS) : localization->str(LSTR_CREATE_PARTY_CANNOT_BE_COMPLETED_UNLESS);
@@ -570,29 +785,47 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
     engine->_messageQueue->clear();
     errorMessageExpireTime = Duration(); // Clear any lingering error popup from previous session.
 
+    bool isMm6 = engine->resources()->isMm6();
+
     main_menu_background = assets->getIcon("makeme.pcx");
 
     current_screen_type = SCREEN_PARTY_CREATION;
     uPlayerCreationUI_SelectedCharacter = 0;
     int v0 = assets->pFontCreate->GetHeight() - 2;
 
-    ui_partycreation_class_icons[0] = assets->getIcon("IC_KNIGHT");
-    ui_partycreation_class_icons[1] = assets->getIcon("IC_THIEF");
-    ui_partycreation_class_icons[2] = assets->getIcon("IC_MONK");
-    ui_partycreation_class_icons[3] = assets->getIcon("IC_PALAD");
-    ui_partycreation_class_icons[4] = assets->getIcon("IC_ARCH");
-    ui_partycreation_class_icons[5] = assets->getIcon("IC_RANGER");
-    ui_partycreation_class_icons[6] = assets->getIcon("IC_CLER");
-    ui_partycreation_class_icons[7] = assets->getIcon("IC_DRUID");
-    ui_partycreation_class_icons[8] = assets->getIcon("IC_SORC");
+    if (isMm6) {
+        ui_partycreation_class_icons.fill(nullptr);
+        ui_partycreation_class_icons[0] = assets->getIcon("IC_KNIG");
+        ui_partycreation_class_icons[3] = assets->getIcon("IC_PALAD");
+        ui_partycreation_class_icons[4] = assets->getIcon("IC_ARCH");
+        ui_partycreation_class_icons[6] = assets->getIcon("IC_CLER");
+        ui_partycreation_class_icons[7] = assets->getIcon("IC_DRUID");
+        ui_partycreation_class_icons[8] = assets->getIcon("IC_SORC");
+    } else {
+        ui_partycreation_class_icons[0] = assets->getIcon("IC_KNIGHT");
+        ui_partycreation_class_icons[1] = assets->getIcon("IC_THIEF");
+        ui_partycreation_class_icons[2] = assets->getIcon("IC_MONK");
+        ui_partycreation_class_icons[3] = assets->getIcon("IC_PALAD");
+        ui_partycreation_class_icons[4] = assets->getIcon("IC_ARCH");
+        ui_partycreation_class_icons[5] = assets->getIcon("IC_RANGER");
+        ui_partycreation_class_icons[6] = assets->getIcon("IC_CLER");
+        ui_partycreation_class_icons[7] = assets->getIcon("IC_DRUID");
+        ui_partycreation_class_icons[8] = assets->getIcon("IC_SORC");
+    }
 
     ui_partycreation_top = assets->getIcon("MAKETOP");
     ui_partycreation_sky_scroller = assets->getIcon("MAKESKY");
 
-    ui_partycreation_character_frame = assets->getIcon("aframe1");
+    ui_partycreation_character_frame = isMm6 ? nullptr : assets->getIcon("aframe1");
 
-    for (int uX = 0; uX < 22; ++uX)
-        ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", pPlayerPortraitsNames[uX]));
+    if (isMm6) {
+        ui_partycreation_portraits.fill(nullptr);
+        for (int uX = 0; uX < mm6FaceCount(); ++uX)
+            ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", kMm6PortraitPrefixes[uX]));
+    } else {
+        for (int uX = 0; uX < 22; ++uX)
+            ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", pPlayerPortraitsNames[uX]));
+    }
 
     ui_partycreation_minus = assets->getIcon("buttminu");
     ui_partycreation_plus = assets->getIcon("buttplus");
@@ -613,17 +846,28 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
         uX += 158;
     }
 
-    static constexpr std::array<int, 4> leftArrowX = {10, 169, 327, 486};
-    static constexpr std::array<int, 4> rightArrowX = {74, 233, 391, 549};
-    for (int i = 0; i < 4; i++) {
-        pCreationUI_BtnPressLeft[i] = CreateButton(fmt::format("PartyCreation_FaceLeft{}", i), {leftArrowX[i], 32}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
-                                                   UIMSG_PlayerCreation_FacePrev, i, INPUT_ACTION_INVALID, "", {ui_partycreation_left});
-        pCreationUI_BtnPressRight[i] = CreateButton(fmt::format("PartyCreation_FaceRight{}", i), {rightArrowX[i], 32}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
-                                                    UIMSG_PlayerCreation_FaceNext, i, INPUT_ACTION_INVALID, "", {ui_partycreation_right});
-        pCreationUI_BtnPressLeft2[i] = CreateButton(fmt::format("PartyCreation_VoiceLeft{}", i), {leftArrowX[i], 103}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
-                                                    UIMSG_PlayerCreation_VoicePrev, i, INPUT_ACTION_INVALID, "", {ui_partycreation_left});
-        pCreationUI_BtnPressRight2[i] = CreateButton(fmt::format("PartyCreation_VoiceRight{}", i), {rightArrowX[i], 103}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
-                                                     UIMSG_PlayerCreation_VoiceNext, i, INPUT_ACTION_INVALID, "", {ui_partycreation_right});
+    if (isMm6) {
+        for (int i = 0; i < 4; i++) {
+            pCreationUI_BtnPressLeft[i] = CreateButton(fmt::format("PartyCreation_FaceLeft{}", i), {86 + i * 158, 30}, {32, 16}, BUTTON_TYPE_NORMAL, 0,
+                                                       UIMSG_PlayerCreation_FacePrev, i, INPUT_ACTION_INVALID, "", {ui_partycreation_left});
+            pCreationUI_BtnPressRight[i] = CreateButton(fmt::format("PartyCreation_FaceRight{}", i), {119 + i * 158, 30}, {32, 16}, BUTTON_TYPE_NORMAL, 0,
+                                                        UIMSG_PlayerCreation_FaceNext, i, INPUT_ACTION_INVALID, "", {ui_partycreation_right});
+            pCreationUI_BtnPressLeft2[i] = nullptr;
+            pCreationUI_BtnPressRight2[i] = nullptr;
+        }
+    } else {
+        static constexpr std::array<int, 4> leftArrowX = {10, 169, 327, 486};
+        static constexpr std::array<int, 4> rightArrowX = {74, 233, 391, 549};
+        for (int i = 0; i < 4; i++) {
+            pCreationUI_BtnPressLeft[i] = CreateButton(fmt::format("PartyCreation_FaceLeft{}", i), {leftArrowX[i], 32}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
+                                                       UIMSG_PlayerCreation_FacePrev, i, INPUT_ACTION_INVALID, "", {ui_partycreation_left});
+            pCreationUI_BtnPressRight[i] = CreateButton(fmt::format("PartyCreation_FaceRight{}", i), {rightArrowX[i], 32}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
+                                                        UIMSG_PlayerCreation_FaceNext, i, INPUT_ACTION_INVALID, "", {ui_partycreation_right});
+            pCreationUI_BtnPressLeft2[i] = CreateButton(fmt::format("PartyCreation_VoiceLeft{}", i), {leftArrowX[i], 103}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
+                                                        UIMSG_PlayerCreation_VoicePrev, i, INPUT_ACTION_INVALID, "", {ui_partycreation_left});
+            pCreationUI_BtnPressRight2[i] = CreateButton(fmt::format("PartyCreation_VoiceRight{}", i), {rightArrowX[i], 103}, {11, 13}, BUTTON_TYPE_NORMAL, 0,
+                                                         UIMSG_PlayerCreation_VoiceNext, i, INPUT_ACTION_INVALID, "", {ui_partycreation_right});
+        }
     }
 
     uX = 8;
@@ -657,37 +901,63 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
 
     setKeyboardControlGroup(28, true, 7, 40);
 
-    static constexpr std::array<Class, 9> classes = {CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER, CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER, CLASS_ARCHER, CLASS_MONK, CLASS_THIEF};
-    for (int i = 0; i < 9; i++) {
-        CreateButton(fmt::format("PartyCreation_Class{}", i), {323 + i / 3 * 65, i % 3 * v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0,
-                     UIMSG_PlayerCreationSelectClass, std::to_underlying(classes[i]));
+    if (isMm6) {
+        for (int i = 0; i < static_cast<int>(kMm6Classes.size()); i++) {
+            CreateButton(fmt::format("PartyCreation_Class{}", i), {40 + (i / 3) * 95, (i % 3) * v0 + 417}, {92, v0}, BUTTON_TYPE_NORMAL, 0,
+                         UIMSG_PlayerCreationSelectClass, std::to_underlying(kMm6Classes[i]));
+        }
+
+        for (int i = 0; i < 9; ++i) {
+            CreateButton(fmt::format("PartyCreation_AvailableSkill{}", i), {237 + 78 * (i / 3), v0 * (i % 3) + 417},
+                         {78, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectActiveSkill, i);
+        }
+
+        ui_partycreation_buttmake = assets->getIcon("BUTTMAKE");
+        ui_partycreation_buttmake2 = nullptr;
+
+        pPlayerCreationUI_BtnOK = CreateButton("PartyCreation_OK", {510, 434}, {64, 30}, BUTTON_TYPE_NORMAL, 0,
+                                               UIMSG_PlayerCreationClickOK, 0, INPUT_ACTION_PARTY_CREATION_DONE, "",
+                                               {ui_partycreation_buttmake});
+        pPlayerCreationUI_BtnReset = nullptr;
+        pPlayerCreationUI_BtnMinus = CreateButton("PartyCreation_Minus", {483, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
+                                                  UIMSG_PlayerCreationClickMinus, 0, INPUT_ACTION_PARTY_CREATION_DEC, "",
+                                                  {ui_partycreation_minus});
+        pPlayerCreationUI_BtnPlus = CreateButton("PartyCreation_Plus", {581, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
+                                                 UIMSG_PlayerCreationClickPlus, 1, INPUT_ACTION_PARTY_CREATION_INC, "",
+                                                 {ui_partycreation_plus});
+    } else {
+        static constexpr std::array<Class, 9> classes = {CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER, CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER, CLASS_ARCHER, CLASS_MONK, CLASS_THIEF};
+        for (int i = 0; i < 9; i++) {
+            CreateButton(fmt::format("PartyCreation_Class{}", i), {323 + i / 3 * 65, i % 3 * v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0,
+                         UIMSG_PlayerCreationSelectClass, std::to_underlying(classes[i]));
+        }
+
+        uControlParam = 0;
+        do {
+            uX = -5;
+            if (uControlParam <= 3)
+                uX = 0;
+            CreateButton(fmt::format("PartyCreation_AvailableSkill{}", uControlParam), {100 * (uControlParam / 3) + uX + 17, v0 * (uControlParam % 3) + 417},
+                         {100, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectActiveSkill, uControlParam);
+            ++uControlParam;
+        } while (uControlParam < 9);
+
+        ui_partycreation_buttmake = assets->getIcon("BUTTMAKE");
+        ui_partycreation_buttmake2 = assets->getIcon("BUTTMAKE2");
+
+        pPlayerCreationUI_BtnOK = CreateButton("PartyCreation_OK", {580, 431}, {51, 39}, BUTTON_TYPE_NORMAL, 0,
+                                               UIMSG_PlayerCreationClickOK, 0, INPUT_ACTION_PARTY_CREATION_DONE, "",
+                                               {ui_partycreation_buttmake});
+        pPlayerCreationUI_BtnReset = CreateButton("PartyCreation_Clear", {527, 431}, {51, 39}, BUTTON_TYPE_NORMAL, 0,
+                                                  UIMSG_PlayerCreationClickReset, 0, INPUT_ACTION_PARTY_CREATION_CLEAR, "",
+                                                  {ui_partycreation_buttmake2});
+        pPlayerCreationUI_BtnMinus = CreateButton("PartyCreation_Minus", {523, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
+                                                  UIMSG_PlayerCreationClickMinus, 0, INPUT_ACTION_PARTY_CREATION_DEC, "",
+                                                  {ui_partycreation_minus});
+        pPlayerCreationUI_BtnPlus = CreateButton("PartyCreation_Plus", {613, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
+                                                 UIMSG_PlayerCreationClickPlus, 1, INPUT_ACTION_PARTY_CREATION_INC, "",
+                                                 {ui_partycreation_plus});
     }
-
-    uControlParam = 0;
-    do {
-        uX = -5;
-        if (uControlParam <= 3)
-            uX = 0;
-        CreateButton(fmt::format("PartyCreation_AvailableSkill{}", uControlParam), {100 * (uControlParam / 3) + uX + 17, v0 * (uControlParam % 3) + 417},
-                     {100, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectActiveSkill, uControlParam);
-        ++uControlParam;
-    } while (uControlParam < 9);
-
-    ui_partycreation_buttmake = assets->getIcon("BUTTMAKE");
-    ui_partycreation_buttmake2 = assets->getIcon("BUTTMAKE2");
-
-    pPlayerCreationUI_BtnOK = CreateButton("PartyCreation_OK", {580, 431}, {51, 39}, BUTTON_TYPE_NORMAL, 0,
-                                           UIMSG_PlayerCreationClickOK, 0, INPUT_ACTION_PARTY_CREATION_DONE, "",
-                                           {ui_partycreation_buttmake});
-    pPlayerCreationUI_BtnReset = CreateButton("PartyCreation_Clear", {527, 431}, {51, 39}, BUTTON_TYPE_NORMAL, 0,
-                                              UIMSG_PlayerCreationClickReset, 0, INPUT_ACTION_PARTY_CREATION_CLEAR, "",
-                                              {ui_partycreation_buttmake2});
-    pPlayerCreationUI_BtnMinus = CreateButton("PartyCreation_Minus", {523, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
-                                              UIMSG_PlayerCreationClickMinus, 0, INPUT_ACTION_PARTY_CREATION_DEC, "",
-                                              {ui_partycreation_minus});
-    pPlayerCreationUI_BtnPlus = CreateButton("PartyCreation_Plus", {613, 393}, {20, 35}, BUTTON_TYPE_NORMAL, 0,
-                                             UIMSG_PlayerCreationClickPlus, 1, INPUT_ACTION_PARTY_CREATION_INC, "",
-                                             {ui_partycreation_plus});
 
     ui_partycreation_font = GUIFont::LoadFont("cchar.fnt");
 }
@@ -746,11 +1016,15 @@ bool PartyCreationUI_LoopInternal() {
                 break;
             }
         }
-        pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
-        pParty->pCharacters[i].inventory.add(item);
+        if (!engine->resources()->isMm6()) {
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+            pParty->pCharacters[i].inventory.add(item);
+        }
 
         pParty->pCharacters[i].health = pParty->pCharacters[i].GetMaxHealth();
         pParty->pCharacters[i].mana = pParty->pCharacters[i].GetMaxMana();
+        if (engine->resources()->isMm6())
+            continue;
         for (Skill j : allSkills()) {
             if (!pParty->pCharacters[i].pActiveSkills[j]) continue;
 

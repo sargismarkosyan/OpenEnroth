@@ -50,6 +50,15 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Graphics/Weather.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Library/LodFormats/LodFormats.h"
+#include "Library/Snapshots/SnapshotSerialization.h"
+#include "Utility/Streams/BlobInputStream.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
@@ -132,7 +141,7 @@ int Game::run() {
         {
             Fsm *fsm = application->installComponent(GameFsmBuilder::buildFsm(startingState));
             MM_AT_SCOPE_EXIT(application->removeComponent<Fsm>());
-            while (!fsm->hasReachedExitState()) {
+            while (!fsm->hasReachedExitState() && uGameState != GAME_FINISHED) {
                 render->ClearTarget();
                 render->BeginScene2D();
 
@@ -148,6 +157,9 @@ int Game::run() {
                 MessageLoopWithWait();
             }
         }
+
+        if (uGameState == GAME_FINISHED)
+            break;
 
         // Here we're still running the rest of the loops as usual.
         uGameState = GAME_STATE_PLAYING;
@@ -172,7 +184,11 @@ bool Game::loop() {
             return false;
         } else if (GetCurrentMenuID() == MENU_LoadingProcInMainMenu) {
             uGameState = GAME_STATE_PLAYING;
-            gameLoop();
+            if (engine->resources()->isMm6()) {
+                mm6GameLoop();
+            } else {
+                gameLoop();
+            }
             if (uGameState == GAME_STATE_NEWGAME_OUT_GAMEMENU) {
                 SetCurrentMenuID(MENU_NEWGAME);
                 uGameState = GAME_STATE_PLAYING;
@@ -181,20 +197,36 @@ bool Game::loop() {
             break;
         } else if (GetCurrentMenuID() == MENU_NEWGAME) {
             pActiveOverlayList->Reset();
-            if (!PartyCreationUI_Loop())
-                break;
 
-            pParty->pPickedItem.itemId = ITEM_NULL;
+            if (engine->resources()->isMm6()) {
+                Mm6NewGameSegueChoice segue = Mm6NewGameSegueLoop();
+                if (segue == Mm6NewGameSegueChoice::SEGUE_BACK || uGameState == GAME_FINISHED)
+                    break;
+                if (segue == Mm6NewGameSegueChoice::SEGUE_QUICK_START) {
+                    initMm6DefaultParty();
+                } else {
+                    if (!PartyCreationUI_Loop())
+                        break;
+                }
+                pParty->pPickedItem.itemId = ITEM_NULL;
+                engine->_pendingLoadFileName.clear();
+                uGameState = GAME_STATE_PLAYING;
+                mm6GameLoop();
+            } else {
+                if (!PartyCreationUI_Loop())
+                    break;
 
-            engine->_pendingTransition = MapDestination(MAP_EMERALD_ISLAND, MAP_START_POINT_PARTY);
+                pParty->pPickedItem.itemId = ITEM_NULL;
+                engine->_pendingTransition = MapDestination(MAP_EMERALD_ISLAND, MAP_START_POINT_PARTY);
 
-            bFlashQuestBook = true;
-            pMediaPlayer->PlayFullscreenMovie("Intro Post");
-            saveNewGame();
-            if (engine->config->debug.NoMargaret.value())
-                pParty->_questBits.set(QBIT_EMERALD_ISLAND_MARGARET_TOUR_OFF);
+                bFlashQuestBook = true;
+                pMediaPlayer->PlayFullscreenMovie("Intro Post");
+                saveNewGame();
+                if (engine->config->debug.NoMargaret.value())
+                    pParty->_questBits.set(QBIT_EMERALD_ISLAND_MARGARET_TOUR_OFF);
 
-            gameLoop();
+                gameLoop();
+            }
             if (uGameState == GAME_STATE_NEWGAME_OUT_GAMEMENU) {
                 SetCurrentMenuID(MENU_NEWGAME);
                 uGameState = GAME_STATE_PLAYING;
@@ -205,7 +237,11 @@ bool Game::loop() {
             assert(false && "Invalid game state");
         } else if (GetCurrentMenuID() == MENU_5 || GetCurrentMenuID() == MENU_LoadingProcInMainMenu) {
             uGameState = GAME_STATE_PLAYING;
-            gameLoop();
+            if (engine->resources()->isMm6()) {
+                mm6GameLoop();
+            } else {
+                gameLoop();
+            }
         }
         if (uGameState == GAME_STATE_LOADING_GAME) {
             SetCurrentMenuID(MENU_5);
@@ -224,6 +260,94 @@ bool Game::loop() {
     }
 
     return true;
+}
+
+void Game::mm6GameLoop() {
+    std::string mapFileName = "oute3.odm";
+    if (!engine->_pendingLoadFileName.empty()) {
+        std::string savePath = fmt::format("saves/{}", engine->_pendingLoadFileName);
+        if (ufs->exists(savePath)) {
+            try {
+                SaveGameLite save;
+                deserialize(ufs->read(savePath), &save, tags::via<SaveGameLite_MM7>);
+                if (!save.header.locationName.empty())
+                    mapFileName = save.header.locationName;
+                engine->_lastLoadedSaveFileName = engine->_pendingLoadFileName;
+                MM_INFO("Loaded MM6 save header '{}': map '{}'.", engine->_pendingLoadFileName, mapFileName);
+            } catch (const std::exception &e) {
+                MM_WARNING("Failed to read MM6 save '{}': {}", engine->_pendingLoadFileName, e.what());
+            }
+        }
+        engine->_pendingLoadFileName.clear();
+    }
+
+    if (!pGames_LOD->exists(mapFileName))
+        mapFileName = "oute3.odm";
+
+    if (pGames_LOD->exists(mapFileName) && mapFileName.ends_with(".odm")) {
+        auto location = std::make_unique<OutdoorLocation_MM7>();
+        BlobInputStream stream(lod::decodeMaybeCompressed(pGames_LOD->read(mapFileName)));
+        deserializeMm6(stream, location.get());
+
+        uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
+        reconstruct(*location, pOutdoor, tags::context<std::string_view>(mapFileName));
+        if (pOutdoor->sky_texture_filename.empty())
+            pOutdoor->sky_texture_filename = "plansky1";
+        pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
+
+        for (ItemData &item : pItemTable->items)
+            item.type = ITEM_TYPE_REAGENT;
+        pParty->uCurrentHour = 9;
+        if (std::optional<PartyPlacement> placement = placementForStartPoint(MAP_START_POINT_PARTY))
+            placeParty(*placement);
+
+        pWeather->Initialize();
+        pOutdoor->UpdateSunlightVectors();
+    }
+
+    SetCurrentMenuID(MENU_NONE);
+    current_screen_type = SCREEN_GAME;
+    gameTimer->setPaused(false);
+    pGUIWindow_CurrentMenu = nullptr;
+
+    while (uGameState == GAME_STATE_PLAYING) {
+        MessageLoopWithWait();
+        keyboardInputHandler->GenerateInputActions();
+
+        if (current_screen_type == SCREEN_GAME) {
+            while (engine->_messageQueue->haveMessages()) {
+                UIMessageType msg = UIMSG_0;
+                int param = 0;
+                int param2 = 0;
+                engine->_messageQueue->popMessage(&msg, &param, &param2);
+                if (msg == UIMSG_Escape) {
+                    gameTimer->setPaused(true);
+                    current_screen_type = SCREEN_MENU;
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
+                    break;
+                }
+            }
+            if (current_screen_type == SCREEN_GAME) {
+                gameTimer->tick();
+                animTimer->tick();
+                ODM_ProcessPartyActions();
+                pAudioPlayer->UpdateSounds();
+            }
+        } else {
+            _menu->EventLoop();
+        }
+
+        engine->drawWorld();
+        render->BeginScene2D();
+        GUI_UpdateWindows();
+        mouse->DrawCursor();
+        render->flushAndScale();
+        engine->drawOverlay();
+        render->swapBuffers();
+    }
+
+    pGUIWindow_CurrentMenu = nullptr;
+    current_screen_type = SCREEN_GAME;
 }
 
 std::unique_ptr<GraphicsImage> gamma_preview_image; // 506E40

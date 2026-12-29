@@ -3,6 +3,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "Engine/Tables/ResourceMaskTable.h"
 
@@ -41,6 +42,12 @@ class ResourceManager {
     [[nodiscard]] bool isMm6() const {
         return _isMm6;
     }
+
+    /**
+     * @return                          Whether an entry with the given name exists in `events.lod` (or the MM6
+     *                                  `icons.lod` stack).
+     */
+    [[nodiscard]] bool hasEventsFile(std::string_view filename) const;
 
     Blob eventsData(std::string_view filename);
 
@@ -143,10 +150,13 @@ class ResourceManager {
 
  private:
     void desaturate(std::span<Color> colors) const;
+    const LodReader *findIconLod(std::string_view name) const;
+    const LodReader *findEventsLod(std::string_view name) const;
 
  private:
     LodReader _eventsLodReader;
     LodReader _iconsLodReader;
+    std::vector<std::unique_ptr<LodReader>> _iconsPatchReaders; // Loaded in descending priority (highest NN *.icons.lod first).
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

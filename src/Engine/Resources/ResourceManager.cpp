@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Data/ResourceMask.h"
 
@@ -27,15 +29,19 @@
 #include "EngineFileSystem.h"
 #include "TileGenerator.h"
 
-static Palette maskedPalette(const LodImage &image, const ResourceMask &mask) {
+static Palette maskedPalette(const LodImage &image, const ResourceMask &mask, bool isMm6 = false) {
     Palette result = image.palette;
     switch (mask.mode) {
     default:
         assert(false);
         [[fallthrough]];
     case MASK_DEFAULT:
-        if (image.zeroIsTransparent)
+        if (image.zeroIsTransparent) {
             result.colors[0] = Color();
+        } else if (isMm6 && result.colors[0].r == 0 && result.colors[0].g >= 250 && result.colors[0].b >= 250) {
+            // MM6 icons often use cyan (0, 252, 252) or (0, 255, 255) at palette index 0 without setting flag 0x200.
+            result.colors[0] = Color();
+        }
         break;
     case MASK_NONE:
         break;
@@ -120,6 +126,29 @@ void ResourceManager::open(float saturation, float lightness) {
     _isMm6 = !dfs->exists("data/events.lod");
     _eventsLodReader.open(dfs->read(_isMm6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
+    _iconsPatchReaders.clear();
+    if (_isMm6 && dfs->exists("data")) {
+        std::vector<std::string> patchNames;
+        for (const DirectoryEntry &entry : dfs->ls("data")) {
+            if (entry.type == FILE_REGULAR && ascii::toLower(entry.name).ends_with(".icons.lod"))
+                patchNames.push_back(entry.name);
+        }
+        // GrayFace loads add-on LODs in alphabetical order where later ones override earlier ones,
+        // so store them in reverse alphabetical order to check highest priority first.
+        std::ranges::sort(patchNames, [](std::string_view a, std::string_view b) {
+            return ascii::noCaseCompare(a, b) > 0;
+        });
+        for (const std::string &patchName : patchNames) {
+            auto reader = std::make_unique<LodReader>();
+            try {
+                reader->open(dfs->read(fmt::format("data/{}", patchName)));
+                _iconsPatchReaders.push_back(std::move(reader));
+                MM_INFO("Loaded MM6 icons add-on LOD 'data/{}'.", patchName);
+            } catch (const std::exception &e) {
+                MM_WARNING("Failed to open MM6 icons add-on LOD 'data/{}': {}", patchName, e.what());
+            }
+        }
+    }
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
@@ -129,8 +158,33 @@ void ResourceManager::open(float saturation, float lightness) {
     // but we can't use localization object here cause it's not yet initialized.
 }
 
+const LodReader *ResourceManager::findIconLod(std::string_view name) const {
+    for (const auto &patch : _iconsPatchReaders) {
+        if (patch->exists(name))
+            return patch.get();
+    }
+    return _iconsLodReader.exists(name) ? &_iconsLodReader : nullptr;
+}
+
+const LodReader *ResourceManager::findEventsLod(std::string_view name) const {
+    if (_isMm6) {
+        for (const auto &patch : _iconsPatchReaders) {
+            if (patch->exists(name))
+                return patch.get();
+        }
+    }
+    return _eventsLodReader.exists(name) ? &_eventsLodReader : nullptr;
+}
+
+bool ResourceManager::hasEventsFile(std::string_view filename) const {
+    return findEventsLod(filename) != nullptr;
+}
+
 Blob ResourceManager::eventsData(std::string_view filename) {
-    return lod::decodeMaybeCompressed(_eventsLodReader.read(filename));
+    const LodReader *reader = findEventsLod(filename);
+    if (!reader)
+        reader = &_eventsLodReader; // Let LodReader::read throw its standard error.
+    return lod::decodeMaybeCompressed(reader->read(filename));
 }
 
 Blob ResourceManager::eventsText(std::string_view filename) {
@@ -140,35 +194,82 @@ Blob ResourceManager::eventsText(std::string_view filename) {
 
 RgbaImage ResourceManager::icon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    ResourceMask mask = valueOr(_masks.icons, name);
+
+    auto tryDecode = [&](const LodReader &reader) -> RgbaImage {
+        if (!reader.exists(name))
+            return {};
+        if (name.ends_with(".pcx")) {
+            RgbaImage result = pcx::decode(lod::decodeMaybeCompressed(reader.read(name)));
+            if (mask.mode == MASK_COLOR)
+                for (Color &pixel : result.pixels())
+                    if (pixel == mask.color)
+                        pixel = Color();
+            return result;
+        }
+        Blob raw = reader.read(name);
+        // Some MM6 localization add-on LODs (e.g. 03 rus ui.icons.lod) intentionally disable English hover
+        // overlays by storing a 1x1 header without a palette. Respect them as 1x1 transparent instead of
+        // falling back to the English base icons.lod.
+        if (raw.size() >= 28) {
+            const uint8_t *bytes = static_cast<const uint8_t *>(raw.data());
+            uint16_t w = bytes[24] | (bytes[25] << 8);
+            uint16_t h = bytes[26] | (bytes[27] << 8);
+            if (w == 1 && h == 1)
+                return RgbaImage::solid(Color(), 1, 1);
+        }
+        LodImage image = lod::decodeImage(raw);
+        return makeRgbaImage(image.image, maskedPalette(image, mask, _isMm6));
+    };
+
+    for (const auto &patch : _iconsPatchReaders) {
+        if (!patch->exists(name))
+            continue;
+        try {
+            return tryDecode(*patch);
+        } catch (const std::exception &e) {
+            MM_WARNING("Skipping undecodable icon '{}' in add-on LOD: {}", name, e.what());
+        }
+    }
+
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
         return {};
     }
-
-    ResourceMask mask = valueOr(_masks.icons, name);
-    if (name.ends_with(".pcx")) {
-        RgbaImage result = pcx::decode(lod::decodeMaybeCompressed(_iconsLodReader.read(name)));
-        if (mask.mode == MASK_COLOR)
-            for (Color &pixel : result.pixels())
-                if (pixel == mask.color)
-                    pixel = Color();
-        return result;
-    }
-
-    LodImage image = lod::decodeImage(_iconsLodReader.read(name));
-    return makeRgbaImage(image.image, maskedPalette(image, mask));
+    return tryDecode(_iconsLodReader);
 }
 
 Sizei ResourceManager::iconSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    auto trySize = [&](const LodReader &reader) -> Sizei {
+        if (name.ends_with(".pcx"))
+            return pcx::decodeSize(lod::decodeMaybeCompressed(reader.read(name)));
+        Blob raw = reader.read(name);
+        if (raw.size() >= 28) {
+            const uint8_t *bytes = static_cast<const uint8_t *>(raw.data());
+            uint16_t w = bytes[24] | (bytes[25] << 8);
+            uint16_t h = bytes[26] | (bytes[27] << 8);
+            if (w == 1 && h == 1)
+                return {1, 1};
+        }
+        return lod::decodeImageSize(raw);
+    };
+
+    for (const auto &patch : _iconsPatchReaders) {
+        if (!patch->exists(name))
+            continue;
+        try {
+            return trySize(*patch);
+        } catch (const std::exception &) {
+            // Fall through to lower-priority LOD.
+        }
+    }
+
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
         return {};
     }
-
-    if (name.ends_with(".pcx"))
-        return pcx::decodeSize(lod::decodeMaybeCompressed(_iconsLodReader.read(name)));
-    return lod::decodeImageSize(_iconsLodReader.read(name));
+    return trySize(_iconsLodReader);
 }
 
 RgbaImage ResourceManager::bitmap(std::string_view filename) {
@@ -226,6 +327,15 @@ void ResourceManager::addGeneratedTiles(TileTable *table) {
 
 LodImage ResourceManager::rawIcon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    for (const auto &patch : _iconsPatchReaders) {
+        if (!patch->exists(name))
+            continue;
+        try {
+            return lod::decodeImage(patch->read(name));
+        } catch (const std::exception &) {
+            // Fall through to lower-priority LOD.
+        }
+    }
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
         return {};
@@ -245,7 +355,10 @@ LodImage ResourceManager::rawBitmap(std::string_view filename) {
 }
 
 LodFont ResourceManager::font(std::string_view filename) {
-    return lod::decodeFont(lod::decodeMaybeCompressed(_iconsLodReader.read(filename)));
+    const LodReader *reader = findIconLod(filename);
+    if (!reader)
+        reader = &_iconsLodReader;
+    return lod::decodeFont(lod::decodeMaybeCompressed(reader->read(filename)));
 }
 
 Palette ResourceManager::palette(int paletteId) {

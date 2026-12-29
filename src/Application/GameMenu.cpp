@@ -14,6 +14,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Timer.h"
 #include "Engine/EngineIocContainer.h"
@@ -127,8 +128,13 @@ void Menu::EventLoop() {
                 continue;
             case UIMSG_LoadGame:
                 if (saveLoadMenu()->hasSelectedSlot()) {
-                    loadGame(saveLoadMenu()->selectedSlot().fileName);
-                    uGameState = GAME_STATE_LOADING_GAME;
+                    if (engine->resources()->isMm6()) {
+                        engine->_pendingLoadFileName = saveLoadMenu()->selectedSlot().fileName;
+                        uGameState = GAME_STATE_LOADING_GAME;
+                    } else {
+                        loadGame(saveLoadMenu()->selectedSlot().fileName);
+                        uGameState = GAME_STATE_LOADING_GAME;
+                    }
                 }
                 continue;
             case UIMSG_SaveGame: {

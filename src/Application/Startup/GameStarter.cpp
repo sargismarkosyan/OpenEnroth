@@ -28,6 +28,7 @@
 #include "Engine/Components/Deterministic/EngineDeterministicComponent.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 
+#include "GUI/GUIWindow.h"
 #include "GUI/Overlay/OverlaySystem.h"
 
 #include "Io/KeyboardController.h"
@@ -58,8 +59,12 @@
 
 constexpr std::string_view configName = "openenroth.ini";
 
+static bool isMm6Options(const GameStarterOptions &options) {
+    return options.mm6 || !options.mm6Map.empty();
+}
+
 static bool validatePath(const GameStarterOptions &options, PathView dataPath, std::string *missingFile) {
-    return options.mm6Map.empty() ? validateMm7Path(dataPath, missingFile) : validateMm6Path(dataPath, missingFile);
+    return isMm6Options(options) ? validateMm6Path(dataPath, missingFile) : validateMm7Path(dataPath, missingFile);
 }
 
 GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
@@ -104,9 +109,11 @@ void GameStarter::initialize() {
         _config->graphics.Lightness.setValue(1.0f);
     }
 
-    if (!_options.mm6Map.empty()) {
+    if (isMm6Options(_options)) {
         _config->graphics.GenerateTiles.setValue(false); // Transitions are generated from MM7 tiles.
+    }
 
+    if (!_options.mm6Map.empty()) {
         // There is no game UI around the viewport.
         _config->graphics.ViewPortX1.setValue(0);
         _config->graphics.ViewPortY1.setValue(0);
@@ -249,7 +256,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
     if (!options->dataPath.isEmpty()) {
         candidates.push_back(options->dataPath);
     } else {
-        candidates = options->mm6Map.empty() ? resolveMm7Paths(environment) : resolveMm6Paths(environment);
+        candidates = isMm6Options(*options) ? resolveMm6Paths(environment) : resolveMm7Paths(environment);
     }
 
     // TODO(captainurist): show this in a message box once we have proper user-facing error reporting.
@@ -284,7 +291,7 @@ void GameStarter::failOnInvalidPath(const GameStarterOptions &options, Platform 
         "\n"
         "You should acquire licensed copy of M&M {} and copy its resources to {}.",
         missingFile,
-        options.mm6Map.empty() ? "VII" : "VI",
+        isMm6Options(options) ? "VI" : "VII",
         options.dataPath
     );
     platform->showMessageBox("CRITICAL ERROR: missing resources", message);
@@ -316,9 +323,65 @@ void GameStarter::run() {
     }
 
     if (_options.exitAfterStart) {
-        _application->component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
-            game->exitGame();
-        });
+        if (_options.mm6) {
+            _application->component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
+                auto snap = [&] (std::string_view name) {
+                    game->tick(3);
+                    RgbaImage img;
+                    game->runGameRoutine([&] {
+                        img = render->MakeFullScreenshot();
+                    });
+                    std::string path = fmt::format("screenshots/{}.png", name);
+                    ufs->write(path, png::encode(img));
+                    MM_INFO("Saved '{}'.", ufs->displayPath(path));
+                };
+                game->goToMainMenu();
+                snap("01_main_menu");
+                // Hover over New Game button.
+                game->moveMouse(548, 30);
+                snap("02_main_menu_hover");
+                // Open Load Game screen.
+                game->pressGuiButton("MainMenu_LoadGame");
+                game->tick(5);
+                snap("03_load_game");
+                // Return to Main Menu.
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(5);
+                // Open New Game -> MM6 Segue (Quick Start / Create Party).
+                game->pressGuiButton("MainMenu_NewGame");
+                game->tick(5);
+                snap("03b_new_game_segue");
+                // Click Create Party to enter Party Creation.
+                game->pressGuiButton("NewGameSegue_CreateParty");
+                game->tick(5);
+                snap("04_party_creation");
+                // Click OK to enter MM6 outdoor world.
+                game->pressGuiButton("PartyCreation_OK");
+                game->tick(10);
+                snap("05_in_game");
+                // Press Escape to open Game Menu.
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(5);
+                snap("06_game_menu");
+                // Open Options / Controls.
+                game->pressGuiButton("GameMenu_Controls");
+                game->tick(5);
+                snap("07_game_options");
+                // Back to Game Menu -> Quit -> Confirm Quit -> Exit.
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
+                game->pressGuiButton("GameMenu_Quit");
+                game->tick(2);
+                game->pressGuiButton("GameMenu_Quit");
+                game->tick(5);
+                game->pressGuiButton("MainMenu_ExitGame");
+                game->tick(5);
+            });
+        } else {
+            _application->component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
+                game->exitGame();
+            });
+        }
     }
 
     try {
