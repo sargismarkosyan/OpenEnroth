@@ -1086,7 +1086,7 @@ int Character::GetActualStat(Attribute stat) const {
 
     if (engine->resources()->isMm6()) { // From MM6.exe 0x47D9D3, only the worst condition counts.
         auto age = std::ranges::upper_bound(pAgeingTable, uActualAge) - std::begin(pAgeingTable);
-        attrValue = attrValue * pAgingAttributeModifier[stat][age] / 100 * pConditionAttributeModifier[stat][std::to_underlying(GetMajorConditionIdx())] / 100;
+        attrValue = attrValue * pAgingAttributeModifier[stat][age] / 100 * pConditionAttributeModifier[stat][std::to_underlying(statCondition())] / 100;
         return attrValue + magicBonus + itemBonus + attrBonus + npcBonus;
     }
 
@@ -2335,6 +2335,13 @@ Condition Character::GetMajorConditionIdx() const {
     return CONDITION_GOOD; // condition good
 }
 
+Condition Character::statCondition() const {
+    for (Condition condition : statConditionImportancyTable())
+        if (conditions.has(condition))
+            return condition;
+    return CONDITION_GOOD;
+}
+
 //----- (0048EA1B) --------------------------------------------------------
 int Character::GetParameterBonus(int player_parameter) const {
     int i;
@@ -2350,7 +2357,7 @@ int Character::GetParameterBonus(int player_parameter) const {
 int Character::GetSpecialItemBonus(ItemEnchantment enchantment) const {
     for (InventoryConstEntry entry : inventory.functionalEquipment()) {
         if (enchantment == ITEM_ENCHANTMENT_OF_RECOVERY && (entry->specialEnchantment == ITEM_ENCHANTMENT_OF_RECOVERY || entry->itemId == ITEM_ARTIFACT_ELVEN_CHAINMAIL))
-            return 50;
+            return engine->resources()->isMm6() ? 10 : 50;
 
         if (enchantment == ITEM_ENCHANTMENT_OF_FORCE && entry->specialEnchantment == ITEM_ENCHANTMENT_OF_FORCE)
             return 5;

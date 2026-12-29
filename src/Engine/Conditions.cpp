@@ -141,3 +141,7 @@ const std::array<Condition, 18> &conditionImportancyTable() {
         return conditionImportancyTableDefault;
     }
 }
+
+const std::array<Condition, 18> &statConditionImportancyTable() {
+    return conditionImportancyTableDefault;
+}

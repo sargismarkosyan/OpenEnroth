@@ -323,6 +323,18 @@ void Chest::GrabItem(bool all) { // new function to grab items from chest using 
     }
 }
 
+void Chest::refundArtifacts() {
+    if (Initialized()) // Opening the chest is what places the items.
+        return;
+
+    for (InventoryEntry entry : inventory.entries()) {
+        if (entry->itemId >= ITEM_FIRST_MM6_ARTIFACT && entry->itemId <= ITEM_LAST_MM6_ARTIFACT) {
+            pParty->isArtifactGenerated[entry->itemId] = false;
+            inventory.take(entry);
+        }
+    }
+}
+
 void GenerateItemsInChest() {
     const MapData *mapData = engine->currentMapData();
     for (int i = 0; i < 20; ++i) {

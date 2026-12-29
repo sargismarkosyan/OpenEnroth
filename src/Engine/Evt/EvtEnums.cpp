@@ -59,6 +59,7 @@ MM_DEFINE_ENUM_SERIALIZATION_FUNCTIONS(EvtOpcode, CASE_SENSITIVE, {
     {EVENT_CheckSeason,                      "CheckSeason"},
     {EVENT_ToggleActorGroupFlag,             "SetMonGroupBit"},
     {EVENT_ToggleChestFlag,                  "SetChestBit"},
+    {EVENT_RefundChestArtifacts,             "RefundChestArtifacts"},
     {EVENT_CharacterAnimation,               "FaceAnimation"},
     {EVENT_SetActorItem,                     "SetMonsterItem"},
     {EVENT_OnDateTimer,                      "OnDateTimer"},

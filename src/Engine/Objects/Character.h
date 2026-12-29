@@ -184,6 +184,11 @@ class Character {
     void SetRecoveryTime(Duration sRecoveryTime);
     void RandomizeName();
     Condition GetMajorConditionIdx() const;
+
+    /**
+     * @return                          Condition that changes the stats in MM6, or `CONDITION_GOOD`.
+     */
+    Condition statCondition() const;
     int GetParameterBonus(int character_parameter) const;
     int GetSpecialItemBonus(ItemEnchantment enchantment) const;
     int GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg = false) const;

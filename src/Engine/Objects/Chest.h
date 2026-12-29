@@ -41,6 +41,11 @@ struct Chest {
     static void OnChestLeftClick();
     static void GrabItem(bool all = false);
 
+    /**
+     * Takes MM6 artifacts out of the chest and lets them be generated again, unless the party has opened the chest.
+     */
+    void refundArtifacts();
+
     uint16_t chestTypeId = 0;
     ChestFlags flags;
 

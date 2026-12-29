@@ -91,8 +91,8 @@ void GUIWindow_Mm6TownPortal::Update() {
 }
 
 void GUIWindow_Mm6TownPortal::clickTown(int index) {
-    pParty->pCharacters[_casterIndex].SpendMana(_mana);
     moveToTown(towns[index]);
+    pParty->pCharacters[_casterIndex].SpendMana(_mana);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }
 
@@ -175,6 +175,13 @@ void GUIWindow_Mm6Beacons::clickBeacon(int index) {
     if (_isRecalling && !character.vBeacons[index])
         return;
 
+    if (_isRecalling) {
+        const LloydBeacon &beacon = *character.vBeacons[index];
+        moveParty(beacon.mapId, beacon._partyPos, beacon._partyViewYaw, beacon._partyViewPitch);
+    } else {
+        character.setBeacon(index, _mastery >= MASTERY_MASTER ? Duration::fromDays(7 * _level) : _mastery == MASTERY_EXPERT ? Duration::fromDays(_level) : Duration::fromHours(_level));
+    }
+
     character.SpendMana(_mana);
     Duration recovery = pSpellDatas[SPELL_MM6_LLOYDS_BEACON].recovery_per_skill[_mastery];
     if (pParty->bTurnBasedModeOn) {
@@ -185,12 +192,5 @@ void GUIWindow_Mm6Beacons::clickBeacon(int index) {
         character.SetRecoveryTime(debug_combat_recovery_mul * flt_debugrecmod3 * recovery);
     }
     pAudioPlayer->playSpellSound(SPELL_MM6_LLOYDS_BEACON, false, SOUND_MODE_UI);
-
-    if (_isRecalling) {
-        const LloydBeacon &beacon = *character.vBeacons[index];
-        moveParty(beacon.mapId, beacon._partyPos, beacon._partyViewYaw, beacon._partyViewPitch);
-    } else {
-        character.setBeacon(index, _mastery >= MASTERY_MASTER ? Duration::fromDays(7 * _level) : _mastery == MASTERY_EXPERT ? Duration::fromDays(_level) : Duration::fromHours(_level));
-    }
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }

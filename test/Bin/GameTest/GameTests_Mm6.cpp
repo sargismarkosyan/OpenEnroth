@@ -19,7 +19,9 @@
 #include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/Chest.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -399,4 +401,82 @@ MM6_TEST(VolcanicGround) {
     game.releaseKey(PlatformKey::KEY_UP);
     EXPECT_TRUE(pParty->currentWalkingSound == SOUND_RunCooledLava || pParty->currentWalkingSound == SOUND_WalkCooledLava)
         << std::to_underlying(pParty->currentWalkingSound);
+}
+
+MM6_TEST(StatCondition) {
+    // A weak and poisoned character used to keep full stats, because only the weakness counted.
+    Character &character = pParty->pCharacters[0];
+    character.conditions.resetAll();
+    character.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    character.conditions.set(CONDITION_POISON_WEAK, pParty->GetPlayingTime());
+    character._stats[ATTRIBUTE_MIGHT] = 100;
+    character.sAgeModifier = 0;
+    character.inventory.clear();
+    EXPECT_EQ(character.GetMajorConditionIdx(), CONDITION_WEAK);
+    EXPECT_EQ(character.GetActualMight(), 75);
+}
+
+MM6_TEST(StrongerBuff) {
+    // A stronger spell used to do nothing while a weaker and longer one was active.
+    SpellBuff &bless = pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_BLESS];
+    Time now = pParty->GetPlayingTime();
+    EXPECT_TRUE(bless.Apply(now + Duration::fromHours(5), MASTERY_NOVICE, 5, 0, -1));
+    EXPECT_TRUE(bless.Apply(now + Duration::fromHours(1), MASTERY_NOVICE, 10, 0, -1));
+    EXPECT_EQ(bless.power, 10);
+    EXPECT_FALSE(bless.Apply(now + Duration::fromMinutes(30), MASTERY_NOVICE, 10, 0, -1));
+}
+
+MM6_TEST(MonsterParalyze) {
+    // The Paralyze spell of monsters used to do nothing.
+    for (Character &character : pParty->pCharacters) {
+        character.conditions.resetAll();
+        character.inventory.clear();
+        character._stats[ATTRIBUTE_LUCK] = 1;
+        character.sResMindBase = 0;
+    }
+    ASSERT_FALSE(pActors.empty());
+    game.runGameRoutine([&] {
+        pActors[0].pos = pParty->pos + Vec3f(500, 0, 0);
+        AIDirection direction;
+        Actor::GetDirectionInfo(Pid(OBJECT_Actor, 0), Pid(OBJECT_Character, 0), &direction, 0);
+        Actor::AI_SpellAttack(0, &direction, SPELL_MM6_PARALYZE, ABILITY_SPELL1, CombinedSkillValue(8, MASTERY_MASTER));
+    });
+    game.tick(10); // The spell flies to the party.
+    EXPECT_EQ(std::ranges::count_if(pParty->pCharacters, [](const Character &character) { return character.conditions.has(CONDITION_PARALYZED); }), 1);
+}
+
+MM6_TEST(TimersOfVisitedMaps) {
+    // Every visit used to start the countdown of the monthly timers again.
+    goToMap(game, "oute3.odm");
+    unsigned char &well = engine->_persistentVariables.mapVars[70]; // Gold left in a well of New Sorpigal.
+    EXPECT_EQ(well, 8);
+    well = 0;
+    pParty->GetPlayingTime() = Time::fromDays(20);
+    goToMap(game, "outd2.odm");
+    goToMap(game, "oute3.odm");
+    EXPECT_EQ(well, 0);
+    goToMap(game, "outd2.odm");
+    pParty->GetPlayingTime() = Time::fromDays(29);
+    goToMap(game, "oute3.odm");
+    EXPECT_EQ(well, 8);
+}
+
+MM6_TEST(ArtifactsInUnopenedChests) {
+    // Artifacts in chests that nobody opened used to be lost when the map filled up again.
+    goToMap(game, "outd2.odm");
+    ASSERT_GE(vChests.size(), 2);
+    for (int i : {0, 1}) {
+        vChests[i].inventory.clear();
+        Item artifact;
+        artifact.itemId = i == 0 ? ITEM_MM6_ARTIFACT_THOR : ITEM_MM6_ARTIFACT_CONAN;
+        vChests[i].inventory.stash(artifact);
+        vChests[i].SetInitialized(i == 1);
+        pParty->isArtifactGenerated[artifact.itemId] = true;
+    }
+    goToMap(game, "oute3.odm");
+    EXPECT_TRUE(pParty->isArtifactGenerated[ITEM_MM6_ARTIFACT_THOR]);
+    pParty->GetPlayingTime() += Duration::fromYears(3);
+    goToMap(game, "outd2.odm");
+    EXPECT_FALSE(pParty->isArtifactGenerated[ITEM_MM6_ARTIFACT_THOR]);
+    EXPECT_TRUE(pParty->isArtifactGenerated[ITEM_MM6_ARTIFACT_CONAN]);
 }

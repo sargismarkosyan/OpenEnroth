@@ -72,6 +72,19 @@ static int daysPlayed() {
 }
 
 /**
+ * Frees the artifacts in chests that the party never opened, before the map is filled again.
+ *
+ * @param chests                        Chests of the map as the party left it.
+ */
+static void refundUnopenedChests(const std::vector<Chest_MM7> &chests) {
+    for (size_t i = 0; i < chests.size(); i++) {
+        Chest chest;
+        reconstruct(chests[i], &chest, tags::context<int>(i));
+        chest.refundArtifacts();
+    }
+}
+
+/**
  * @param lastRespawnDay                Day when the map was filled the last time.
  * @return                              Whether monsters, chests and items of the current map have to come back.
  */
@@ -240,6 +253,7 @@ void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
             BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
             deserialize(savedStream, &savedDelta, tags::context(*location));
             if (!isLoadingSave && isRefillDue(savedDelta.header.info.lastRespawnDay)) {
+                refundUnopenedChests(savedDelta.chests);
                 visibleOutlines = savedDelta.visibleOutlines;
             } else {
                 reconstruct(savedDelta, pIndoor);
@@ -307,6 +321,7 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
             BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
             deserialize(savedStream, &savedDelta, tags::context(*location));
             if (!isLoadingSave && isRefillDue(savedDelta.header.info.lastRespawnDay)) {
+                refundUnopenedChests(savedDelta.chests);
                 refilledDelta = std::move(savedDelta);
             } else {
                 reconstruct(savedDelta, pOutdoor);

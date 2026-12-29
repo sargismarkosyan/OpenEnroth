@@ -453,7 +453,8 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     // For bug catching
     assert(uSkillMastery >= MASTERY_NOVICE && uSkillMastery <= MASTERY_GRANDMASTER);
 
-    if (Active() && expire_time < this->expireTime)
+    bool isStronger = engine->resources()->isMm6() && uPower > this->power;
+    if (Active() && expire_time < this->expireTime && !isStronger)
         return false;
 
     this->skillMastery = uSkillMastery;

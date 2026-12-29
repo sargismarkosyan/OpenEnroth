@@ -18,6 +18,7 @@
 #include "Engine/Evt/EvtEnumFunctions.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/UI/UIStatusBar.h"
 
@@ -117,7 +118,11 @@ static Time firstAlarm(const EvtTimerSchedule &schedule, Time levelEnterTime, Ti
         return result < levelLastVisit ? result + Duration::fromDays(1) : result;
     }
     default:
-        return levelLastVisit ? levelLastVisit + periodForTimerType(schedule.type) : levelEnterTime; // Without last visit all timers must fire immediately.
+        if (!levelLastVisit)
+            return levelEnterTime; // Without last visit all timers must fire immediately.
+        if (engine->resources()->isMm6()) // Counted by the calendar, so visits in between don't postpone the timer.
+            return Time::fromDurationSinceSilence((levelLastVisit.toDurationSinceSilence() + 1_ticks).roundedUp(periodForTimerType(schedule.type)));
+        return levelLastVisit + periodForTimerType(schedule.type);
     }
 }
 

@@ -849,6 +849,11 @@ static bool processSpellImpactMm6(int objectId, Pid pid) {
         case SPELL_MM6_PARALYZE:
         case SPELL_MM6_SHRINKING_RAY:
         case SPELL_MM6_DARK_CONTAINMENT:
+            if (spell == SPELL_MM6_PARALYZE && pid.type() == OBJECT_Character && object->spell_caster_pid.type() == OBJECT_Actor) {
+                Actor *caster = &pActors[object->spell_caster_pid.id()];
+                pParty->pCharacters[stru_50C198.which_player_to_attack(caster)].ReceiveSpecialAttackEffect(SPECIAL_ATTACK_PARALYZED, caster);
+                break;
+            }
             if (pid.type() != OBJECT_Actor || !applySpellBuffsMm6(&pActors[pid.id()], *object)) {
                 SpriteObject::Remove(objectId);
                 return false;
