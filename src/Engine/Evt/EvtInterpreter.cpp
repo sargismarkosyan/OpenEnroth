@@ -189,6 +189,8 @@ EvtTransition EvtInterpreter::execute(int startStep) {
     int step = startStep;
 
     _who = !pParty->hasActiveCharacter() ? CHOOSE_RANDOM : CHOOSE_ACTIVE;
+    if (_who == CHOOSE_RANDOM && engine->resources()->isMm6())
+        _who = static_cast<EvtTargetCharacter>(grng->random(4)); // One character for the whole event.
 
     while (step != -1)
         step = executeStep(step);

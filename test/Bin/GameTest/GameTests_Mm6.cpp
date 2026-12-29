@@ -258,6 +258,24 @@ MM6_TEST(Wells) {
     }
 }
 
+MM6_TEST(WellWithoutActiveCharacter) {
+    // While nobody could act, a well that works once per character could be used again and again.
+    goToMap(game, "outb2.odm");
+    auto intelligence = [] {
+        int result = 0;
+        for (const Character &character : pParty->pCharacters)
+            result += character._stats[ATTRIBUTE_INTELLIGENCE];
+        return result;
+    };
+    int before = intelligence();
+    game.runGameRoutine([&] {
+        pParty->setActiveCharacterIndex(-1);
+        for (int i = 0; i < 40; i++)
+            runEvent(EvtContext(EVT_SOURCE_MAP, 102));
+    });
+    EXPECT_EQ(intelligence() - before, 4 * 5);
+}
+
 MM6_TEST(LuckWell) {
     // The well near New Sorpigal adds 2 luck eight times a month, but not above 16.
     goToMap(game, "oute3.odm");
