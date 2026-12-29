@@ -307,7 +307,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
-            current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE) {
+            current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -449,6 +449,74 @@ static void processMm6RestMessage(UIMessageType msg) {
 }
 
 /**
+ * Opens the page of the next magic school that the active character knows, or of the previous one if Shift is pressed.
+ */
+static void turnSpellbookPage() {
+    std::array<MagicSchool, 9> spellbookPages = {};
+    int skill_count = 0;
+    int uAction = 0;
+    for (MagicSchool page : allMagicSchools()) {
+        Skill skill = skillForMagicSchool(page);
+        if (pParty->activeCharacter().pActiveSkills[skill] || engine->config->debug.AllMagic.value()) {
+            if (pParty->activeCharacter().lastOpenedSpellbookPage == page)
+                uAction = skill_count;
+            spellbookPages[skill_count++] = page;
+        }
+    }
+    if (!skill_count) {
+        pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+    } else {
+        if (keyboardInputHandler->IsSpellBackcycleToggled()) {
+            --uAction;
+            if (uAction < 0)
+                uAction = skill_count - 1;
+        } else {
+            ++uAction;
+            if (uAction >= skill_count)
+                uAction = 0;
+        }
+        (dynamic_cast<GUIWindow_Spellbook*>(pGUIWindow_CurrentMenu.get()))->openSpellbookPage(spellbookPages[uAction]);
+    }
+}
+
+/**
+ * Handles a message of the MM6 spell book.
+ *
+ * @param msg                           Message.
+ * @param param                         Parameter of the message.
+ */
+static void processMm6SpellbookMessage(UIMessageType msg, int param) {
+    Character &character = pParty->activeCharacter();
+    switch (msg) {
+    case UIMSG_SpellBook_PressTab:
+        turnSpellbookPage();
+        break;
+    case UIMSG_OpenSpellbookPage:
+        if (static_cast<MagicSchool>(param) != character.lastOpenedSpellbookPage)
+            static_cast<GUIWindow_Spellbook *>(pGUIWindow_CurrentMenu.get())->openSpellbookPage(static_cast<MagicSchool>(param));
+        break;
+    case UIMSG_SelectSpell:
+        spellbookSelectedSpell = static_cast<SpellId>(param); // TODO(sargism): Cast the spell if it's already selected.
+        break;
+    case UIMSG_ClickInstallRemoveQuickSpellBtn:
+        if (param) {
+            character.uQuickSpell = SPELL_NONE;
+            spellbookSelectedSpell = SPELL_NONE;
+            pAudioPlayer->playUISound(SOUND_fizzle);
+        } else if (spellbookSelectedSpell == SPELL_NONE) {
+            pAudioPlayer->playUISound(SOUND_fizzle);
+        } else {
+            character.uQuickSpell = spellbookSelectedSpell;
+            character.playReaction(SPEECH_SET_QUICK_SPELL);
+            onEscape();
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/**
  * @param msg                           Message.
  * @return                              Type of the window that the message opens or closes, or `WINDOW_NULL` if
  *                                      it is about something else.
@@ -460,6 +528,7 @@ static WindowType mm6WindowType(UIMessageType msg) {
     case UIMSG_OpenMapBook: return WINDOW_MAPS_BOOK;
     case UIMSG_OpenCalendar: return WINDOW_CALENDAR_BOOK;
     case UIMSG_QuickReference: return WINDOW_QUICK_REFERENCE;
+    case UIMSG_SpellBookWindow: return WINDOW_SPELL_BOOK;
     default: return WINDOW_NULL;
     }
 }
@@ -475,6 +544,8 @@ static void toggleMm6Window(WindowType type) {
     engine->_statusBar->clearAll();
     if (wasOpen)
         return;
+    if (type == WINDOW_SPELL_BOOK && (!pParty->hasActiveCharacter() || pParty->activeCharacter().timeToRecovery))
+        return;
 
     if (type == WINDOW_QUEST_BOOK) {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuestBook>();
@@ -485,6 +556,9 @@ static void toggleMm6Window(WindowType type) {
     } else if (type == WINDOW_QUICK_REFERENCE) {
         new OnButtonClick(pBtn_QuickReference->rect.topLeft(), {0, 0}, pBtn_QuickReference);
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuickReference>();
+    } else if (type == WINDOW_SPELL_BOOK) {
+        new OnButtonClick(pBtn_CastSpell->rect.topLeft(), {0, 0}, pBtn_CastSpell);
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Spellbook>();
     } else {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CalendarBook>();
     }
@@ -539,7 +613,7 @@ void Game::processMm6Messages() {
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
             static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowInventoryTab();
         } else if (WindowType type = mm6WindowType(msg); type != WINDOW_NULL && (inGame || current_screen_type == SCREEN_BOOKS ||
-                   current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_QUICK_REFERENCE)) {
+                   current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK)) {
             toggleMm6Window(type);
         } else if (msg == UIMSG_ClickBooksBtn && current_screen_type == SCREEN_BOOKS) {
             static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
@@ -547,6 +621,8 @@ void Game::processMm6Messages() {
             openRest();
         } else if (current_screen_type == SCREEN_REST) {
             processMm6RestMessage(msg);
+        } else if (current_screen_type == SCREEN_SPELL_BOOK) {
+            processMm6SpellbookMessage(msg, param);
         } else if (current_screen_type == SCREEN_CHARACTERS) {
             processMm6CharacterMessage(msg, param);
         }
@@ -1197,31 +1273,7 @@ void Game::processQueuedMessages() {
 
             case UIMSG_SpellBook_PressTab: {
                 if (!pParty->hasActiveCharacter()) continue;
-                std::array<MagicSchool, 9> spellbookPages = {};
-                int skill_count = 0;
-                int uAction = 0;
-                for (MagicSchool page : allMagicSchools()) {
-                    Skill skill = skillForMagicSchool(page);
-                    if (pParty->activeCharacter().pActiveSkills[skill] || engine->config->debug.AllMagic.value()) {
-                        if (pParty->activeCharacter().lastOpenedSpellbookPage == page)
-                            uAction = skill_count;
-                        spellbookPages[skill_count++] = page;
-                    }
-                }
-                if (!skill_count) {
-                    pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
-                } else {
-                    if (keyboardInputHandler->IsSpellBackcycleToggled()) {
-                        --uAction;
-                        if (uAction < 0)
-                            uAction = skill_count - 1;
-                    } else {
-                        ++uAction;
-                        if (uAction >= skill_count)
-                            uAction = 0;
-                    }
-                    (dynamic_cast<GUIWindow_Spellbook*>(pGUIWindow_CurrentMenu.get()))->openSpellbookPage(spellbookPages[uAction]);
-                }
+                turnSpellbookPage();
                 continue;
             }
             case UIMSG_OpenSpellbookPage:

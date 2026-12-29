@@ -43,6 +43,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/Shops.h"
+#include "GUI/UI/UISpellbook.h"
 #include "GUI/Widgets/MapBookWidget.h"
 #include "GUI/Widgets/MinimapWidget.h"
 #include "GUI/Widgets/MonsterHealthBar.h"
@@ -1297,36 +1298,29 @@ void DrawSpellDescriptionPopup(SpellId spell_id) {
 
     Recti frameRect(90, v3, 328, 68);
 
+    bool isMm6 = engine->resources()->isMm6(); // Has no grandmasters.
     int v5 = std::max({
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_NORMAL)),
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_EXPERT)),
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_MASTER)),
-        assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_GRAND_1))
+        isMm6 ? 0 : assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_GRAND_1))
     });
 
     std::string str = fmt::format(
-        "{}\n\n{}\t{:03}:\t{:03}{}\t000\n{}\t{:03}:\t{:03}{}\t000\n{}\t{:03}:\t{:03}{}\t000\n{}\t{:03}:\t{:03}{}",
+        "{}\n\n{}\t{:03}:\t{:03}{}\t000\n{}\t{:03}:\t{:03}{}\t000\n{}\t{:03}:\t{:03}{}",
         spell->pDescription,
         localization->str(LSTR_NORMAL), v5 + 3, v5 + 10, spell->pBasicSkillDesc,
         localization->str(LSTR_EXPERT), v5 + 3, v5 + 10, spell->pExpertSkillDesc,
-        localization->str(LSTR_MASTER), v5 + 3, v5 + 10, spell->pMasterSkillDesc,
-        localization->str(LSTR_GRAND_1), v5 + 3, v5 + 10, spell->pGrandmasterSkillDesc
+        localization->str(LSTR_MASTER), v5 + 3, v5 + 10, spell->pMasterSkillDesc
     );
+    if (!isMm6)
+        str += fmt::format("\t000\n{}\t{:03}:\t{:03}{}", localization->str(LSTR_GRAND_1), v5 + 3, v5 + 10, spell->pGrandmasterSkillDesc);
     frameRect.h += assets->pFontSmallnum->CalcTextHeight(str, frameRect.w, 0);
     if (frameRect.h < 150)
         frameRect.h = 150;
-    frameRect.w = pViewport.w;
-    GUIWindow::DrawMessageBox(frameRect, "");
-    frameRect.w -= 12;
-    frameRect.h -= 12;
-    GUIWindow::DrawTitleText(
-        assets->pFontArrus.get(), 0x78u, 0xCu, colorTable.PaleCanary, spell->name, 3, frameRect);
-    GUIWindow::DrawText(assets->pFontSmallnum.get(), {120, 44}, colorTable.White, str, frameRect);
-    frameRect.w = 108;
+
     Skill skill = skillForMagicSchool(pParty->activeCharacter().lastOpenedSpellbookPage);
     Mastery skill_mastery = pParty->activeCharacter().getSkillValue(skill).mastery();
-    GUIWindow::DrawTitleText(assets->pFontComic.get(), 12, 75, colorTable.White, localization->skillName(skill), 3, frameRect);
-
     if (skill_mastery == Mastery::MASTERY_NONE) {
         if (engine->config->debug.AllMagic.value()) {
             skill_mastery = Mastery::MASTERY_GRANDMASTER;
@@ -1335,12 +1329,29 @@ void DrawSpellDescriptionPopup(SpellId spell_id) {
         }
     }
 
-    auto str2 = fmt::format(
+    std::string str2 = fmt::format(
         "{}\n{}", localization->str(LSTR_SP_COST),
         pSpellDatas[spell_id].mana_per_skill[skill_mastery]);
+    int costHeight = assets->pFontComic->GetHeight() + 16;
+    if (isMm6) { // Long translations take more lines.
+        costHeight = std::max(costHeight, assets->pFontComic->CalcTextHeight(str2, 108, 12));
+        frameRect.h = std::max(frameRect.h, 87 + assets->pFontComic->CalcTextHeight(localization->skillName(skill), 108, 12) + costHeight);
+    }
+    frameRect.w = pViewport.w;
+    GUIWindow::DrawMessageBox(frameRect, "");
+    if (isMm6)
+        render->DrawQuad2D(assets->getIcon(mm6SpellIconName(spell_id)), {frameRect.x + 17, frameRect.y + 17});
+    frameRect.w -= 12;
+    frameRect.h -= 12;
+    GUIWindow::DrawTitleText(
+        assets->pFontArrus.get(), 0x78u, 0xCu, colorTable.PaleCanary, spell->name, 3, frameRect);
+    GUIWindow::DrawText(assets->pFontSmallnum.get(), {120, 44}, colorTable.White, str, frameRect);
+    frameRect.w = 108;
+    GUIWindow::DrawTitleText(assets->pFontComic.get(), 12, 75, colorTable.White, localization->skillName(skill), 3, frameRect);
+
     GUIWindow::DrawTitleText(
         assets->pFontComic.get(), 12,
-        frameRect.h - assets->pFontComic->GetHeight() - 16, colorTable.White, str2,
+        frameRect.h - costHeight, colorTable.White, str2,
         3, frameRect);
     dword_507B00_spell_info_to_draw_in_popup = SPELL_NONE;
 }

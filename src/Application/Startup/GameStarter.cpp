@@ -413,6 +413,11 @@ void GameStarter::run() {
                 snap("05l_quick_reference");
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(3);
+                // Open the spell book.
+                game->pressGuiButton("Game_CastSpell");
+                snap("05m_spell_book");
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);

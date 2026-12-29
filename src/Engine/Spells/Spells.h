@@ -33,8 +33,11 @@ struct SpellInfo {
 struct SpellStats {
     /**
      * @offset 0x45384A
+     *
+     * @param spells                    Contents of `spells.txt`.
+     * @param isMm6                     Whether the table is in the MM6 format.
      */
-    void Initialize(const Blob &spells);
+    void Initialize(const Blob &spells, bool isMm6 = false);
 
     IndexedArray<SpellInfo, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> pInfos;
 };

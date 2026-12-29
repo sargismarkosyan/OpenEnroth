@@ -461,7 +461,28 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     return true;
 }
 
-void SpellStats::Initialize(const Blob &spells) {
+void SpellStats::Initialize(const Blob &spells, bool isMm6) {
+    if (isMm6) {
+        // index | index in school | name | resistance | short name | mana for normal, expert, master | description | normal | expert | master
+        // TODO(sargism): Resistances and the rest of `pSpellDatas` are still MM7's.
+        for (std::string_view line : split(spells.str()).by("\r\n").drop(3).skip("")) {
+            std::array<std::string_view, 12> tokens = split(line).by('\t');
+            if (tokens[0].empty())
+                continue; // Section headers.
+
+            SpellId spell = static_cast<SpellId>(fromString<int>(tokens[0]));
+            pInfos[spell].name = unquote(tokens[2]);
+            pInfos[spell].pShortName = unquote(tokens[4]);
+            for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
+                pSpellDatas[spell].mana_per_skill[mastery] = fromString<int>(tokens[4 + std::to_underlying(mastery)]);
+            pInfos[spell].pDescription = unquote(tokens[8]);
+            pInfos[spell].pBasicSkillDesc = unquote(tokens[9]);
+            pInfos[spell].pExpertSkillDesc = unquote(tokens[10]);
+            pInfos[spell].pMasterSkillDesc = unquote(tokens[11]);
+        }
+        return;
+    }
+
     static const std::map<std::string, DamageType, ascii::NoCaseLess> spellSchoolMaps = { // TODO(captainurist): #enum, use enum serialization
         {"fire", DAMAGE_FIRE},
         {"air", DAMAGE_AIR},

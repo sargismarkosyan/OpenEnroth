@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Localization.h"
@@ -17,6 +18,7 @@
 #include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 
 #include "Io/Mouse.h"
 
@@ -82,7 +84,36 @@ static constexpr IndexedArray<std::array<int, 2>, MAGIC_SCHOOL_FIRST, MAGIC_SCHO
     {MAGIC_SCHOOL_DARK,     {416, 307}}
 }};
 
+static constexpr IndexedArray<const char *, MAGIC_SCHOOL_FIRST, MAGIC_SCHOOL_LAST> mm6IconPrefixes = {
+    {MAGIC_SCHOOL_FIRE,   "fire"},
+    {MAGIC_SCHOOL_AIR,    "air"},
+    {MAGIC_SCHOOL_WATER,  "wtr"},
+    {MAGIC_SCHOOL_EARTH,  "earth"},
+    {MAGIC_SCHOOL_SPIRIT, "sprt"},
+    {MAGIC_SCHOOL_MIND,   "mind"},
+    {MAGIC_SCHOOL_BODY,   "body"},
+    {MAGIC_SCHOOL_LIGHT,  "lite"},
+    {MAGIC_SCHOOL_DARK,   "dark"}
+};
+
+/** Places of the pictures on each page, the first one is the picture of the school. */
+static constexpr IndexedArray<std::array<Pointi, 12>, MAGIC_SCHOOL_FIRST, MAGIC_SCHOOL_LAST> mm6IconPositions = {{
+    {MAGIC_SCHOOL_FIRE,   {{{48, 18}, {198, 32}, {313, 32}, {68, 107}, {183, 107}, {328, 107}, {68, 182}, {198, 182}, {312, 182}, {56, 254}, {198, 257}, {328, 257}}}},
+    {MAGIC_SCHOOL_AIR,    {{{48, 18}, {198, 32}, {328, 31}, {67, 104}, {198, 103}, {328, 107}, {68, 182}, {185, 182}, {300, 182}, {66, 255}, {181, 252}, {328, 255}}}},
+    {MAGIC_SCHOOL_WATER,  {{{48, 18}, {197, 32}, {297, 31}, {64, 107}, {193, 105}, {325, 107}, {50, 182}, {194, 182}, {325, 182}, {68, 257}, {188, 257}, {325, 253}}}},
+    {MAGIC_SCHOOL_EARTH,  {{{48, 18}, {198, 31}, {302, 32}, {46, 104}, {162, 104}, {328, 107}, {58, 182}, {198, 181}, {327, 182}, {68, 256}, {197, 257}, {308, 257}}}},
+    {MAGIC_SCHOOL_SPIRIT, {{{48, 18}, {195, 27}, {328, 32}, {64, 103}, {198, 107}, {328, 107}, {68, 180}, {198, 182}, {328, 182}, {68, 257}, {181, 253}, {328, 257}}}},
+    {MAGIC_SCHOOL_MIND,   {{{48, 18}, {198, 32}, {328, 32}, {68, 107}, {186, 106}, {328, 107}, {68, 182}, {180, 182}, {315, 179}, {68, 257}, {197, 258}, {316, 257}}}},
+    {MAGIC_SCHOOL_BODY,   {{{48, 18}, {191, 31}, {328, 32}, {68, 107}, {198, 107}, {328, 107}, {68, 182}, {195, 179}, {315, 182}, {68, 257}, {197, 257}, {315, 250}}}},
+    {MAGIC_SCHOOL_LIGHT,  {{{48, 18}, {193, 32}, {321, 32}, {68, 107}, {198, 107}, {322, 107}, {61, 180}, {188, 182}, {327, 182}, {68, 257}, {198, 257}, {328, 257}}}},
+    {MAGIC_SCHOOL_DARK,   {{{48, 18}, {198, 32}, {314, 32}, {61, 107}, {183, 107}, {328, 107}, {68, 182}, {195, 182}, {324, 182}, {48, 255}, {188, 257}, {328, 257}}}}
+}};
+
 SpellId spellbookSelectedSpell;
+
+std::string mm6SpellIconName(SpellId spell) {
+    return fmt::format("{}{:03}", mm6IconPrefixes[magicSchoolForSpell(spell)], spellIndexInMagicSchool(spell) + 1);
+}
 
 GUIWindow_Spellbook::GUIWindow_Spellbook() : GUIWindow(WINDOW_SPELL_BOOK, {0, 0}, render->GetRenderDimensions()) {
     current_screen_type = SCREEN_SPELL_BOOK;
@@ -103,6 +134,11 @@ void GUIWindow_Spellbook::openSpellbookPage(MagicSchool page) {
 }
 
 void GUIWindow_Spellbook::openSpellbook() {
+    if (engine->resources()->isMm6()) {
+        openMm6Page();
+        return;
+    }
+
     int pageSpells = 0;
     const Character &player = pParty->activeCharacter();
 
@@ -150,6 +186,11 @@ void GUIWindow_Spellbook::openSpellbook() {
 }
 
 void GUIWindow_Spellbook::Update() {
+    if (engine->resources()->isMm6()) {
+        drawMm6Page();
+        return;
+    }
+
     const Character &player = pParty->activeCharacter();
     int pX_coord, pY_coord;
 
@@ -240,6 +281,18 @@ void GUIWindow_Spellbook::drawCurrentSchoolBackground() {
 void GUIWindow_Spellbook::initializeTextures() {
     pAudioPlayer->playUISound(SOUND_openbook);
 
+    if (engine->resources()->isMm6()) {
+        ui_spellbook_btn_close = assets->getIcon("tabexit");
+        ui_spellbook_btn_quckspell = assets->getIcon("tabspell");
+        ui_spellbook_school_backgrounds.fill(assets->getIcon("book"));
+        for (MagicSchool page : allMagicSchools())
+            for (int i = 0; i < 2; i++)
+                ui_spellbook_school_tabs[page][i] = assets->getIcon(fmt::format("tab{}{}", std::to_underlying(page) + 1, i ? 'b' : 'a'));
+        if (!assets->pFontBookLloyds)
+            assets->pFontBookLloyds = GUIFont::LoadFont("spell.fnt");
+        return;
+    }
+
     ui_spellbook_btn_close = assets->getIcon("ib-m5-u");
     ui_spellbook_btn_close_click = assets->getIcon("ib-m5-d");
     ui_spellbook_btn_quckspell = assets->getIcon("ib-m6-u");
@@ -261,4 +314,67 @@ void GUIWindow_Spellbook::onCloseSpellBookPage() {
     SBPageSSpellsTextureList.fill(nullptr);
 
     DeleteButtons();
+}
+
+void GUIWindow_Spellbook::openMm6Page() {
+    const Character &character = pParty->activeCharacter();
+    MagicSchool page = character.lastOpenedSpellbookPage;
+    spellbookSelectedSpell = SPELL_NONE;
+    frameRect.w = 468; // Leaves the buttons in the frame clickable.
+
+    int spellCount = 0;
+    SBPageSSpellsTextureList[0] = assets->getIcon(fmt::format("{}000", mm6IconPrefixes[page]));
+    for (SpellId spell : spellsForMagicSchool(page)) {
+        if (!character.bHaveSpell[spell] && !engine->config->debug.AllMagic.value())
+            continue;
+
+        int index = spellIndexInMagicSchool(spell) + 1;
+        SBPageSSpellsTextureList[index] = assets->getIcon(mm6SpellIconName(spell));
+        CreateButton(fmt::format("SpellBook_Spell{}", index - 1), mm6IconPositions[page][index], {100, 60}, BUTTON_TYPE_NORMAL,
+                     UIMSG_Spellbook_ShowHightlightedSpellInfo, UIMSG_SelectSpell, std::to_underlying(spell));
+        spellCount++;
+    }
+    CreateButton({0, 0}, {0, 0}, BUTTON_TYPE_NORMAL, 0, UIMSG_SpellBook_PressTab, 0, INPUT_ACTION_NEXT_CHAR);
+    setKeyboardControlGroup(spellCount, true, 0, 0);
+
+    for (MagicSchool school : allMagicSchools())
+        if (character.pActiveSkills[skillForMagicSchool(school)] || engine->config->debug.AllMagic.value())
+            CreateButton(fmt::format("SpellBook_School{}", std::to_underlying(school)), {410, 13 + 35 * std::to_underlying(school)}, {50, 34},
+                         BUTTON_TYPE_NORMAL, 0, UIMSG_OpenSpellbookPage, std::to_underlying(school), INPUT_ACTION_INVALID, localization->spellSchoolName(school));
+
+    CreateButton("SpellBook_SetQuickSpell", {301, 332}, {55, 17}, BUTTON_TYPE_NORMAL,
+                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, 0);
+    CreateButton("SpellBook_RemoveQuickSpell", mm6IconPositions[page][0], {126, 82}, BUTTON_TYPE_NORMAL,
+                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, 1);
+    CreateButton({360, 332}, {55, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE));
+}
+
+void GUIWindow_Spellbook::drawMm6Page() {
+    static constexpr std::array<int, 3> nameColumns = {52, 182, 313};
+    static constexpr std::array<int, 4> nameRows = {84, 159, 235, 309};
+
+    const Character &character = pParty->activeCharacter();
+    MagicSchool page = character.lastOpenedSpellbookPage;
+
+    render->DrawQuad2D(ui_spellbook_school_backgrounds[page], {8, 8});
+    render->DrawQuad2D(assets->getIcon("pagemask"), {8, 8});
+    render->DrawQuad2D(ui_spellbook_btn_quckspell, {301, 332});
+    render->DrawQuad2D(ui_spellbook_btn_close, {360, 332});
+    render->DrawQuad2D(SBPageSSpellsTextureList[0], mm6IconPositions[page][0]);
+
+    for (SpellId spell : spellsForMagicSchool(page)) {
+        int index = spellIndexInMagicSchool(spell) + 1;
+        if (!SBPageSSpellsTextureList[index])
+            continue;
+
+        bool isQuick = spell == character.uQuickSpell;
+        Color color = spell == spellbookSelectedSpell ? (isQuick ? Color(235, 15, 255) : Color(255, 15, 15)) : isQuick ? Color(15, 15, 255) : colorTable.Black;
+        render->DrawQuad2D(SBPageSSpellsTextureList[index], mm6IconPositions[page][index]);
+        DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, color, pSpellStats->pInfos[spell].name, index <= 8 ? 5 : 7,
+                      Recti(nameColumns[index % 3], nameRows[index / 3], 100, 344));
+    }
+
+    for (MagicSchool school : allMagicSchools())
+        if (character.pActiveSkills[skillForMagicSchool(school)] || engine->config->debug.AllMagic.value())
+            render->DrawQuad2D(ui_spellbook_school_tabs[school][school == page], {school == page ? 414 : 421, 13 + 35 * std::to_underlying(school)});
 }
