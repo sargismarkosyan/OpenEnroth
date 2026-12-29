@@ -1,5 +1,6 @@
 #include "OpenALTrack16.h"
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 
@@ -204,12 +205,21 @@ bool OpenALTrack16::Update() {
     return true;
 }
 
-PAudioTrack CreateAudioTrack(Blob data) {
+PAudioTrack CreateAudioTrack(Blob data, int skippedMs) {
     PAudioTrack track = std::make_shared<OpenALTrack16>();
 
     PAudioDataSource source = CreateAudioBufferDataSource(std::move(data));
     if (!track->Open(source))
-        track = nullptr;
+        return nullptr;
+
+    constexpr int bytesPerSample = 4; // Stereo, 16 bits.
+    int64_t skippedBytes = static_cast<int64_t>(source->GetSampleRate()) * skippedMs / 1000 * bytesPerSample;
+    while (skippedBytes > 0) {
+        Blob buffer = source->GetNextBuffer();
+        if (!buffer)
+            break;
+        skippedBytes -= buffer.size();
+    }
 
     return track;
 }

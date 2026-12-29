@@ -4392,6 +4392,18 @@ void Character::OnInventoryLeftClick() {
     Pointi mouseOffset = mouse->pickedItemOffset;
 
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouseOffset, packGridTopLeft(), &(pParty->pPickedItem));
+    bool isMm6 = engine->resources()->isMm6();
+    if (isMm6 && pParty->pPickedItem.itemId != ITEM_NULL && !IsEnchantingInProgress && !ptr_50C9A4_ItemToEnchant && !inventory.entry(inventoryPos) &&
+        !inventory.canAdd(inventoryPos, pParty->pPickedItem)) {
+        // Items go to the first free place when they don't fit under the mouse.
+        if (inventory.tryAdd(pParty->pPickedItem)) {
+            pParty->takeHoldingItem();
+        } else {
+            pAudioPlayer->playUISound(SOUND_error);
+        }
+        return;
+    }
+
     // If a held item is overlapping outside the grid
     if (pParty->pPickedItem.itemId != ITEM_NULL && !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
         pAudioPlayer->playUISound(SOUND_error);
