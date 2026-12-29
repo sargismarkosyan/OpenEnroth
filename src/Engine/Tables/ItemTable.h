@@ -23,6 +23,11 @@ struct ItemTable {
     void LoadRandomItems(const Blob &rnditems, bool isMm6 = false);
     void LoadPotions(const Blob &potions);
     void LoadPotionNotes(const Blob &notes);
+    /**
+     * @param useItems                  Contents of MM6's `useitems.txt`.
+     */
+    void LoadPotionsMm6(const Blob &useItems);
+
     void LoadItemSizes();
 
     /**
@@ -60,6 +65,9 @@ struct ItemTable {
      * `ITEM_NULL` means "can't mix even if you try", and is set for cases when `potion1 == potion2`. Item ids in
      * `[1, 4]` denote damage level from mixing. */
     IndexedArray<IndexedArray<ItemId, ITEM_FIRST_REAL_POTION, ITEM_LAST_REAL_POTION>, ITEM_FIRST_REAL_POTION, ITEM_LAST_REAL_POTION> potionCombination;
+
+    /** Same as `potionCombination`, but for MM6 herbs, bottles and potions. */
+    IndexedArray<IndexedArray<ItemId, ITEM_FIRST_MM6_POTION, ITEM_LAST_MM6_POTION>, ITEM_FIRST_MM6_POTION, ITEM_LAST_MM6_POTION> potionCombinationMm6;
 
     /** Index of autonote bit (`Party::_autonoteBits`) for the potion recipe.
      *

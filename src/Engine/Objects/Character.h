@@ -458,6 +458,15 @@ bool isBodyTypeInParty(BodyType bodyType);
 int CharacterCreation_GetUnspentAttributePointCount();
 
 /**
+ * Takes the used item out of the party's hand, plays a sound, closes the current window and starts the recovery.
+ *
+ * @param activeCharacter               Character who used the item.
+ * @param targetCharacter               Index of the character who got the effect.
+ * @param sound                         Sound to play.
+ */
+void finishUsingItem(Character *activeCharacter, int targetCharacter, SoundId sound);
+
+/**
  * Replaces the skill masteries of MM7 classes in `skillMaxMasteryPerClass` with what MM6 classes can learn.
  */
 void initializeSkillMasteriesMm6();

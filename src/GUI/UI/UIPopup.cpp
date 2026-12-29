@@ -1996,6 +1996,68 @@ void UI_OnMouseRightClick(Pointi mousePos) {
     }
 }
 
+static void explodePotions(InventoryEntry entry, int damage_level) {
+    pParty->activeCharacter().inventory.take(entry);
+
+    if (damage_level == 1) {
+        pParty->activeCharacter().receiveDamage(grng->random(11) + 10, DAMAGE_FIRE);
+    } else if (damage_level == 2) {
+        pParty->activeCharacter().receiveDamage(grng->random(71) + 30, DAMAGE_FIRE);
+        pParty->activeCharacter().ItemsPotionDmgBreak(1);
+    } else if (damage_level == 3) {
+        pParty->activeCharacter().receiveDamage(grng->random(201) + 50, DAMAGE_FIRE);
+        pParty->activeCharacter().ItemsPotionDmgBreak(5);
+    } else if (damage_level >= 4) {
+        pParty->activeCharacter().SetCondition(CONDITION_ERADICATED, 0);
+        pParty->activeCharacter().ItemsPotionDmgBreak(0); // break everything
+    }
+
+    pAudioPlayer->playUISound(SOUND_fireBall);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+
+    Vec3f pos = pParty->pos + Vec3f(0, 0, pParty->eyeLevel) + Vec3f::fromPolar(64, pParty->_viewYaw, pParty->_viewPitch);
+    SpriteObject::dropItemAt(SPRITE_SPELL_FIRE_FIREBALL_IMPACT, pos, 0);
+    if (pParty->activeCharacter().CanAct())
+        pParty->activeCharacter().playReaction(SPEECH_POTION_EXPLODE);
+    engine->_statusBar->setEvent(LSTR_OOOPS);
+    pParty->takeHoldingItem();
+    rightClickItemActionPerformed = true;
+}
+
+static void giveEmptyBottle(ItemId bottleId) {
+    Item bottle(bottleId);
+    bottle.flags = ITEM_IDENTIFIED;
+    if (!pParty->activeCharacter().inventory.tryAdd(bottle))
+        pParty->setHoldingItem(bottle);
+}
+
+static void mixPotionsMm6(InventoryEntry entry) {
+    static constexpr ItemId bottle = static_cast<ItemId>(163);
+    static constexpr Segment potions(ITEM_FIRST_MM6_POTION, ITEM_LAST_MM6_POTION);
+    auto withoutSpareBottles = [] (ItemId id) { // Items 189 to 196 are more empty bottles.
+        return std::to_underlying(id) >= 189 && std::to_underlying(id) <= 196 ? bottle : id;
+    };
+
+    ItemId held = withoutSpareBottles(pParty->pPickedItem.itemId);
+    ItemId target = withoutSpareBottles(entry->itemId);
+    ItemId result = held != bottle && potions.contains(held) && potions.contains(target) ? pItemTable->potionCombinationMm6[held][target] : ITEM_NULL;
+    if (result == ITEM_NULL) {
+        GameUI_DrawItemInfo(entry.get());
+    } else if (!potions.contains(result)) {
+        explodePotions(entry, std::to_underlying(result));
+    } else {
+        *entry.get() = Item(result);
+        if (!pItemTable->items[result].identifyAndRepairDifficulty)
+            entry->flags |= ITEM_IDENTIFIED;
+        pParty->takeHoldingItem();
+        if (held > bottle && target > bottle)
+            giveEmptyBottle(bottle);
+        pParty->activeCharacter().giveAutonote(std::to_underlying(result) - 110);
+        pParty->activeCharacter().playReaction(SPEECH_POTION_SUCCESS);
+        rightClickItemActionPerformed = true;
+    }
+}
+
 //----- (00416196) --------------------------------------------------------
 void Inventory_ItemPopupAndAlchemy() {
     if (rightClickItemActionPerformed)
@@ -2076,8 +2138,12 @@ void Inventory_ItemPopupAndAlchemy() {
 
     CombinedSkillValue alchemySkill = pParty->activeCharacter().getActualSkillValue(SKILL_ALCHEMY);
 
-    // TODO(sargism): Mix potions in MM6, their ids are different.
-    if (pParty->pPickedItem.itemId == ITEM_POTION_BOTTLE || engine->resources()->isMm6()) {
+    if (engine->resources()->isMm6()) {
+        mixPotionsMm6(entry);
+        return;
+    }
+
+    if (pParty->pPickedItem.itemId == ITEM_POTION_BOTTLE) {
         GameUI_DrawItemInfo(entry.get());
         return;
     }
@@ -2125,31 +2191,7 @@ void Inventory_ItemPopupAndAlchemy() {
         }
 
         if (damage_level > 0) {
-            pParty->activeCharacter().inventory.take(entry);
-
-            if (damage_level == 1) {
-                pParty->activeCharacter().receiveDamage(grng->random(11) + 10, DAMAGE_FIRE);
-            } else if (damage_level == 2) {
-                pParty->activeCharacter().receiveDamage(grng->random(71) + 30, DAMAGE_FIRE);
-                pParty->activeCharacter().ItemsPotionDmgBreak(1); // break 1
-            } else if (damage_level == 3) {
-                pParty->activeCharacter().receiveDamage(grng->random(201) + 50, DAMAGE_FIRE);
-                pParty->activeCharacter().ItemsPotionDmgBreak(5); // break 5
-            } else if (damage_level >= 4) {
-                pParty->activeCharacter().SetCondition(CONDITION_ERADICATED, 0);
-                pParty->activeCharacter().ItemsPotionDmgBreak(0); // break everything
-            }
-
-            pAudioPlayer->playUISound(SOUND_fireBall);
-            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-
-            Vec3f pos = pParty->pos + Vec3f(0, 0, pParty->eyeLevel) + Vec3f::fromPolar(64, pParty->_viewYaw, pParty->_viewPitch);
-            SpriteObject::dropItemAt(SPRITE_SPELL_FIRE_FIREBALL_IMPACT, pos, 0);
-            if (pParty->activeCharacter().CanAct())
-                pParty->activeCharacter().playReaction(SPEECH_POTION_EXPLODE);
-            engine->_statusBar->setEvent(LSTR_OOOPS);
-            pParty->takeHoldingItem();
-            rightClickItemActionPerformed = true;
+            explodePotions(entry, damage_level);
             return;
         } else { // if ( damage_level == 0 )
             if (entry->itemId == ITEM_POTION_CATALYST && pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
@@ -2175,16 +2217,7 @@ void Inventory_ItemPopupAndAlchemy() {
             pParty->activeCharacter().playReaction(SPEECH_POTION_SUCCESS);
             pParty->takeHoldingItem();
             rightClickItemActionPerformed = true;
-            InventoryEntry bottle = pParty->activeCharacter().inventory.tryAdd(Item(ITEM_POTION_BOTTLE));
-            if (bottle) {
-                bottle->flags = ITEM_IDENTIFIED;
-            } else {
-                // Can't fit bottle in inventory - place it in hand
-                Item bottle;
-                bottle.itemId = ITEM_POTION_BOTTLE;
-                bottle.flags = ITEM_IDENTIFIED;
-                pParty->setHoldingItem(bottle);
-            }
+            giveEmptyBottle(ITEM_POTION_BOTTLE);
             return;
         }
     }

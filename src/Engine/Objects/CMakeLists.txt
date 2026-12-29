@@ -7,6 +7,7 @@ set(ENGINE_OBJECTS_SOURCES
         Decoration.cpp
         ItemEnumFunctions.cpp
         Item.cpp
+        ItemUseMm6.cpp
         MonsterEnumFunctions.cpp
         Monsters.cpp
         NPC.cpp

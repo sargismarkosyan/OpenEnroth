@@ -979,8 +979,8 @@ void Engine::SecondaryInitialization() {
     initializeMerchants(engine->resources()->eventsText("merchant.txt"));
     if (!isMm6) {
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
-        initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
     }
+    initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
     engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), isMm6);
 
     Initialize_GamesLOD_NewLOD();

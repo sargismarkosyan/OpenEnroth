@@ -1,9 +1,9 @@
 #pragma once
 
 #include <string>
+#include <unordered_map>
 
 #include "Engine/Objects/ItemEnums.h"
-#include "Utility/IndexedArray.h"
 
 class Blob;
 
@@ -12,4 +12,4 @@ class Blob;
  */
 void initializeMessageScrolls(const Blob &scrolls);
 
-extern IndexedArray<std::string, ITEM_FIRST_MESSAGE_SCROLL, ITEM_LAST_MESSAGE_SCROLL> pMessageScrolls;
+extern std::unordered_map<ItemId, std::string> pMessageScrolls;
