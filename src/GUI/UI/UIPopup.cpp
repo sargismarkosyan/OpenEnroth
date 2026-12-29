@@ -1836,7 +1836,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_CHEST: {
-            if (!pParty->activeCharacter().CanAct()) {
+            if (!pParty->activeCharacter().CanAct() && !engine->config->settings.DeadCharacterShowsItemInfo.value()) {
                 Recti popup_window(0, 40, 384, 180);
                 if ((signed int)pX <= 320) {
                     popup_window.x = pX + 30;
@@ -2183,7 +2183,7 @@ void Inventory_ItemPopupAndAlchemy() {
         return;
 
     // check character condition
-    if (!pParty->activeCharacter().CanAct()) {
+    if (!pParty->activeCharacter().CanAct() && !engine->config->settings.DeadCharacterShowsItemInfo.value()) {
         std::string hint_reference = localization->format(LSTR_S_IS_IN_NO_CONDITION_TO_S, pParty->activeCharacter().name, localization->str(LSTR_IDENTIFY_ITEMS));
 
         Recti frameRect(0, 40, 384, 180);

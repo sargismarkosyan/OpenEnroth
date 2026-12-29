@@ -1,6 +1,7 @@
 #include "Timer.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "EngineGlobals.h"
 
@@ -21,7 +22,7 @@ void Timer::tick() {
     if (newTime < _lastFrameTime)
         _lastFrameTime = std::max(0_ticks, newTime - 32_ticks);
 
-    _dt = newTime - _lastFrameTime;
+    _dt = Duration::fromTicks(std::llround((newTime - _lastFrameTime).ticks() * _speed));
     _lastFrameTime = newTime;
 
     if (!_paused && !_turnBased)

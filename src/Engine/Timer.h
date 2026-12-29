@@ -26,6 +26,13 @@ class Timer {
 
     void setTurnBased(bool turnBased);
 
+    /**
+     * @param speed                     How many times faster than normal the time passes.
+     */
+    void setSpeed(float speed) {
+        _speed = speed;
+    }
+
     Duration dt() const {
         return _dt;
     }
@@ -46,6 +53,7 @@ class Timer {
     Duration _lastFrameTime; // "Realtime" tick count, as Duration, at the last frame.
     Duration _dt; // dt since last frame.
     Duration _time; // Total time elapsed.
+    float _speed = 1.0f;
 };
 
 // Timer for UI animations. Keeps ticking while the game is paused.

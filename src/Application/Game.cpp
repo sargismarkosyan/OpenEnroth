@@ -283,6 +283,16 @@ bool Game::loop() {
     return true;
 }
 
+/**
+ * @return                              How many times faster than normal the game should run.
+ */
+static float gameSpeed() {
+    float result = keyboardInputHandler->isDoubleSpeed() ? 2.0f : 1.0f;
+    if (pParty->bTurnBasedModeOn)
+        result *= (pTurnEngine->turn_stage == TE_WAIT ? engine->config->settings.TurnBasedMonsterSpeed : engine->config->settings.TurnBasedPartySpeed).value();
+    return result;
+}
+
 void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     bool isLoadingSave = !engine->_pendingLoadFileName.empty();
     std::optional<int> reputation = 0;
@@ -300,10 +310,13 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     gameTimer->setPaused(false);
     pGUIWindow_CurrentMenu = nullptr;
 
+    keyboardInputHandler->stopAutoRun();
+
     int framesLeft = 10; // The first frames have no time step yet.
     while (uGameState == GAME_STATE_PLAYING || uGameState == GAME_STATE_CHANGE_LOCATION) {
         MessageLoopWithWait();
         keyboardInputHandler->GenerateInputActions();
+        gameTimer->setSpeed(gameSpeed());
         gameTimer->tick();
         animTimer->tick();
 
@@ -492,6 +505,10 @@ static void turnSpellbookPage() {
     }
 }
 
+static bool canActNow(const Character &character) {
+    return character.CanAct() && !character.timeToRecovery;
+}
+
 /**
  * Handles attacks, casting and picking targets for spells, in the same way for all games.
  *
@@ -500,6 +517,18 @@ static void turnSpellbookPage() {
  * @param param2                        Second parameter of the message.
  */
 static void processCombatMessage(UIMessageType msg, int param, int param2) {
+    if (engine->resources()->isMm6() && !pParty->bTurnBasedModeOn && pParty->hasActiveCharacter() && !canActNow(pParty->activeCharacter())) {
+        if (msg == UIMSG_Attack || msg == UIMSG_CastQuickSpell || msg == UIMSG_CastQuickSpellAtActor) {
+            pParty->switchToNextActiveCharacter();
+            if (!pParty->hasActiveCharacter() || !canActNow(pParty->activeCharacter()))
+                return;
+        } else if (msg == UIMSG_CastSpellFromBook) {
+            engine->_statusBar->setEvent(LSTR_PLAYER_IS_NOT_ACTIVE);
+            pAudioPlayer->playUISound(SOUND_error);
+            return;
+        }
+    }
+
     switch (msg) {
     case UIMSG_CastSpell_Telekinesis: {
         engine->_messageQueue->clear();
@@ -1740,7 +1769,8 @@ void Game::passWeekAfterPartyDeath() {
     for (int i = 0; i < (signed int)pNPCStats->uNumNewNPCs; ++i)
         if (pNPCStats->pNPCData[i].field_24)
             pNPCStats->pNPCData[i].flags &= ~NPC_HIRED;
-    pMediaPlayer->PlayFullscreenMovie("losegame");
+    if (engine->config->settings.DeathMovie.value())
+        pMediaPlayer->PlayFullscreenMovie("losegame");
     if (pMovie_Track)
         pMediaPlayer->Unload();
     ++pParty->uNumDeaths;
@@ -1828,6 +1858,7 @@ void Game::gameLoop() {
 
             pMediaPlayer->HouseMovieLoop();
 
+            gameTimer->setSpeed(gameSpeed());
             gameTimer->tick();
             animTimer->tick();
 

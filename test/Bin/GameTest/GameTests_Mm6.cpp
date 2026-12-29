@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -35,6 +36,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
@@ -42,6 +44,10 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIStatusBar.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Platform/Interface/PlatformEvents.h"
 
 // Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
 // These tests need `--mm6` and the data of MM6, and are skipped with the data of MM7.
@@ -692,4 +698,98 @@ MM6_TEST(AttackSpell) {
     game.runGameRoutine([] { quickLoadGame(); });
     game.tick(10);
     EXPECT_EQ(pParty->pCharacters[0].attackSpell, SPELL_MM6_FLAME_ARROW);
+}
+
+static float distanceWalked(EngineController &game, int ticks) {
+    Vec3f start = pParty->pos;
+    game.tick(ticks);
+    return (pParty->pos - start).length();
+}
+
+MM6_TEST(AutoRun) {
+    // One key starts moving forward, and moving by hand stops it.
+    prepareDrinker();
+    pActors.clear();
+    EXPECT_EQ(distanceWalked(game, 5), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_F3);
+    EXPECT_GT(distanceWalked(game, 5), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+    game.tick(10); // The party slows down.
+    EXPECT_EQ(distanceWalked(game, 5), 0);
+}
+
+MM6_TEST(DoubleSpeed) {
+    // The game can run twice as fast.
+    prepareDrinker();
+    pActors.clear();
+    Duration start = gameTimer->time();
+    game.tick(10);
+    Duration normal = gameTimer->time() - start;
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F4);
+    game.tick(1);
+    EXPECT_EQ(engine->_statusBar->get(), localization->str(LSTR_DOUBLE_SPEED));
+    start = gameTimer->time();
+    game.tick(10);
+    EXPECT_EQ(gameTimer->time() - start, normal * 2);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F4);
+    game.tick(1);
+    start = gameTimer->time();
+    game.tick(10);
+    EXPECT_EQ(gameTimer->time() - start, normal);
+}
+
+MM6_TEST(MouseWheelFlight) {
+    // The mouse wheel flies up and down, but only with the spell.
+    prepareDrinker().mana = 100;
+    pActors.clear();
+    auto turnWheel = [&](int angle) {
+        std::unique_ptr<PlatformWheelEvent> event = std::make_unique<PlatformWheelEvent>();
+        event->type = EVENT_MOUSE_WHEEL;
+        event->window = ::application->window();
+        event->angleDelta = Pointi(0, angle);
+        game.postEvent(std::move(event));
+        float start = pParty->pos.z;
+        game.tick(5);
+        return pParty->pos.z - start;
+    };
+
+    EXPECT_EQ(turnWheel(240), 0);
+    pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 5, 0, 0);
+    EXPECT_GT(turnWheel(240), 10);
+    EXPECT_LT(turnWheel(-120), -10);
+}
+
+MM6_TEST(RecoveringCharacters) {
+    // A recovering character can be selected, but the attack comes from somebody who is ready.
+    prepareDrinker();
+    pActors.clear();
+    pParty->pCharacters[1].timeToRecovery = Duration::fromRealtimeSeconds(1000);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick(1);
+    EXPECT_EQ(pParty->activeCharacterIndex(), 1);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(1);
+    EXPECT_EQ(std::ranges::count_if(pParty->pCharacters, [](const Character &character) { return !!character.timeToRecovery; }), 2);
+}
+
+MM6_TEST(RightButtonClosesDialogs) {
+    // The right mouse button can close a house, but it has to be turned on.
+    goToMap(game, "oute3.odm");
+    prepareDrinker();
+    for (bool isOn : {false, true}) {
+        engine->config->settings.ExitDialogsWithRightButton.setValue(isOn);
+        game.runGameRoutine([] { ASSERT_TRUE(enterHouse(HouseId(1))); createHouseUI(HouseId(1)); });
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        game.pressAndReleaseButton(BUTTON_RIGHT, 200, 200);
+        game.tick(2);
+        EXPECT_EQ(current_screen_type, isOn ? SCREEN_GAME : SCREEN_HOUSE);
+        if (!isOn) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick(2);
+        }
+    }
 }

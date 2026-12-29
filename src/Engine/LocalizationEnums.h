@@ -707,9 +707,11 @@ enum class LstrId {
     LSTR_SET_S_AS_ATTACK_SPELL          = 695, // "Set %s as the Attack Spell"
     LSTR_SWITCH_ATTACK_SPELL_S          = 696, // "Set as Attack Spell (instead of %s)"
     LSTR_REMOVE_ATTACK_SPELL_S          = 697, // "Remove Attack Spell (%s)"
+    LSTR_DOUBLE_SPEED                   = 698, // "Double Speed"
+    LSTR_NORMAL_SPEED                   = 699, // "Normal Speed"
 
     LSTR_FIRST = LSTR_AC,
-    LSTR_LAST = LSTR_REMOVE_ATTACK_SPELL_S,
+    LSTR_LAST = LSTR_NORMAL_SPEED,
 
     LSTR_FIRST_MM7 = LSTR_AC,
     LSTR_LAST_MM7 = LSTR_EVIL_ENDING,

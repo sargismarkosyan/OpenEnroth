@@ -612,6 +612,8 @@ class GameConfig : public Config {
         Key DialogSelect = {this, INPUT_ACTION_DIALOG_PRESS, "dialog_select", PlatformKey::KEY_RETURN, "Dialog select key."};
         Key Escape = {this, INPUT_ACTION_ESCAPE, "escape", PlatformKey::KEY_ESCAPE, "Escape key."};
         Key ToggleMouseLook = {this, INPUT_ACTION_TOGGLE_MOUSE_LOOK, "toggle_mouse_look", PlatformKey::KEY_F10, "Toggle mouse look key."};
+        Key ToggleAutoRun = {this, INPUT_ACTION_TOGGLE_AUTO_RUN, "toggle_auto_run", PlatformKey::KEY_F3, "Start or stop moving forward without holding a key."};
+        Key ToggleDoubleSpeed = {this, INPUT_ACTION_TOGGLE_DOUBLE_SPEED, "toggle_double_speed", PlatformKey::KEY_F4, "Toggle double speed key."};
         Key ToggleWindowMode = {this, INPUT_ACTION_TOGGLE_WINDOW_MODE, "toggle_window_mode", PlatformKey::KEY_F11, "Toggle window mode key."};
 
         Key ArcomagePlayCard = { this, INPUT_ACTION_ARCOMAGE_PLAY_CARD, "arcomage_play", PlatformKey::KEY_SPACE, "Play currently selected card." };
@@ -654,6 +656,23 @@ class GameConfig : public Config {
 
         Float MouseLookSensitivity = { this, "mouse_look_sens", 2.5f, "Mouse sensitivity in mouse look mode." };
 
+        Bool MouseWheelFly = {this, "mouse_wheel_fly", true, "Fly up and down with the mouse wheel."};
+
+        Bool AlwaysStrafe = {this, "always_strafe", false, "Turn keys strafe, and turn while Ctrl is held."};
+
+        Bool ExitDialogsWithRightButton = {this, "exit_dialogs_with_right_button", false,
+                                           "Right mouse button closes houses, conversations, messages and map entrances. Only in MM6."};
+
+        Bool DeathMovie = {this, "death_movie", true, "Play the movie when the party dies."};
+
+        Bool DeadCharacterShowsItemInfo = {this, "dead_character_shows_item_info", false,
+                                           "Characters who can't act still show item information on right click."};
+
+        Bool ReputationNumber = {this, "reputation_number", true, "Show reputation as a number too. Only in MM6."};
+
+        Float TurnBasedMonsterSpeed = {this, "turn_based_monster_speed", 1.0f, &ValidateSpeed, "Speed of the monsters' part of a turn."};
+        Float TurnBasedPartySpeed = {this, "turn_based_party_speed", 1.0f, &ValidateSpeed, "Speed of the party's part of a turn."};
+
         Bool MouseLookEnabled = {this, "mouse_look_enabled", false, "Whether mouse look is enabled. Persisted between sessions."};
 
         Int MinimapZoomIndoor = {this, "minimap_zoom_indoor", 1024, &ValidateMinimapZoomIndoor,
@@ -671,6 +690,9 @@ class GameConfig : public Config {
         }
         static int ValidateTurnSpeed(int speed) {
             return std::clamp(speed, 0, 1024);
+        }
+        static float ValidateSpeed(float speed) {
+            return std::isnan(speed) ? 1.0f : std::clamp(speed, 1.0f, 10.0f);
         }
         static int ValidateMinimapZoomIndoor(int zoom) {
             return std::clamp(zoom, 256, 4096);

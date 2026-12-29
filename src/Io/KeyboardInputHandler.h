@@ -45,6 +45,16 @@ class KeyboardInputHandler {
 
     void GenerateInputActions();
 
+    void stopAutoRun();
+    [[nodiscard]] bool isDoubleSpeed() const;
+
+    /**
+     * Flies up or down for a moment, longer for a bigger turn of the wheel.
+     *
+     * @param angle                     Turn of the mouse wheel in 1/8 of a degree, positive to fly up.
+     */
+    void flyWithWheel(int angle);
+
     inline PlatformKey LastPressedKey() const {
         return lastKeyPressed;
     }
@@ -78,6 +88,9 @@ class KeyboardInputHandler {
 
     PlatformKey lastKeyPressed = PlatformKey::KEY_NONE;
     IndexedArray<Duration, INPUT_ACTION_FIRST_VALID, INPUT_ACTION_LAST_VALID> _repeatTimers;
+    bool _isAutoRunning = false;
+    bool _isDoubleSpeed = false;
+    Duration _wheelFlightTime; // Negative when flying down.
     int max_input_string_len = 0;
     std::string pPressedKeysBuffer;
     TextInputType inputType = TEXT_INPUT_NONE;

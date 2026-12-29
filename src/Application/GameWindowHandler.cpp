@@ -27,6 +27,8 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIHouses.h"
 
 #include "Io/InputEnums.h"
 #include "Io/KeyboardInputHandler.h"
@@ -229,6 +231,29 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
     }
 }
 
+/**
+ * @return                              Whether an MM6 dialog is open that has no use for the right mouse button.
+ */
+static bool canExitWithRightButtonMm6() {
+    if (!engine->resources()->isMm6())
+        return false;
+
+    switch (current_screen_type) {
+    case SCREEN_NPC_DIALOGUE:
+    case SCREEN_INPUT_BLV:
+    case SCREEN_CHANGE_LOCATION:
+        return true;
+    case SCREEN_BRANCHLESS_NPC_DIALOG:
+        return !pGUIWindow_BranchlessDialogue || pGUIWindow_BranchlessDialogue->opcode() != EVENT_InputString;
+    case SCREEN_HOUSE: {
+        DialogueId dialogue = window_SpeakInHouse->currentDialogue();
+        return dialogue == DIALOGUE_NULL || dialogue == DIALOGUE_MAIN || dialogue == DIALOGUE_LEARN_SKILLS;
+    }
+    default:
+        return false;
+    }
+}
+
 void GameWindowHandler::OnMouseRightClick(Pointi position) {
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(1, true);
@@ -247,6 +272,11 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
 
     if (position.x < 1 || position.y < 1 || position.x > 638 || position.y > 478) {
         back_to_game(); // Explicit cancel via edge of screen.
+        return;
+    }
+
+    if (engine->config->settings.ExitDialogsWithRightButton.value() && canExitWithRightButtonMm6()) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, window_SpeakInHouse != 0, 0);
         return;
     }
 
@@ -524,6 +554,8 @@ bool GameWindowHandler::mouseReleaseEvent(const PlatformMouseEvent *event) {
 }
 
 bool GameWindowHandler::wheelEvent(const PlatformWheelEvent *event) {
+    if (keyboardInputHandler && engine && engine->config->settings.MouseWheelFly.value())
+        keyboardInputHandler->flyWithWheel(event->angleDelta.y);
     return false;
 }
 

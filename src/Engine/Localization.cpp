@@ -80,6 +80,8 @@ bool Localization::initialize() {
     this->_localizationStrings[LSTR_SET_S_AS_ATTACK_SPELL] = "Set %s as the Attack Spell";
     this->_localizationStrings[LSTR_SWITCH_ATTACK_SPELL_S] = "Set as Attack Spell (instead of %s)";
     this->_localizationStrings[LSTR_REMOVE_ATTACK_SPELL_S] = "Remove Attack Spell (%s)";
+    this->_localizationStrings[LSTR_DOUBLE_SPEED] = "Double Speed";
+    this->_localizationStrings[LSTR_NORMAL_SPEED] = "Normal Speed";
     if (engine->resources()->isMm6())
         initializeMm6PatchStrings();
 
@@ -136,7 +138,7 @@ bool Localization::initialize() {
 }
 
 void Localization::initializeMm6PatchStrings() {
-    static constexpr std::array<std::pair<std::string_view, LstrId>, 7> keys = {{
+    static constexpr std::array<std::pair<std::string_view, LstrId>, 9> keys = {{
         {"RecoveryTimeInfo", LSTR_FMT_RECOVERY_TIME_D},
         {"PlayerNotActive", LSTR_PLAYER_IS_NOT_ACTIVE},
         {"QuickSavesName", LSTR_QUICKSAVE},
@@ -144,6 +146,8 @@ void Localization::initializeMm6PatchStrings() {
         {"SetAttackSpell", LSTR_SET_S_AS_ATTACK_SPELL},
         {"SwitchAttackSpell", LSTR_SWITCH_ATTACK_SPELL_S},
         {"RemoveAttackSpell", LSTR_REMOVE_ATTACK_SPELL_S},
+        {"DoubleSpeed", LSTR_DOUBLE_SPEED},
+        {"NormalSpeed", LSTR_NORMAL_SPEED},
     }};
 
     if (!dfs->exists("mm6lang.ini"))

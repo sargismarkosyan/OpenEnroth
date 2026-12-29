@@ -650,7 +650,8 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
     if (current_screen_type == SCREEN_GAME) {
         if (pParty->hasActiveCharacter()) {
             if (pParty->activeCharacterIndex() != uPlayerID) {
-                if (player->timeToRecovery || !player->CanAct())
+                bool canSelectRecovering = engine->resources()->isMm6() && !pParty->bTurnBasedModeOn;
+                if (!player->CanAct() || (player->timeToRecovery && !canSelectRecovering))
                     return;
 
                 pParty->setActiveCharacterIndex(uPlayerID);
