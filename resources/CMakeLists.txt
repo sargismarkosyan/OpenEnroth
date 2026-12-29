@@ -61,7 +61,8 @@ set(RESOURCE_SOURCES
         shaders/gltwodshader.frag
         shaders/gltwodshader.vert
         shaders/lighting.glsl
-        shaders/precision.glsl)
+        shaders/precision.glsl
+        shaders/water.glsl)
 
 cmrc_add_resource_library(resources NAMESPACE openenroth ${RESOURCE_SOURCES})
 

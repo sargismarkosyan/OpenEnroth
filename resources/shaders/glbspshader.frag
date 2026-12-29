@@ -1,5 +1,6 @@
 #include "precision.glsl"
 #include "lighting.glsl"
+#include "water.glsl"
 
 in vec4 vertexColour;
 in vec2 texuv;
@@ -83,7 +84,7 @@ void main() {
 
     // Layer 0 is the water tile, flow flags on it disable the animation.
     if ((watertiles == 1) && (olayer == 0.0) && (vsAttrib & 0x3C00) == 0)
-        fragcol = texture(textureArray0, vec3(texcoords.x,texcoords.y,waterframe));
+        fragcol = texture(textureArray0, vec3(waveTexCoords(texcoords),waterframe));
 
 
     vec3 result = CalcSunLight(sun, fragnorm, fragviewdir, vec3(1)); //fragcol.rgb);

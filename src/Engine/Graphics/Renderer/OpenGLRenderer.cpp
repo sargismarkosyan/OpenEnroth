@@ -8,6 +8,8 @@
 #include <array>
 #include <iterator>
 #include <memory>
+#include <numbers>
+#include <span>
 #include <utility>
 #include <map>
 #include <string>
@@ -194,6 +196,51 @@ static int waterAnimationFrame() {
     // Vanilla  1/12s   1/6s    1/6s    1/6s    1/6s    1/6s    1/12s   1s
     // OE       1/7s    1/7s    1/7s    1/7s    1/7s    1/7s    1/7s    1s
     return static_cast<int>(std::floor(std::fmod(animTimer->time().realtimeSecondsFloat(), 1.0f) * 7.0f));
+}
+
+/**
+ * @return                              Amplitude of the waves in tiles, and their phase in radians. MM6 has one picture
+ *                                      of water and bends it, MM7 has an animation instead.
+ */
+static Vec2f waterWave() {
+    if (!engine->resources()->isMm6())
+        return {};
+    constexpr float period = 8.0f; // In seconds, as in MM6.exe 0x473200.
+    return Vec2f(4.0f / 128.0f, std::fmod(animTimer->time().realtimeSecondsFloat(), period) / period * 2.0f * std::numbers::pi_v<float>);
+}
+
+/**
+ * Finds a texture array for a texture. When there is no array left for its size, takes one that the texture can fill by
+ * repeating, texture coordinates are in texels and wrap around.
+ *
+ * @param size                          Size of the texture.
+ * @param widths                        Texture widths of the arrays, zero for unused ones.
+ * @param heights                       Texture heights of the arrays.
+ * @param counts                        Number of textures in each array.
+ * @return                              Index of the array, or -1 if the texture fits nowhere.
+ */
+static int findTextureArray(Sizei size, std::span<const unsigned> widths, std::span<const unsigned> heights, std::span<const unsigned> counts) {
+    unsigned w = size.w, h = size.h;
+    for (size_t i = 0; i < widths.size(); i++)
+        if (widths[i] == 0 || (widths[i] == w && heights[i] == h && counts[i] < 256))
+            return i;
+    for (size_t i = 0; i < widths.size(); i++)
+        if (widths[i] % w == 0 && heights[i] % h == 0 && counts[i] < 256)
+            return i;
+    return -1;
+}
+
+/**
+ * Uploads a texture into a layer of the bound texture array, repeating it to fill the layer.
+ *
+ * @param texture                       Texture to upload.
+ * @param layer                         Layer of the array.
+ * @param layerSize                     Size of the layer, a multiple of the texture size.
+ */
+static void uploadTextureLayer(GraphicsImage *texture, int layer, Sizei layerSize) {
+    for (int y = 0; y < layerSize.h; y += texture->height())
+        for (int x = 0; x < layerSize.w; x += texture->width())
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, x, y, layer, texture->width(), texture->height(), 1, GL_RGBA, GL_UNSIGNED_BYTE, texture->rgba().pixels().data());
 }
 
 OpenGLRenderer::OpenGLRenderer(
@@ -1180,6 +1227,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
     uniforms.fog = fog;
     uniforms.gamma = gamma;
     uniforms.waterframe = waterAnimationFrame();
+    uniforms.waterwave = waterWave();
 
     // sun lighting stuff
     float ambient = pParty->uCurrentMinute + pParty->uCurrentHour * 60.0; // 0 - > 1439
@@ -2305,13 +2353,8 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
                                 std::shared_ptr<GraphicsImage> thistexture = assets->getBitmap(texname);
                                 int width = thistexture->width();
                                 int height = thistexture->height();
-                                // check size to see what unit it needs
-                                int i;
-                                for (i = 0; i < 16; i++)
-                                    if ((outbuildtexturewidths[i] == width && outbuildtextureheights[i] == height) || outbuildtexturewidths[i] == 0)
-                                        break;
-
-                                if (i == 16) {
+                                int i = findTextureArray({width, height}, outbuildtexturewidths, outbuildtextureheights, numoutbuildtexloaded);
+                                if (i == -1) {
                                     MM_WARNING("Texture unit full - draw building!");
                                     texunit = 0;
                                     texlayer = 0;
@@ -2393,13 +2436,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
                     // get texture
                     std::shared_ptr<GraphicsImage> texture = assets->getBitmap(it->first);
 
-                    glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                        0,
-                        0, 0, tlayer,
-                        outbuildtexturewidths[unit], outbuildtextureheights[unit], 1,
-                        GL_RGBA,
-                        GL_UNSIGNED_BYTE,
-                        texture->rgba().pixels().data());
+                    uploadTextureLayer(texture.get(), tlayer, Sizei(outbuildtexturewidths[unit], outbuildtextureheights[unit]));
                 }
 
                 it++;
@@ -2540,6 +2577,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
     uniforms.fog = fog;
     uniforms.gamma = gamma;
     uniforms.waterframe = waterAnimationFrame();
+    uniforms.waterwave = waterWave();
     uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
     uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
 
@@ -2771,13 +2809,8 @@ void OpenGLRenderer::DrawIndoorFaces() {
                         std::shared_ptr<GraphicsImage> thistexture = assets->getBitmap(texname);
                         int width = thistexture->width();
                         int height = thistexture->height();
-                        // check size to see what unit it needs
-                        int i;
-                        for (i = 0; i < 16; i++)
-                            if ((bsptexturewidths[i] == width && bsptextureheights[i] == height) || bsptexturewidths[i] == 0)
-                                break;
-
-                        if (i == 16) {
+                        int i = findTextureArray({width, height}, bsptexturewidths, bsptextureheights, bsptexloaded);
+                        if (i == -1) {
                             MM_WARNING("Texture unit full - draw Indoor faces!");
                             texunit = 0;
                             texlayer = 0;
@@ -2847,13 +2880,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                         // get texture
                         std::shared_ptr<GraphicsImage> texture = assets->getBitmap(it->first);
 
-                        glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                            0,
-                            0, 0, tlayer,
-                            bsptexturewidths[unit], bsptextureheights[unit], 1,
-                            GL_RGBA,
-                            GL_UNSIGNED_BYTE,
-                            texture->rgba().pixels().data());
+                        uploadTextureLayer(texture.get(), tlayer, Sizei(bsptexturewidths[unit], bsptextureheights[unit]));
 
                         //numterraintexloaded[0]++;
                     }
@@ -3020,6 +3047,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
         uniforms.cameraPos = Vec3f(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
         uniforms.gamma = gamma;
         uniforms.waterframe = waterAnimationFrame();
+        uniforms.waterwave = waterWave();
         uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
         uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
 
