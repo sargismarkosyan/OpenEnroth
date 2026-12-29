@@ -287,13 +287,23 @@ class GUIWindow_Mm6NewGameSegue : public GUIWindow {
     GUIWindow_Mm6NewGameSegue() : GUIWindow(WINDOW_MAIN_MENU, {0, 0}, render->GetRenderDimensions()) {
         _bg = assets->getIcon("segue_bg.pcx");
         _scroll = assets->getIcon("seg_scrl.pcx");
-        _createDown = assets->getIcon("creat_dn");
-        _quickDown = assets->getIcon("quick_dn");
 
-        CreateButton("NewGameSegue_CreateParty", {73, 433}, {218, 40}, BUTTON_TYPE_NORMAL, 0,
-                     UIMSG_MainMenu_ShowPartyCreationWnd, 0);
-        CreateButton("NewGameSegue_QuickStart", {348, 433}, {218, 40}, BUTTON_TYPE_NORMAL, 0,
-                     UIMSG_PlayerCreationClickOK, 0);
+        std::string text(engine->resources()->eventsText("intro.str").str());
+        std::ranges::replace(text, '\0', '\n');
+        for (size_t pos = 0; (pos = text.find("  ", pos)) != std::string::npos;)
+            text.erase(pos, 1); // Paragraphs of the Russian text end with many spaces, which would shift the centered lines.
+        std::unique_ptr<GUIFont> font = GUIFont::LoadFont("quick.fnt");
+        RgbaImage story = RgbaImage::solid(Color(), _scroll->width() - 20, _scroll->height());
+        font->DrawCreditsEntry(font.get(), 0, 0, story.width(), story.height(), Color(236, 230, 156), Color(236, 230, 156), colorTable.Black, text, &story);
+        _story = GraphicsImage::Create(std::move(story));
+
+        CreateButton("NewGameSegue_CreateParty", {74, 434}, {217, 41}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_MainMenu_ShowPartyCreationWnd, 0, INPUT_ACTION_INVALID, "", {assets->getIcon("creat_dn")});
+        CreateButton("NewGameSegue_QuickStart", {350, 434}, {217, 41}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_PlayerCreationClickOK, 0, INPUT_ACTION_INVALID, "", {assets->getIcon("quick_dn")});
+
+        pAudioPlayer->MusicPlayTrack(MUSIC_MM6_NEW_GAME);
+        pAudioPlayer->playUISound(SOUND_MM6_STORY);
     }
 
     ~GUIWindow_Mm6NewGameSegue() override {
@@ -304,23 +314,28 @@ class GUIWindow_Mm6NewGameSegue : public GUIWindow {
     void Update() override {
         render->DrawQuad2D(_bg, {0, 0});
 
-        // Smoothly pan seg_scrl.pcx (512x900) downward inside the 512x320 center viewport.
-        constexpr Recti kViewport(64, 104, 512, 320);
-        if (_scroll) {
-            int maxOffset = std::max(0, _scroll->height() - kViewport.h);
-            int offset = std::min(maxOffset, static_cast<int>(_elapsedSec * 45.0f));
-            render->SetUIClipRect(kViewport);
-            render->DrawQuad2D(_scroll, {kViewport.x, kViewport.y - offset});
-            render->ResetUIClipRect();
-        }
+        // The picture stands still while the narrator speaks, and then moves up to its end.
+        constexpr Recti viewport(64, 104, 512, 320);
+        constexpr float scrollDelaySec = 29.0f;
+        constexpr float scrollSpeed = 20.0f; // Pixels per second.
+        int offset = std::clamp(static_cast<int>((_elapsedSec - scrollDelaySec) * scrollSpeed), 0, _scroll->height() - viewport.h);
+        render->SetUIClipRect(viewport);
+        render->DrawQuad2D(_scroll, viewport.topLeft() - Pointi(0, offset));
+        render->DrawQuad2D(_story, viewport.topLeft() - Pointi(0, offset));
+        render->ResetUIClipRect();
         _elapsedSec += animTimer->dt().realtimeSecondsFloat();
+    }
+
+    void onChoice(int buttonIndex) {
+        pAudioPlayer->stopSounds();
+        GUIButton *button = vButtons[buttonIndex];
+        new OnButtonClick(button->rect.topLeft(), {0, 0}, button);
     }
 
  private:
     std::shared_ptr<GraphicsImage> _bg;
     std::shared_ptr<GraphicsImage> _scroll;
-    std::shared_ptr<GraphicsImage> _createDown;
-    std::shared_ptr<GraphicsImage> _quickDown;
+    std::shared_ptr<GraphicsImage> _story;
     float _elapsedSec = 0.0f;
 };
 
@@ -328,7 +343,9 @@ class GUIWindow_Mm6NewGameSegue : public GUIWindow {
 
 Mm6NewGameSegueChoice Mm6NewGameSegueLoop() {
     engine->_messageQueue->clear();
-    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Mm6NewGameSegue>();
+    auto owner = std::make_unique<GUIWindow_Mm6NewGameSegue>();
+    GUIWindow_Mm6NewGameSegue *window = owner.get();
+    pGUIWindow_CurrentMenu = std::move(owner);
     current_screen_type = SCREEN_GAME;
     SetCurrentMenuID(MENU_NEWGAME);
 
@@ -344,12 +361,12 @@ Mm6NewGameSegueChoice Mm6NewGameSegueLoop() {
             int param2 = 0;
             engine->_messageQueue->popMessage(&msg, &param, &param2);
             if (msg == UIMSG_MainMenu_ShowPartyCreationWnd) {
-                pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+                window->onChoice(0);
                 choice = Mm6NewGameSegueChoice::SEGUE_CREATE_PARTY;
                 running = false;
                 break;
             } else if (msg == UIMSG_PlayerCreationClickOK) {
-                pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+                window->onChoice(1);
                 choice = Mm6NewGameSegueChoice::SEGUE_QUICK_START;
                 running = false;
                 break;
@@ -374,7 +391,8 @@ Mm6NewGameSegueChoice Mm6NewGameSegueLoop() {
 }
 
 bool PartyCreationUI_Loop() {
-    pAudioPlayer->MusicStop();
+    if (!engine->resources()->isMm6()) // There the music of the story screen goes on.
+        pAudioPlayer->MusicStop();
     gameTimer->setPaused(true);
 
     // This call is here b/c otherwise Character::timeToRecovery will be overwritten in the main loop from the

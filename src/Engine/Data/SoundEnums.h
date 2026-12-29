@@ -125,6 +125,7 @@ enum class SoundId {
     SOUND_stone_door0301 = 404,
     SOUND_stone_door0401 = 406,
     SOUND_stone_door0501 = 408,
+    SOUND_MM6_STORY = 999, // The narrator on the new game screen.
     SOUND_hf445a = 5788,
     SOUND_Haste = 10040,
     SOUND_21fly03 = 11090,
@@ -184,6 +185,11 @@ enum class MusicId {
 
     MUSIC_MAIN_MENU = MUSIC_CASTLE_GRYPHONHEART_CASTLE_NAVAN,
     MUSIC_CREDITS = MUSIC_CASTLE_LAMBENT,
+
+    // MM6 has other music under the same numbers.
+    MUSIC_MM6_NEW_GAME = 10,
+    MUSIC_MM6_MAIN_MENU = 13, // Also in the credits.
+    MUSIC_MM6_NIGHT = 13,
 };
 using enum MusicId;
 

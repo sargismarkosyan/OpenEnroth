@@ -149,6 +149,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination) {
         pLevelDecorations[i].uCog = i; // Same as with faces.
     initDecorationEvents();
     viewparams->_443365();
+    PlayLevelMusic();
     onMapLoad();
 }
 

@@ -15,7 +15,9 @@
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/EngineCallObserver.h"
 
 #include "GUI/GUIWindow.h"
@@ -53,7 +55,7 @@ void AudioPlayer::MusicPlayTrack(MusicId eTrack) {
             pCurrentMusicTrack->Stop();
         currentMusicTrack = MUSIC_INVALID;
 
-        std::string file_path = fmt::format("music/{}.mp3", std::to_underlying(eTrack));
+        std::string file_path = fmt::format("{}/{}.mp3", engine->resources()->isMm6() ? "sounds" : "music", std::to_underlying(eTrack));
         if (!dfs->exists(file_path)) {
             MM_WARNING("AudioPlayer: {} not found", file_path);
             return;
@@ -427,7 +429,25 @@ void AudioPlayer::UpdateVolumeFromConfig() {
     SetMusicVolume(engine->config->settings.MusicLevel.value());
 }
 
+static MusicId mm6LevelMusic() {
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && pParty->uCurrentHour > 20)
+        return MUSIC_MM6_NIGHT;
+
+    int track = std::to_underlying(pMapTable->pInfos[engine->_mm6MapId].musicId);
+    if (track == 2 || track == 7) {
+        track += vrng->random(3);
+    } else if (track == 14) {
+        track += vrng->random(2);
+    }
+    return static_cast<MusicId>(track);
+}
+
 void PlayLevelMusic() {
+    if (engine->resources()->isMm6()) {
+        pAudioPlayer->MusicPlayTrack(mm6LevelMusic());
+        return;
+    }
+
     if (engine->_currentLoadedMapId != MAP_INVALID)
         pAudioPlayer->MusicPlayTrack(pMapTable->pInfos[engine->_currentLoadedMapId].musicId);
 }

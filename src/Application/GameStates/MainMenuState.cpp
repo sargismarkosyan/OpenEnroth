@@ -4,6 +4,7 @@
 #include <Engine/Engine.h>
 #include <Engine/SaveLoad.h>
 #include <Engine/Resources/EngineFileSystem.h>
+#include <Engine/Resources/ResourceManager.h>
 #include <GUI/GUIMessageQueue.h>
 #include <GUI/GUIWindow.h>
 #include <GUI/UI/UIBranchlessDialogue.h>
@@ -18,7 +19,7 @@ MainMenuState::MainMenuState() {
 
 FsmAction MainMenuState::enter() {
     pAudioPlayer->stopSounds();
-    pAudioPlayer->MusicPlayTrack(MUSIC_MAIN_MENU);
+    pAudioPlayer->MusicPlayTrack(engine->resources()->isMm6() ? MUSIC_MM6_MAIN_MENU : MUSIC_MAIN_MENU);
 
     current_screen_type = SCREEN_GAME;
 

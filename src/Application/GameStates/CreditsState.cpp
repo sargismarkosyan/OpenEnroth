@@ -2,6 +2,7 @@
 
 #include <Media/Audio/AudioPlayer.h>
 #include <Engine/Engine.h>
+#include <Engine/Resources/ResourceManager.h>
 #include <GUI/GUIMessageQueue.h>
 #include <GUI/UI/UICredits.h>
 
@@ -14,7 +15,7 @@ FsmAction CreditsState::enter() {
     pAudioPlayer->MusicStop();
     engine->_messageQueue->clear();
 
-    pAudioPlayer->MusicPlayTrack(MUSIC_CREDITS);
+    pAudioPlayer->MusicPlayTrack(engine->resources()->isMm6() ? MUSIC_MM6_MAIN_MENU : MUSIC_CREDITS);
 
     _uiCredits = std::make_unique<GUICredits>();
     current_screen_type = SCREEN_CREATORS;
