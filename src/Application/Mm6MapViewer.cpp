@@ -75,11 +75,10 @@ void Mm6MapViewer::load() {
 void Mm6MapViewer::update() {
     gameTimer->tick();
     animTimer->tick();
+    onTimer();
+    _494035_timed_effects__water_walking_damage__etc(gameTimer->dt());
     Actor::UpdateActorAI();
     UpdateObjects();
-    for (Character &character : pParty->pCharacters) // TODO(sargism): Game time stands still, only recovery passes.
-        if (character.timeToRecovery)
-            character.Recover(gameTimer->dt());
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         BLV_UpdateUserInputAndOther();
     } else {
@@ -87,15 +86,17 @@ void Mm6MapViewer::update() {
         UpdateActors_ODM();
     }
     checkDecorationEvents();
-    onTimer();
-    if (uGameState == GAME_STATE_CHANGE_LOCATION) {
-        MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
-        _mapName = pMapTable->pInfos[destination.map()].fileName;
-        _mapName.resize(_mapName.rfind('.'));
-        loadMap(destination);
-        uGameState = GAME_STATE_PLAYING;
-    }
+    if (uGameState == GAME_STATE_CHANGE_LOCATION)
+        changeMap();
     pAudioPlayer->UpdateSounds();
+}
+
+void Mm6MapViewer::changeMap() {
+    MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
+    _mapName = pMapTable->pInfos[destination.map()].fileName;
+    _mapName.resize(_mapName.rfind('.'));
+    loadMap(destination);
+    uGameState = GAME_STATE_PLAYING;
 }
 
 void Mm6MapViewer::loadMap(const MapDestination &destination) {

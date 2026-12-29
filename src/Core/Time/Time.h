@@ -4,7 +4,7 @@
 
 #include "Duration.h"
 
-const int gameStartingYear = 1168;
+inline int gameStartingYear = 1168; // `Engine::SecondaryInitialization` sets 1165 for MM6.
 
 struct CivilTime {
     int year = 0; // Since the Silence.

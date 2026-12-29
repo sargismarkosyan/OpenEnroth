@@ -34,6 +34,7 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -304,6 +305,12 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
+            if (uGameState == GAME_STATE_PARTY_DIED) { // TODO(sargism): Guardian Angel saves half of the gold and some health.
+                passWeekAfterPartyDeath();
+                engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), PartyPlacement(Vec3f(-9728, -11319, 160), 512, 0, 0));
+                viewer.changeMap();
+                engine->_statusBar->setEvent(LSTR_ONCE_AGAIN_YOUVE_CHEATED_DEATH);
+            }
             GameUI_WritePointedObjectStatusString();
             engine->_statusBar->update();
         } else {
@@ -1309,6 +1316,44 @@ void Game::onPressSpace() {
         DoInteractionWithTopmostZObject(pid);
 }
 
+void Game::passWeekAfterPartyDeath() {
+    pAudioPlayer->stopSounds();
+    pParty->pHirelings[0] = NPCData();
+    pParty->pHirelings[1] = NPCData();
+    for (int i = 0; i < (signed int)pNPCStats->uNumNewNPCs; ++i)
+        if (pNPCStats->pNPCData[i].field_24)
+            pNPCStats->pNPCData[i].flags &= ~NPC_HIRED;
+    pMediaPlayer->PlayFullscreenMovie("losegame");
+    if (pMovie_Track)
+        pMediaPlayer->Unload();
+    ++pParty->uNumDeaths;
+    for (Character &character : pParty->pCharacters)
+        character.giveAward(engine->resources()->isMm6() ? AWARD_MM6_DEATHS : AWARD_DEATHS);
+    pParty->days_played_without_rest = 0;
+    pParty->GetPlayingTime() += Duration::fromDays(7);
+    pParty->last_regenerated = pParty->GetPlayingTime(); // No regeneration over the skipped week.
+    pParty->uFlags &= ~(PARTY_FLAG_WATER_DAMAGE | PARTY_FLAG_BURNING);
+    pParty->SetGold(0);
+    pActiveOverlayList->Reset();
+    pParty->pPartyBuffs.fill(SpellBuff());
+
+    if (pParty->bTurnBasedModeOn) {
+        pTurnEngine->End(true);
+        pParty->bTurnBasedModeOn = false;
+    }
+    for (Character &character : pParty->pCharacters) {
+        character.resetAllConditions();
+        character.pCharacterBuffs.fill(
+            SpellBuff()); // ???
+                          // memset(pParty->pCharacters[i].conditions_times.data(),
+                          // 0, 0xA0u); //(pConditions, 0, 160)
+                          // memset(pParty->pCharacters[i].pCharacterBuffs.data(),
+                          // 0, 0x180u); //(pCharacterBuffs[0], 0, 384)
+        character.health = 1; // TODO(captainurist): MM8 respawns with full HP and SP, implement that for MM8.
+    }
+    pParty->setActiveCharacterIndex(0);
+}
+
 void Game::gameLoop() {
     bool bLoading;
     MapId mapid;
@@ -1429,41 +1474,7 @@ void Game::gameLoop() {
                 continue;
             }
             if (uGameState == GAME_STATE_PARTY_DIED) {
-                pAudioPlayer->stopSounds();
-                pParty->pHirelings[0] = NPCData();
-                pParty->pHirelings[1] = NPCData();
-                for (int i = 0; i < (signed int)pNPCStats->uNumNewNPCs; ++i)
-                    if (pNPCStats->pNPCData[i].field_24)
-                        pNPCStats->pNPCData[i].flags &= ~NPC_HIRED;
-                pMediaPlayer->PlayFullscreenMovie("losegame");
-                if (pMovie_Track)
-                    pMediaPlayer->Unload();
-                ++pParty->uNumDeaths;
-                for (Character &character : pParty->pCharacters)
-                    character.giveAward(AWARD_DEATHS);
-                pParty->days_played_without_rest = 0;
-                pParty->GetPlayingTime() += Duration::fromDays(7);
-                pParty->last_regenerated = pParty->GetPlayingTime(); // No regeneration over the skipped week.
-                pParty->uFlags &= ~(PARTY_FLAG_WATER_DAMAGE | PARTY_FLAG_BURNING);
-                pParty->SetGold(0);
-                pActiveOverlayList->Reset();
-                pParty->pPartyBuffs.fill(SpellBuff());
-
-                if (pParty->bTurnBasedModeOn) {
-                    pTurnEngine->End(true);
-                    pParty->bTurnBasedModeOn = false;
-                }
-                for (Character &character : pParty->pCharacters) {
-                    character.resetAllConditions();
-                    character.pCharacterBuffs.fill(
-                        SpellBuff()); // ???
-                                      // memset(pParty->pCharacters[i].conditions_times.data(),
-                                      // 0, 0xA0u); //(pConditions, 0, 160)
-                                      // memset(pParty->pCharacters[i].pCharacterBuffs.data(),
-                                      // 0, 0x180u); //(pCharacterBuffs[0], 0, 384)
-                    character.health = 1; // TODO(captainurist): MM8 respawns with full HP and SP, implement that for MM8.
-                }
-                pParty->setActiveCharacterIndex(0);
+                passWeekAfterPartyDeath();
 
                 if (pParty->_questBits[QBIT_ESCAPED_EMERALD_ISLE]) {
                     pParty->pos = Vec3f(-17331, 12547, 465); // respawn in harmondale

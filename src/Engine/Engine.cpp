@@ -913,6 +913,8 @@ void Engine::SecondaryInitialization() {
     mouse->Initialize();
 
     bool isMm6 = engine->resources()->isMm6();
+    if (isMm6)
+        gameStartingYear = 1165;
 
     pMapTable = new MapTable();
     pMapTable->Initialize(engine->resources()->eventsText("MapStats.txt"), *pMonsterTable, isMm6);

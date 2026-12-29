@@ -24,6 +24,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
@@ -103,7 +104,7 @@ void Party::Zero() {
     uNumBountiesCollected = 0;
     monster_id_for_hunting.fill(MONSTER_INVALID);
     monster_for_hunting_killed.fill(false);
-    days_played_without_rest = 1;
+    days_played_without_rest = engine->resources()->isMm6() ? 0 : 1;
     _questBits.reset();
     pArcomageWins.fill(0);
     arenaState = ARENA_STATE_INITIAL;

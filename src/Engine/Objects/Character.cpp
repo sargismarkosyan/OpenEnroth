@@ -2946,7 +2946,7 @@ void Character::ChangeClass(Class cls) {
     classType = cls;
     uLevel = 1;
     experience = 251ll + grng->random(100);
-    uBirthYear = 1147 - grng->random(6);
+    uBirthYear = gameStartingYear - 21 - grng->random(6);
 
     for (Skill i : allVisibleSkills()) {
         if (pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][i] != SKILL_AFFINITY_PRIMARY) {

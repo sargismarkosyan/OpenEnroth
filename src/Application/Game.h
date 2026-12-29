@@ -33,6 +33,7 @@ class Game {
  private:
     bool loop();
     void processQueuedMessages();
+    void passWeekAfterPartyDeath();
     void gameLoop();
     void mm6GameLoop(std::string mapName = "oute3", bool exitAfterStart = false);
     void processMm6Messages();

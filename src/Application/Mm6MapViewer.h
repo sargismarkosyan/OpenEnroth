@@ -40,6 +40,11 @@ class Mm6MapViewer {
      */
     void update();
 
+    /**
+     * Moves the party to `Engine::_pendingTransition`.
+     */
+    void changeMap();
+
  private:
     void loadMap(const MapDestination &destination);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
