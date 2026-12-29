@@ -15,6 +15,14 @@ class GraphicsImage;
 void createMm6CharacterButtons(GUIWindow *window);
 
 /**
+ * Draws the ring around the active portrait.
+ *
+ * @param centerX                       Center of the ring.
+ * @param bottom                        First row below the ring.
+ */
+void drawMm6SelectionRing(int centerX, int bottom);
+
+/**
  * The frame around the game view in MM6, with the portraits, the minimap and the buttons.
  */
 class GUIWindow_Mm6Game : public GUIWindow {

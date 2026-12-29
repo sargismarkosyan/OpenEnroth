@@ -345,7 +345,32 @@ void GameStarter::run() {
                 // Click Create Party to enter Party Creation.
                 game->pressGuiButton("NewGameSegue_CreateParty");
                 game->tick(5);
+                // Escape ends the name input first, then goes back to the main menu.
+                game->pressGuiButton("PartyCreation_NameButton2");
+                game->tick(2);
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(2);
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(5);
+                game->pressGuiButton("MainMenu_NewGame");
+                game->tick(5);
+                game->pressGuiButton("NewGameSegue_CreateParty");
+                game->tick(5);
                 snap("04_party_creation");
+                // Spend the bonus points on endurance and pick two skills for each character.
+                for (int i = 0; i < 4; i++) {
+                    game->pressAndReleaseButton(BUTTON_LEFT, 60 + 158 * i, 220);
+                    game->tick(1);
+                    for (int j = 0; j < (i < 2 ? 13 : 12); j++) {
+                        game->pressGuiButton("PartyCreation_Plus");
+                        game->tick(1);
+                    }
+                    game->pressGuiButton("PartyCreation_AvailableSkill0");
+                    game->tick(1);
+                    game->pressGuiButton("PartyCreation_AvailableSkill1");
+                    game->tick(1);
+                }
+                snap("04b_party_ready");
                 // Click OK to enter MM6 outdoor world.
                 game->pressGuiButton("PartyCreation_OK");
                 game->tick(10);

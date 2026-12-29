@@ -30,6 +30,7 @@
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/AttackList.h"
 #include "Engine/Tables/AwardTable.h"
@@ -106,6 +107,159 @@ static constexpr IndexedArray<IndexedArray<CharacterCreationAttributeProps, ATTR
         {ATTRIBUTE_LUCK,          {9, 20, 1, 1}}
     }}
 };
+
+/**
+ * What a class of MM6 starts with.
+ */
+struct Mm6ClassProps {
+    Class baseClass;
+    IndexedArray<int, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> stats;
+    int health;
+    std::array<int, 3> healthPerLevel; // For the class itself and its two promotions.
+    int mana;
+    std::array<int, 3> manaPerLevel;
+    std::array<Skill, 2> primarySkills;
+    std::array<Skill, 9> availableSkills;
+};
+
+static constexpr std::array<Mm6ClassProps, 6> mm6ClassProps = {{
+    {CLASS_KNIGHT, {{{ATTRIBUTE_MIGHT, 14}, {ATTRIBUTE_INTELLIGENCE, 7}, {ATTRIBUTE_PERSONALITY, 7}, {ATTRIBUTE_ENDURANCE, 14},
+                   {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 9}}},
+     30, {4, 6, 8}, 0, {0, 0, 0},
+     {SKILL_SWORD, SKILL_LEATHER},
+     {SKILL_DAGGER, SKILL_AXE, SKILL_SPEAR, SKILL_BOW, SKILL_SHIELD,
+      SKILL_CHAIN, SKILL_BODYBUILDING, SKILL_PERCEPTION, SKILL_TRAP_DISARM}},
+    {CLASS_CLERIC, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 9}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
+                   {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 7}, {ATTRIBUTE_LUCK, 14}}},
+     20, {2, 3, 4}, 10, {3, 4, 5},
+     {SKILL_MACE, SKILL_BODY},
+     {SKILL_STAFF, SKILL_SHIELD, SKILL_LEATHER, SKILL_SPIRIT, SKILL_MIND,
+      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_DIPLOMACY}},
+    {CLASS_SORCERER, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 9}, {ATTRIBUTE_ENDURANCE, 11},
+                   {ATTRIBUTE_ACCURACY, 7}, {ATTRIBUTE_SPEED, 14}, {ATTRIBUTE_LUCK, 11}}},
+     20, {2, 3, 4}, 10, {3, 4, 5},
+     {SKILL_DAGGER, SKILL_FIRE},
+     {SKILL_STAFF, SKILL_LEATHER, SKILL_AIR, SKILL_WATER, SKILL_EARTH,
+      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_DIPLOMACY}},
+    {CLASS_PALADIN, {{{ATTRIBUTE_MIGHT, 14}, {ATTRIBUTE_INTELLIGENCE, 7}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
+                   {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 9}, {ATTRIBUTE_LUCK, 7}}},
+     25, {3, 4, 5}, 5, {1, 2, 3},
+     {SKILL_SWORD, SKILL_SPIRIT},
+     {SKILL_DAGGER, SKILL_SPEAR, SKILL_MACE, SKILL_SHIELD, SKILL_LEATHER,
+      SKILL_CHAIN, SKILL_PERCEPTION, SKILL_DIPLOMACY, SKILL_TRAP_DISARM}},
+    {CLASS_ARCHER, {{{ATTRIBUTE_MIGHT, 9}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 7}, {ATTRIBUTE_ENDURANCE, 11},
+                   {ATTRIBUTE_ACCURACY, 14}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 7}}},
+     25, {3, 4, 5}, 5, {1, 2, 3},
+     {SKILL_BOW, SKILL_AIR},
+     {SKILL_SWORD, SKILL_DAGGER, SKILL_AXE, SKILL_LEATHER, SKILL_FIRE,
+      SKILL_ITEM_ID, SKILL_PERCEPTION, SKILL_DIPLOMACY, SKILL_TRAP_DISARM}},
+    {CLASS_DRUID, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
+                   {ATTRIBUTE_ACCURACY, 7}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 9}}},
+     20, {2, 3, 4}, 10, {3, 4, 5},
+     {SKILL_STAFF, SKILL_EARTH},
+     {SKILL_MACE, SKILL_LEATHER, SKILL_WATER, SKILL_SPIRIT, SKILL_BODY,
+      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_LEARNING}},
+}};
+
+/**
+ * What a new character of MM6 gets for a skill.
+ */
+struct Mm6SkillItem {
+    Skill skill;
+    ItemId itemId;
+    ItemSlot slot; // Where the ready-made party wears it.
+};
+
+static constexpr std::array<Mm6SkillItem, 18> mm6SkillItems = {{
+    {SKILL_STAFF, static_cast<ItemId>(61), ITEM_SLOT_MAIN_HAND},
+    {SKILL_SWORD, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND},
+    {SKILL_DAGGER, static_cast<ItemId>(15), ITEM_SLOT_MAIN_HAND},
+    {SKILL_AXE, static_cast<ItemId>(23), ITEM_SLOT_MAIN_HAND},
+    {SKILL_SPEAR, static_cast<ItemId>(31), ITEM_SLOT_MAIN_HAND},
+    {SKILL_BOW, static_cast<ItemId>(47), ITEM_SLOT_BOW},
+    {SKILL_MACE, static_cast<ItemId>(50), ITEM_SLOT_MAIN_HAND},
+    {SKILL_SHIELD, static_cast<ItemId>(84), ITEM_SLOT_OFF_HAND},
+    {SKILL_LEATHER, static_cast<ItemId>(66), ITEM_SLOT_ARMOUR},
+    {SKILL_CHAIN, static_cast<ItemId>(71), ITEM_SLOT_ARMOUR},
+    {SKILL_PLATE, static_cast<ItemId>(76), ITEM_SLOT_ARMOUR},
+    {SKILL_FIRE, static_cast<ItemId>(301), ITEM_SLOT_INVALID},
+    {SKILL_AIR, static_cast<ItemId>(312), ITEM_SLOT_INVALID},
+    {SKILL_WATER, static_cast<ItemId>(323), ITEM_SLOT_INVALID},
+    {SKILL_EARTH, static_cast<ItemId>(334), ITEM_SLOT_INVALID},
+    {SKILL_SPIRIT, static_cast<ItemId>(345), ITEM_SLOT_INVALID},
+    {SKILL_MIND, static_cast<ItemId>(356), ITEM_SLOT_INVALID},
+    {SKILL_BODY, static_cast<ItemId>(367), ITEM_SLOT_INVALID},
+}};
+
+static constexpr ItemId MM6_ITEM_CLUB = static_cast<ItemId>(58);
+static constexpr ItemId MM6_ITEM_FIRST_REAGENT = static_cast<ItemId>(160);
+static constexpr ItemId MM6_ITEM_POTION_BOTTLE = static_cast<ItemId>(163);
+static constexpr ItemId MM6_ITEM_SULMAN_LETTER = static_cast<ItemId>(505);
+
+static constexpr std::array<std::pair<SpeechId, std::array<int, 2>>, 57> mm6SpeechVariants = {{
+    {SPEECH_KILL_WEAK_ENEMY, {8, 0}}, {SPEECH_KILL_STRONG_ENEMY, {33, 0}}, {SPEECH_STORE_CLOSED, {9, 0}}, {SPEECH_TRAP_DISARMED, {10, 0}},
+    {SPEECH_TRAP_EXPLODED, {12, 43}}, {SPEECH_ID_ITEM_WEAK, {13, 7}}, {SPEECH_ID_ITEM_STRONG, {14, 0}}, {SPEECH_ID_ITEM_FAIL, {15, 0}},
+    {SPEECH_REPAIR_SUCCESS, {16, 0}}, {SPEECH_REPAIR_FAIL, {17, 0}}, {SPEECH_SET_QUICK_SPELL, {18, 20}}, {SPEECH_CANT_REST_HERE, {19, 0}},
+    {SPEECH_NO_ROOM, {21, 0}}, {SPEECH_POTION_SUCCESS, {22, 3}}, {SPEECH_POTION_EXPLODE, {12, 43}}, {SPEECH_DOOR_LOCKED, {23, 0}},
+    {SPEECH_WONT_BUDGE, {39, 0}}, {SPEECH_CANT_LEARN_SPELL, {24, 0}}, {SPEECH_LEARN_SPELL, {18, 20}}, {SPEECH_GOOD_DAY, {31, 32}},
+    {SPEECH_GOOD_EVENING, {4, 0}}, {SPEECH_DAMAGED, {34, 35}}, {SPEECH_WEAK, {37, 0}}, {SPEECH_FEAR, {38, 0}},
+    {SPEECH_POISONED, {39, 0}}, {SPEECH_DISEASED, {39, 0}}, {SPEECH_INSANE, {40, 0}}, {SPEECH_CURSED, {41, 0}},
+    {SPEECH_DRUNK, {43, 0}}, {SPEECH_READ_SCROLL, {6, 0}}, {SPEECH_NOT_ENOUGH_GOLD, {44, 0}}, {SPEECH_CANT_EQUIP, {2, 0}},
+    {SPEECH_SP_DRAINED, {12, 0}}, {SPEECH_AGING, {38, 0}}, {SPEECH_DAMAGED_PARTY, {11, 0}}, {SPEECH_TIRED, {5, 0}},
+    {SPEECH_ENTER_DUNGEON, {30, 0}}, {SPEECH_LEAVE_DUNGEON, {26, 0}}, {SPEECH_BADLY_HURT, {27, 0}}, {SPEECH_BEG, {41, 0}},
+    {SPEECH_BEG_FAIL, {37, 0}}, {SPEECH_THREAT, {3, 0}}, {SPEECH_THREAT_FAIL, {11, 0}}, {SPEECH_BRIBE, {7, 0}},
+    {SPEECH_BRIBE_FAIL, {6, 0}}, {SPEECH_NPC_DONT_TALK, {28, 0}}, {SPEECH_62, {29, 0}}, {SPEECH_PACKS_FULL, {2, 0}},
+    {SPEECH_TAVERN_GOT_DRUNK, {40, 0}}, {SPEECH_SHOP_RUDE, {28, 0}}, {SPEECH_HELLO_HOUSE, {31, 32}}, {SPEECH_SKILL_MASTERY_INC, {18, 20}},
+    {SPEECH_JOINED_GUILD, {29, 0}}, {SPEECH_CHEATED_DEATH, {18, 0}}, {SPEECH_IN_PRISON, {41, 0}}, {SPEECH_101, {25, 0}},
+    {SPEECH_PICK_ME, {42, 0}},
+}};
+
+static constexpr std::array<std::array<int, 12>, 44> mm6SpeechSubvariants = {{ // Number of recordings, by variant and voice.
+    {2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, // 1
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 2, 1, 1, 2, 1, 2, 2, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 1, 2, 2, 1, 1, 1, 1, 2, 2, 2, 2},
+    {1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 1, 2, 2, 1, 1, 1, 1, 2, 2, 2, 2},
+    {1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 1, 1, 2, 2, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 2, 1, 1, 1, 2, 1, 1, 2, 2, 1, 2},
+    {2, 1, 2, 2, 1, 1, 1, 1, 2, 2, 2, 2},
+    {2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2},
+    {2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1},
+    {1, 2, 2, 2, 1, 2, 2, 1, 1, 1, 1, 2},
+    {2, 2, 2, 1, 2, 1, 2, 1, 1, 2, 2, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+}};
 
 static constexpr IndexedArray<int, MASTERY_FIRST, MASTERY_LAST> StealingMasteryBonuses = {
     // {CHARACTER_SKILL_MASTERY_NONE, 0},
@@ -311,8 +465,61 @@ static constexpr int parameter_to_bonus_value[29] = {
     30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8,
     7,  6,  5,  4,  3,  2,  1,  0,  -1, -2, -3, -4, -5, -6};
 
+static const Mm6ClassProps &mm6Props(Class classType) {
+    Class baseClass = static_cast<Class>(std::to_underlying(classType) / 4 * 4);
+    const auto *result = std::ranges::find(mm6ClassProps, baseClass, &Mm6ClassProps::baseClass);
+    assert(result != mm6ClassProps.end());
+    return *result;
+}
+
+static int mm6PromotionLevel(Class classType) {
+    return std::min(std::to_underlying(classType) % 4, 2);
+}
+
+static int baseHealth(Class classType) {
+    return engine->resources()->isMm6() ? mm6Props(classType).health : pBaseHealthByClass[classType];
+}
+
+static int baseHealthPerLevel(Class classType) {
+    return engine->resources()->isMm6() ? mm6Props(classType).healthPerLevel[mm6PromotionLevel(classType)] : pBaseHealthPerLevelByClass[classType];
+}
+
+static int baseMana(Class classType) {
+    return engine->resources()->isMm6() ? mm6Props(classType).mana : pBaseManaByClass[classType];
+}
+
+static int baseManaPerLevel(Class classType) {
+    return engine->resources()->isMm6() ? mm6Props(classType).manaPerLevel[mm6PromotionLevel(classType)] : pBaseManaPerLevelByClass[classType];
+}
+
+static SkillAffinity skillAffinity(Class classType, Skill skill) {
+    if (!engine->resources()->isMm6())
+        return pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][skill];
+
+    const Mm6ClassProps &props = mm6Props(classType);
+    if (std::ranges::contains(props.primarySkills, skill))
+        return SKILL_AFFINITY_PRIMARY;
+    return std::ranges::contains(props.availableSkills, skill) ? SKILL_AFFINITY_AVAILABLE : SKILL_AFFINITY_DENIED;
+}
+
+static int startingStat(const Character &character, Attribute stat) {
+    return engine->resources()->isMm6() ? mm6Props(character.classType).stats[stat] : StatTable[character.GetRace()][stat].uBaseValue;
+}
+
 static SoundId speechSound(int variant, int voiceId, int subvariant) {
-    return static_cast<SoundId>(subvariant + 2 * (variant + 50 * voiceId) + 4998);
+    return static_cast<SoundId>(subvariant + 2 * (variant + 50 * voiceId) + (engine->resources()->isMm6() ? 5000 : 4998));
+}
+
+static std::array<int, 3> speechVariantsFor(SpeechId speech) {
+    if (!engine->resources()->isMm6())
+        return {speechVariants[speech][0], speechVariants[speech][1], speechVariants[speech][2]};
+
+    const auto *result = std::ranges::find(mm6SpeechVariants, speech, &decltype(mm6SpeechVariants)::value_type::first);
+    return result == mm6SpeechVariants.end() ? std::array<int, 3>() : std::array<int, 3>{result->second[0], result->second[1], 0};
+}
+
+static int speechSubvariantCount(int variant, int voiceId) {
+    return engine->resources()->isMm6() ? mm6SpeechSubvariants[variant - 1][voiceId] : byte_4ECF08[variant - 1][voiceId];
 }
 
 //----- (00490913) --------------------------------------------------------
@@ -328,7 +535,7 @@ int CharacterCreation_GetUnspentAttributePointCount() {
 
         for (Attribute statNum : allStatAttributes()) {
             CurrentStatValue = character._stats[statNum];
-            StatBaseValue = StatTable[raceId][statNum].uBaseValue;
+            StatBaseValue = startingStat(character, statNum);
 
             if (CurrentStatValue >= StatBaseValue) { // bonus or penalty increase
                 PenaltyMult = StatTable[raceId][statNum].uDroppedStep;
@@ -1826,9 +2033,9 @@ float Character::GetArmorRecoveryMultiplierFromSkillLevel(Skill armour_skill_typ
 int Character::GetMaxHealth() const {
     int endbonus = GetParameterBonus(GetActualEndurance());
     int healthbylevel =
-        pBaseHealthPerLevelByClass[classType] * (GetActualLevel() + endbonus);
+        baseHealthPerLevel(classType) * (GetActualLevel() + endbonus);
     int itembonus = GetItemsBonus(ATTRIBUTE_HEALTH) + healthbylevel;
-    int maxhealth = uFullHealthBonus + pBaseHealthByClass[classType] +
+    int maxhealth = uFullHealthBonus + baseHealth(classType) +
                     GetSkillBonus(ATTRIBUTE_HEALTH) + itembonus;
 
     if (maxhealth < 0) // min zero
@@ -1896,9 +2103,9 @@ int Character::GetMaxMana() const {
     }
 
     int manabylevel =
-        pBaseManaPerLevelByClass[classType] * (GetActualLevel() + statbonus);
+        baseManaPerLevel(classType) * (GetActualLevel() + statbonus);
     int itembonus = GetItemsBonus(ATTRIBUTE_MANA) + manabylevel;
-    int maxmana = uFullManaBonus + pBaseManaByClass[classType] +
+    int maxmana = uFullManaBonus + baseMana(classType) +
                   GetSkillBonus(ATTRIBUTE_MANA) + itembonus;
 
     if (maxmana < 0) // min of 0
@@ -2636,13 +2843,13 @@ int Character::GetSkillBonus(Attribute inSkill) const {
             return 0;
 
         case ATTRIBUTE_HEALTH: {
-            int base_value = pBaseHealthPerLevelByClass[classType];
+            int base_value = baseHealthPerLevel(classType);
             int attrib_modif = GetBodybuilding();
             return base_value * attrib_modif;
         }
 
         case ATTRIBUTE_MANA: {
-            int base_value = pBaseManaPerLevelByClass[classType];
+            int base_value = baseManaPerLevel(classType);
             int attrib_modif = GetMeditation();
             return base_value * attrib_modif;
         }
@@ -2828,7 +3035,7 @@ int Character::GetMultiplierForSkillLevel(Skill uSkillType, int mult1, int mult2
 //                     23   zombie male
 //                     24   zombie female
 enum Race Character::GetRace() const {
-    if (uCurrentFace <= 7) {
+    if (engine->resources()->isMm6() || uCurrentFace <= 7) { // MM6 has only humans.
         return RACE_HUMAN;
     } else if (uCurrentFace <= 11) {
         return RACE_ELF;
@@ -2855,6 +3062,9 @@ std::string Character::GetRaceName() const {
 
 //----- (00490141) --------------------------------------------------------
 Sex Character::GetSexByVoice() const {
+    if (engine->resources()->isMm6())
+        return uVoiceID < 8 ? SEX_MALE : SEX_FEMALE;
+
     switch (this->uVoiceID) {
         case 0u:
         case 1u:
@@ -2899,46 +3109,13 @@ BodyType Character::bodyType() const {
 
 //----- (00490188) --------------------------------------------------------
 void Character::SetInitialStats() {
-    Race race = GetRace();
     for (Attribute stat : allStatAttributes())
-        _stats[stat] = StatTable[race][stat].uBaseValue;
+        _stats[stat] = startingStat(*this, stat);
 }
 
 //----- (004901FC) --------------------------------------------------------
 void Character::SetSexByVoice() {
-    switch (this->uVoiceID) {
-        case 0:
-        case 1:
-        case 2:
-        case 3:
-        case 8:
-        case 9:
-        case 0xC:
-        case 0xD:
-        case 0x10:
-        case 0x11:
-        case 0x14:
-        case 0x17:
-            this->uSex = SEX_MALE;
-            break;
-        case 4:
-        case 5:
-        case 6:
-        case 7:
-        case 0xA:
-        case 0xB:
-        case 0xE:
-        case 0xF:
-        case 0x12:
-        case 0x13:
-        case 0x15:
-        case 0x18:
-            this->uSex = SEX_FEMALE;
-            break;
-        default:
-            assert(false);
-            break;
-    }
+    uSex = GetSexByVoice();
 }
 
 //----- (0049024A) --------------------------------------------------------
@@ -2949,15 +3126,52 @@ void Character::ChangeClass(Class cls) {
     uBirthYear = gameStartingYear - 21 - grng->random(6);
 
     for (Skill i : allVisibleSkills()) {
-        if (pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][i] != SKILL_AFFINITY_PRIMARY) {
+        if (skillAffinity(classType, i) != SKILL_AFFINITY_PRIMARY) {
             setSkillValue(i, CombinedSkillValue());
         } else {
             setSkillValue(i, CombinedSkillValue::novice());
         }
     }
 
+    if (engine->resources()->isMm6()) // In MM7 they depend on the race.
+        SetInitialStats();
+
     health = GetMaxHealth();
     mana = GetMaxMana();
+}
+
+void Character::giveMm6StartingItems(bool wearItems) {
+    Item ring;
+    pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &ring);
+    inventory.add(ring);
+    if (!wearItems)
+        inventory.equip(ITEM_SLOT_MAIN_HAND, Item(MM6_ITEM_CLUB));
+
+    for (Skill skill : allVisibleSkills()) {
+        if (!pActiveSkills[skill])
+            continue;
+
+        if (const auto *skillItem = std::ranges::find(mm6SkillItems, skill, &Mm6SkillItem::skill); skillItem != mm6SkillItems.end()) {
+            if (wearItems && skillItem->slot != ITEM_SLOT_INVALID) {
+                inventory.equip(skillItem->slot, Item(skillItem->itemId));
+            } else {
+                inventory.tryAdd(Item(skillItem->itemId));
+            }
+        } else if (skill != SKILL_MERCHANT && skill != SKILL_BODYBUILDING) {
+            inventory.tryAdd(Item(MM6_ITEM_POTION_BOTTLE));
+            inventory.tryAdd(Item(static_cast<ItemId>(std::to_underlying(MM6_ITEM_FIRST_REAGENT) + grng->random(3))));
+        }
+    }
+
+    for (MagicSchool school : allMagicSchools())
+        if (pActiveSkills[skillForMagicSchool(school)])
+            bHaveSpell[static_cast<SpellId>(1 + 11 * std::to_underlying(school))] = true; // First spell of the school.
+
+    if (characterIndex() == 0)
+        inventory.tryAdd(Item(MM6_ITEM_SULMAN_LETTER));
+
+    for (InventoryEntry entry : inventory.entries())
+        entry->SetIdentified();
 }
 
 //----- (004903C9) --------------------------------------------------------
@@ -2985,7 +3199,7 @@ Skill Character::GetSkillIdxByOrder(signed int order) {
     counter = 0;
     for (Skill i : allVisibleSkills()) {
         if ((this->pActiveSkills[i] || canBeInactive) &&
-            pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][i] == requiredValue) {
+            skillAffinity(classType, i) == requiredValue) {
             if (counter == order - offset) return i;
             ++counter;
         }
@@ -3003,7 +3217,7 @@ void Character::DecreaseAttribute(Attribute eAttribute) {
     int uMinValue;
 
     Race raceId = GetRace();
-    pBaseValue = StatTable[raceId][eAttribute].uBaseValue;
+    pBaseValue = startingStat(*this, eAttribute);
     pDroppedStep = StatTable[raceId][eAttribute].uDroppedStep;
     uMinValue = pBaseValue - 2;
     pStep = StatTable[raceId][eAttribute].uBaseStep;
@@ -3025,7 +3239,7 @@ void Character::IncreaseAttribute(Attribute eAttribute) {
     Race raceId = GetRace();
     maxValue = StatTable[raceId][eAttribute].uMaxValue;
     baseStep = StatTable[raceId][eAttribute].uBaseStep;
-    baseValue = StatTable[raceId][eAttribute].uBaseValue;
+    baseValue = startingStat(*this, eAttribute);
     droppedStep = StatTable[raceId][eAttribute].uDroppedStep;
     CharacterCreation_GetUnspentAttributePointCount();
     int *statToChange = &this->_stats[eAttribute];
@@ -3069,7 +3283,7 @@ void Character::resetTempBonuses() {
 
 //----- (004907E7) --------------------------------------------------------
 Color Character::GetStatColor(Attribute uStat) const {
-    int base_attribute_value = StatTable[GetRace()][uStat].uBaseValue;
+    int base_attribute_value = startingStat(*this, uStat);
 
     int attribute_value = _stats[uStat];
     if (attribute_value == base_attribute_value) {
@@ -4500,13 +4714,14 @@ void Character::playReaction(SpeechId speech, int a3) {
     SoundId pickedSoundID = SOUND_Invalid;
 
     if (engine->config->settings.VoiceLevel.value() > 0) {
-        for (int i = 0; i < speechVariants[speech].size(); i++)
-            if (speechVariants[speech][i])
+        std::array<int, 3> variants = speechVariantsFor(speech);
+        for (int variant : variants)
+            if (variant)
                 speechCount++;
         if (speechCount) {
             // TODO(captainurist): roll the sound from speechSounds(speech).
-            int pickedVariant = speechVariants[speech][vrng->random(speechCount)];
-            int numberOfSubvariants = byte_4ECF08[pickedVariant - 1][uVoiceID];
+            int pickedVariant = variants[vrng->random(speechCount)];
+            int numberOfSubvariants = speechSubvariantCount(pickedVariant, uVoiceID);
             if (numberOfSubvariants > 0) {
                 pickedSoundID = speechSound(pickedVariant, uVoiceID, vrng->random(numberOfSubvariants));
                 pAudioPlayer->playSound(pickedSoundID, SOUND_MODE_PID, Pid(OBJECT_Character, characterIndex()));
@@ -4528,10 +4743,10 @@ void Character::playReaction(SpeechId speech, int a3) {
 
 gch::small_vector<SoundId, 6> Character::speechSounds(SpeechId speech) const {
     gch::small_vector<SoundId, 6> result;
-    for (int variant : speechVariants[speech]) {
+    for (int variant : speechVariantsFor(speech)) {
         if (!variant)
             continue;
-        for (int subvariant = 0; subvariant < byte_4ECF08[variant - 1][uVoiceID]; subvariant++)
+        for (int subvariant = 0; subvariant < speechSubvariantCount(variant, uVoiceID); subvariant++)
             result.push_back(speechSound(variant, uVoiceID, subvariant));
     }
     return result;

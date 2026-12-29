@@ -178,7 +178,8 @@ int Game::run() {
 void Game::runMm6Map(const std::string &mapName, bool exitAfterStart) {
     window->activate();
     engine->SecondaryInitialization();
-    initMm6DefaultParty();
+    pParty->Reset();
+    pParty->createDefaultParty();
     uGameState = GAME_STATE_PLAYING;
     mm6GameLoop(mapName, exitAfterStart);
     pPrimaryWindow = nullptr;
@@ -210,7 +211,8 @@ bool Game::loop() {
                 if (segue == Mm6NewGameSegueChoice::SEGUE_BACK || uGameState == GAME_FINISHED)
                     break;
                 if (segue == Mm6NewGameSegueChoice::SEGUE_QUICK_START) {
-                    initMm6DefaultParty();
+                    pParty->Reset();
+                    pParty->createDefaultParty();
                 } else {
                     if (!PartyCreationUI_Loop())
                         break;

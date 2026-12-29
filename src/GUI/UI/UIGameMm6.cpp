@@ -60,6 +60,12 @@ void createMm6CharacterButtons(GUIWindow *window) {
     }
 }
 
+void drawMm6SelectionRing(int centerX, int bottom) {
+    const SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time());
+    if (const std::shared_ptr<GraphicsImage> &ring = frame->sprites[0])
+        render->DrawImage(ring, Recti({centerX - ring->width() / 2, bottom - ring->height()}, ring->size()), frame->paletteId);
+}
+
 GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, render->GetRenderDimensions()) {
     for (int i = 0; i < 4; i++)
         _minimapFrames[i] = assets->getIcon(fmt::format("tap{}", i + 1));
@@ -116,11 +122,8 @@ void GUIWindow_Mm6Game::Update() {
     for (int i = 0; i < 4; i++)
         drawCharacter(i);
 
-    if (pParty->hasActiveCharacter()) {
-        const SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time());
-        if (const std::shared_ptr<GraphicsImage> &ring = frame->sprites[0])
-            render->DrawImage(ring, Recti({SELECTION_X[pParty->activeCharacterIndex()] - ring->width() / 2, SELECTION_BOTTOM - ring->height()}, ring->size()), frame->paletteId);
-    }
+    if (pParty->hasActiveCharacter())
+        drawMm6SelectionRing(SELECTION_X[pParty->activeCharacterIndex()], SELECTION_BOTTOM);
 }
 
 void GUIWindow_Mm6Game::drawFrame() {

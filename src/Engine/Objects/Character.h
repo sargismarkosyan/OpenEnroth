@@ -198,6 +198,16 @@ class Character {
     void SetInitialStats();
     void SetSexByVoice();
     void ChangeClass(Class classType);
+
+    /**
+     * Gives a new character of MM6 a ring, and items and spells for the skills. The first character also gets the letter
+     * of the first quest.
+     *
+     * @param wearItems                 Whether weapons and armor are worn. Otherwise they go to the pack, and the
+     *                                  character holds a club.
+     */
+    void giveMm6StartingItems(bool wearItems);
+
     Skill GetSkillIdxByOrder(signed int order);
     void DecreaseAttribute(Attribute eAttribute);
     void IncreaseAttribute(Attribute eAttribute);

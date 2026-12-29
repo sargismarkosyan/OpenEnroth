@@ -73,6 +73,7 @@ struct Party {
      * @offset 0x49137D
      */
     void createDefaultParty();
+    void createMm6DefaultParty();
     void Reset();
     void ResetPosMiscAndSpellBuffs();
 

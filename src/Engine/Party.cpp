@@ -58,6 +58,29 @@ int Party::CountHirelings() { // non hired followers
     return cNonHireFollowers;
 }
 
+static constexpr QuestBit MM6_QBIT_SHOW_LETTER_TO_ANDOVER = static_cast<QuestBit>(81);
+static constexpr QuestBit MM6_QBIT_HAS_SULMAN_LETTER = static_cast<QuestBit>(181);
+
+struct StartingCharacter {
+    Class classType;
+    int face; // Also the voice.
+    LstrId name;
+};
+
+static constexpr std::array<StartingCharacter, 4> mm6StartingCharacters = {{
+    {CLASS_PALADIN, 0, LSTR_NAME_RODERICK},
+    {CLASS_ARCHER, 11, LSTR_NAME_ALEXIS},
+    {CLASS_CLERIC, 9, LSTR_NAME_SERENA},
+    {CLASS_SORCERER, 7, LSTR_NAME_ZOLTAN},
+}};
+
+static constexpr std::array<StartingCharacter, 4> mm7StartingCharacters = {{
+    {CLASS_KNIGHT, 17, LSTR_NAME_ZOLTAN},
+    {CLASS_THIEF, 3, LSTR_NAME_RODERICK},
+    {CLASS_CLERIC, 14, LSTR_NAME_SERENA},
+    {CLASS_SORCERER, 10, LSTR_NAME_ALEXIS},
+}};
+
 // inlined
 //----- (mm6c::004858D0) --------------------------------------------------
 void Party::Zero() {
@@ -383,6 +406,11 @@ void Party::createDefaultParty() {
     pHirelings.fill(NPCData());
     pHirelingsSacrifice.fill(NPCSacrificeStatus());
 
+    if (engine->resources()->isMm6()) {
+        createMm6DefaultParty();
+        return;
+    }
+
     this->pCharacters[0].name = localization->str(LSTR_NAME_ZOLTAN);
     this->pCharacters[0].uPrevFace = 17;
     this->pCharacters[0].uCurrentFace = 17;
@@ -469,6 +497,40 @@ void Party::createDefaultParty() {
     }
 }
 
+void Party::createMm6DefaultParty() {
+    static constexpr std::array<std::array<int, 7>, 4> stats = {{ // In the order of the Attribute enum.
+        {17, 5, 15, 15, 15, 13, 6},
+        {14, 15, 5, 15, 17, 13, 6},
+        {11, 7, 17, 15, 13, 11, 12},
+        {11, 17, 7, 15, 13, 13, 9},
+    }};
+    static constexpr std::array<std::array<Skill, 4>, 4> skills = {{
+        {SKILL_SWORD, SKILL_SHIELD, SKILL_CHAIN, SKILL_SPIRIT},
+        {SKILL_AXE, SKILL_BOW, SKILL_AIR, SKILL_PERCEPTION},
+        {SKILL_MACE, SKILL_MIND, SKILL_BODY, SKILL_MEDITATION},
+        {SKILL_DAGGER, SKILL_FIRE, SKILL_WATER, SKILL_MEDITATION},
+    }};
+
+    for (size_t i = 0; i < pCharacters.size(); i++) {
+        Character &character = pCharacters[i];
+        for (Attribute stat : allStatAttributes())
+            character._stats[stat] = stats[i][std::to_underlying(stat) - std::to_underlying(ATTRIBUTE_FIRST_STAT)];
+        for (Skill skill : skills[i])
+            character.pActiveSkills[skill] = CombinedSkillValue::novice();
+
+        for (MagicSchool school : allMagicSchools()) {
+            if (character.pActiveSkills[skillForMagicSchool(school)]) {
+                character.lastOpenedSpellbookPage = school;
+                break;
+            }
+        }
+
+        character.giveMm6StartingItems(true);
+        character.health = character.GetMaxHealth();
+        character.mana = character.GetMaxMana();
+    }
+}
+
 //----- (004917CE) --------------------------------------------------------
 void Party::Reset() {
     Zero();
@@ -488,37 +550,17 @@ void Party::Reset() {
 
     _activeCharacterIndex = 0;
 
-    pCharacters[0].ChangeClass(CLASS_KNIGHT);
-    pCharacters[0].uCurrentFace = 17;
-    pCharacters[0].uPrevVoiceID = 17;
-    pCharacters[0].uVoiceID = 17;
-    pCharacters[0].SetInitialStats();
-    pCharacters[0].uSex = pCharacters[0].GetSexByVoice();
-    pCharacters[0].name = localization->str(LSTR_NAME_ZOLTAN);
-
-    pCharacters[1].ChangeClass(CLASS_THIEF);
-    pCharacters[1].uCurrentFace = 3;
-    pCharacters[1].uPrevVoiceID = 3;
-    pCharacters[1].uVoiceID = 3;
-    pCharacters[1].SetInitialStats();
-    pCharacters[1].uSex = pCharacters[1].GetSexByVoice();
-    pCharacters[1].name = localization->str(LSTR_NAME_RODERICK);
-
-    pCharacters[2].ChangeClass(CLASS_CLERIC);
-    pCharacters[2].uCurrentFace = 14;
-    pCharacters[2].uPrevVoiceID = 14;
-    pCharacters[2].uVoiceID = 14;
-    pCharacters[2].SetInitialStats();
-    pCharacters[2].uSex = pCharacters[2].GetSexByVoice();
-    pCharacters[2].name = localization->str(LSTR_NAME_SERENA);
-
-    pCharacters[3].ChangeClass(CLASS_SORCERER);
-    pCharacters[3].uCurrentFace = 10;
-    pCharacters[3].uPrevVoiceID = 10;
-    pCharacters[3].uVoiceID = 10;
-    pCharacters[3].SetInitialStats();
-    pCharacters[3].uSex = pCharacters[3].GetSexByVoice();
-    pCharacters[3].name = localization->str(LSTR_NAME_ALEXIS);
+    const std::array<StartingCharacter, 4> &startingCharacters = engine->resources()->isMm6() ? mm6StartingCharacters : mm7StartingCharacters;
+    for (size_t i = 0; i < pCharacters.size(); i++) {
+        const StartingCharacter &start = startingCharacters[i];
+        pCharacters[i].uCurrentFace = start.face;
+        pCharacters[i].uPrevVoiceID = start.face;
+        pCharacters[i].uVoiceID = start.face;
+        pCharacters[i].ChangeClass(start.classType);
+        pCharacters[i].SetInitialStats();
+        pCharacters[i].SetSexByVoice();
+        pCharacters[i].name = localization->str(start.name);
+    }
 
     for (Character &player : this->pCharacters) {
         player.timeToRecovery = 0_ticks;
@@ -540,12 +582,17 @@ void Party::Reset() {
     _autonoteBits.reset();
 
     _questBits.reset();
-    _questBits.set(QBIT_EMERALD_ISLAND_RED_POTION_ACTIVE);
-    _questBits.set(QBIT_EMERALD_ISLAND_SEASHELL_ACTIVE);
-    _questBits.set(QBIT_EMERALD_ISLAND_LONGBOW_ACTIVE);
-    _questBits.set(QBIT_EMERALD_ISLAND_FLOOR_TILE_ACTIVE);
-    _questBits.set(QBIT_EMERALD_ISLAND_LUTE_ACTIVE);
-    _questBits.set(QBIT_EMERALD_ISLAND_HAT_ACTIVE);
+    if (engine->resources()->isMm6()) {
+        _questBits.set(MM6_QBIT_SHOW_LETTER_TO_ANDOVER);
+        _questBits.set(MM6_QBIT_HAS_SULMAN_LETTER);
+    } else {
+        _questBits.set(QBIT_EMERALD_ISLAND_RED_POTION_ACTIVE);
+        _questBits.set(QBIT_EMERALD_ISLAND_SEASHELL_ACTIVE);
+        _questBits.set(QBIT_EMERALD_ISLAND_LONGBOW_ACTIVE);
+        _questBits.set(QBIT_EMERALD_ISLAND_FLOOR_TILE_ACTIVE);
+        _questBits.set(QBIT_EMERALD_ISLAND_LUTE_ACTIVE);
+        _questBits.set(QBIT_EMERALD_ISLAND_HAT_ACTIVE);
+    }
 
     isArtifactGenerated.fill(false);
 

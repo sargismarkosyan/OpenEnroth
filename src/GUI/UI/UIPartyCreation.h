@@ -14,7 +14,6 @@ enum class Mm6NewGameSegueChoice {
 
 bool PlayerCreation_Choose4Skills();
 bool PartyCreationUI_Loop();
-void initMm6DefaultParty();
 Mm6NewGameSegueChoice Mm6NewGameSegueLoop();
 
 class GUIWindow_PartyCreation : public GUIWindow {
