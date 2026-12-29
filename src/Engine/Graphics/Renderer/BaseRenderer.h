@@ -43,6 +43,7 @@ class BaseRenderer : public Renderer {
  protected:
     Sizei outputRender = {0, 0};
     Sizei outputPresent = {0, 0};
+    Sizei framePixels = {0, 0}; // The frame is laid out in `outputRender` units and drawn with this many pixels.
 
  private:
     void updateRenderDimensions();

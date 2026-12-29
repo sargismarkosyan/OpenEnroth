@@ -118,6 +118,17 @@ class OpenGLRenderer : public BaseRenderer {
     glm::mat4 viewmat = glm::mat4x4(1);
     void _set_3d_projection_matrix();
     void _set_3d_modelview_matrix();
+    /**
+     * @param rect                      Rectangle of the frame, the origin is the top left corner.
+     * @return                          The same rectangle in pixels of the framebuffer, the origin is the bottom left corner.
+     */
+    Recti framePixelRect(const Recti &rect) const;
+
+    /**
+     * @return                          Filter for scaling pictures and text of the interface to the window.
+     */
+    GLint interfaceFilter() const;
+
     void _set_ortho_projection(bool gameviewport = false);
     void _set_ortho_modelview();
 

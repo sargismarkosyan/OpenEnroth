@@ -343,6 +343,13 @@ void BaseRenderer::updateRenderDimensions() {
         outputRender = outputPresent;
     }
 
+    framePixels = outputRender;
+    if (config->graphics.RenderAtWindowResolution.value()) {
+        float ratio = std::min(static_cast<float>(outputPresent.w) / outputRender.w, static_cast<float>(outputPresent.h) / outputRender.h);
+        if (ratio > 1.0f)
+            framePixels = Sizei(outputRender.w * ratio, outputRender.h * ratio);
+    }
+
     // Set viewport from config values (inclusive TL/BR coordinates).
     int tlX = config->graphics.ViewPortX1.value(); // 8 in vanilla
     int tlY = config->graphics.ViewPortY1.value(); // 8 in vanilla
