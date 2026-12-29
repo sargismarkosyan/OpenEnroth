@@ -2,6 +2,7 @@
 #include <string>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Spells/Spells.h"
@@ -22,8 +23,8 @@ GUIWindow_QuickReference::GUIWindow_QuickReference() : GUIWindow(WINDOW_QUICK_RE
     // 004304E7 Game_EventLoop --- part
     gameTimer->setPaused(true);
     current_screen_type = SCREEN_QUICK_REFERENCE;
-
-    // paperdoll_dbrds[2] = assets->GetImage_16BitAlpha(L"BUTTEXI1");
+    if (engine->resources()->isMm6())
+        frameRect.w = 468; // Leaves the buttons in the frame clickable.
 
     if (!ui_game_quickref_background)
         ui_game_quickref_background = assets->getIcon("quikref");
@@ -45,7 +46,10 @@ void GUIWindow_QuickReference::Update() {
     Color pTextColor;
     int pFontHeight = assets->pFontArrus->GetHeight() + 1;
 
-    render->DrawQuad2D(ui_game_quickref_background, {8, 8});
+    bool isMm6 = engine->resources()->isMm6();
+    if (isMm6)
+        draw_leather();
+    render->DrawQuad2D(ui_game_quickref_background, isMm6 ? Pointi(0, 0) : Pointi(8, 8));
 
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {22, 18}, colorTable.White, localization->str(LSTR_NAME), 60, 0);
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {22, 47}, colorTable.White, localization->str(LSTR_LEVEL), 60, 0);
@@ -74,7 +78,7 @@ void GUIWindow_QuickReference::Update() {
     pY += pFontHeight;
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {22, pY}, colorTable.White, localization->str(LSTR_QSPELL), 60, 0);
 
-    int pX = 89;
+    int pX = isMm6 ? 91 : 89;
     for (Character &player : pParty->pCharacters) {
         pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {pX, 18}, ui_character_header_text_color, player.name, 84, 0);
 
@@ -126,7 +130,11 @@ void GUIWindow_QuickReference::Update() {
         pX += 94;
     }
 
-    if (pParty->GetPartyReputation() >= 0) {
+    if (isMm6) {
+        int reputation = pParty->GetPartyReputation();
+        pTextColor = reputation < 0 ? ui_character_bonus_text_color_neg : reputation < 200 ? ui_character_default_text_color : ui_character_bonus_text_color;
+        render->DrawQuad2D(assets->getIcon("buttexi1"), pBtn_ExitCancel->rect.topLeft());
+    } else if (pParty->GetPartyReputation() >= 0) {
         pTextColor = (pParty->GetPartyReputation() <= 5) ? ui_character_default_text_color : ui_character_bonus_text_color_neg;
     } else {
         pTextColor = ui_character_bonus_text_color;
@@ -135,5 +143,5 @@ void GUIWindow_QuickReference::Update() {
     std::string rep = fmt::format("{}: {::}{}\f00000", localization->str(LSTR_REPUTATION), pTextColor.tag(), GetReputationString(pParty->GetPartyReputation()));
     GUIWindow::DrawText(assets->pFontArrus.get(), {22, 323}, colorTable.White, rep, pGUIWindow_CurrentMenu->frameRect);
     std::string fame = fmt::format("\r261{}: {}", localization->str(LSTR_FAME), pParty->fame());
-    GUIWindow::DrawText(assets->pFontArrus.get(), {0, 323}, colorTable.White, fame, pGUIWindow_CurrentMenu->frameRect);
+    GUIWindow::DrawText(assets->pFontArrus.get(), {0, 323}, colorTable.White, fame, pPrimaryWindow->frameRect);
 }

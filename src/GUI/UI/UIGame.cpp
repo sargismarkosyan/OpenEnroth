@@ -1385,6 +1385,20 @@ Color GetConditionDrawColor(Condition uConditionIdx) {
 
 //----- (00495430) --------------------------------------------------------
 std::string GetReputationString(int reputation) {
+    if (engine->resources()->isMm6()) {
+        if (reputation >= 1000) return localization->str(LSTR_SAINTLY);
+        if (reputation >= 800) return localization->str(LSTR_ANGELIC);
+        if (reputation >= 600) return localization->str(LSTR_GLORIOUS);
+        if (reputation >= 400) return localization->str(LSTR_HONORABLE);
+        if (reputation >= 200) return localization->str(LSTR_RESPECTABLE);
+        if (reputation >= 0) return localization->str(LSTR_AVERAGE);
+        if (reputation > -300) return localization->str(LSTR_BAD);
+        if (reputation > -600) return localization->str(LSTR_VILE);
+        if (reputation > -800) return localization->str(LSTR_DESPICABLE);
+        if (reputation > -1000) return localization->str(LSTR_MONSTROUS);
+        return localization->str(LSTR_NOTORIOUS);
+    }
+
     if (reputation >= 25) {
         return localization->str(LSTR_REPUTATION_HATED);
     } else if (reputation >= 6) {

@@ -46,7 +46,7 @@ class Mm6MapViewer {
     void changeMap();
 
  private:
-    void loadMap(const MapDestination &destination);
+    void loadMap(const MapDestination &destination, int reputation);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
     void loadIndoor(const Blob &blob);
     void loadOutdoor(const Blob &blob);

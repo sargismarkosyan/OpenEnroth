@@ -307,7 +307,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
-            current_screen_type == SCREEN_REST) {
+            current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -450,36 +450,41 @@ static void processMm6RestMessage(UIMessageType msg) {
 
 /**
  * @param msg                           Message.
- * @return                              Type of the book that the message opens, or `WINDOW_NULL` for other messages.
+ * @return                              Type of the window that the message opens or closes, or `WINDOW_NULL` if
+ *                                      it is about something else.
  */
-static WindowType bookWindowType(UIMessageType msg) {
+static WindowType mm6WindowType(UIMessageType msg) {
     switch (msg) {
     case UIMSG_OpenQuestBook: return WINDOW_QUEST_BOOK;
     case UIMSG_OpenAutonotes: return WINDOW_AUTONOTES_BOOK;
     case UIMSG_OpenMapBook: return WINDOW_MAPS_BOOK;
     case UIMSG_OpenCalendar: return WINDOW_CALENDAR_BOOK;
+    case UIMSG_QuickReference: return WINDOW_QUICK_REFERENCE;
     default: return WINDOW_NULL;
     }
 }
 
 /**
- * Closes the current window and opens a book, unless the book is what was open.
+ * Closes the current window and opens another one, unless that one is what was open.
  *
- * @param book                          Type of the book.
+ * @param type                          Type of the window, see `mm6WindowType`.
  */
-static void toggleMm6Book(WindowType book) {
-    bool wasOpen = pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType == book;
+static void toggleMm6Window(WindowType type) {
+    bool wasOpen = pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType == type;
     onEscape();
     engine->_statusBar->clearAll();
     if (wasOpen)
         return;
 
-    if (book == WINDOW_QUEST_BOOK) {
+    if (type == WINDOW_QUEST_BOOK) {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuestBook>();
-    } else if (book == WINDOW_AUTONOTES_BOOK) {
+    } else if (type == WINDOW_AUTONOTES_BOOK) {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_AutonotesBook>();
-    } else if (book == WINDOW_MAPS_BOOK) {
+    } else if (type == WINDOW_MAPS_BOOK) {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MapBook>();
+    } else if (type == WINDOW_QUICK_REFERENCE) {
+        new OnButtonClick(pBtn_QuickReference->rect.topLeft(), {0, 0}, pBtn_QuickReference);
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuickReference>();
     } else {
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CalendarBook>();
     }
@@ -533,8 +538,9 @@ void Game::processMm6Messages() {
         } else if (msg == UIMSG_OpenInventory && inGame && pParty->hasActiveCharacter()) {
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
             static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowInventoryTab();
-        } else if (WindowType book = bookWindowType(msg); book != WINDOW_NULL && (inGame || current_screen_type == SCREEN_BOOKS || current_screen_type == SCREEN_CHARACTERS)) {
-            toggleMm6Book(book);
+        } else if (WindowType type = mm6WindowType(msg); type != WINDOW_NULL && (inGame || current_screen_type == SCREEN_BOOKS ||
+                   current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_QUICK_REFERENCE)) {
+            toggleMm6Window(type);
         } else if (msg == UIMSG_ClickBooksBtn && current_screen_type == SCREEN_BOOKS) {
             static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
         } else if (msg == UIMSG_RestWindow && inGame) {

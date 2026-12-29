@@ -408,6 +408,11 @@ void GameStarter::run() {
                 snap("05k_rest");
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(3);
+                // Open the quick reference.
+                game->pressGuiButton("Game_QuickReference");
+                snap("05l_quick_reference");
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);

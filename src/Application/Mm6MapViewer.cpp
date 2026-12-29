@@ -21,6 +21,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/LightsStack.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
@@ -69,7 +70,7 @@ void Mm6MapViewer::load() {
         _lods.emplace_back(dfs->read(fmt::format("data/{}", name)));
 
     pParty->uCurrentHour = 9;
-    loadMap({});
+    loadMap({}, 0);
 }
 
 void Mm6MapViewer::update() {
@@ -93,11 +94,11 @@ void Mm6MapViewer::changeMap() {
     MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
     _mapName = pMapTable->pInfos[destination.map()].fileName;
     _mapName.resize(_mapName.rfind('.'));
-    loadMap(destination);
+    loadMap(destination, currentLocationInfo().reputation);
     uGameState = GAME_STATE_PLAYING;
 }
 
-void Mm6MapViewer::loadMap(const MapDestination &destination) {
+void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation) {
     Blob indoor = readMapFile("blv");
     Blob outdoor = indoor ? Blob() : readMapFile("odm");
     if (!indoor && !outdoor)
@@ -130,6 +131,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination) {
     } else {
         loadOutdoor(outdoor);
     }
+    currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world.
 
     engine->_currentLoadedMapId = mapId;
     std::optional<PartyPlacement> placement = destination.resolvePlacement();
