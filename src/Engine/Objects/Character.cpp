@@ -1084,6 +1084,12 @@ int Character::GetActualStat(Attribute stat) const {
             npcBonus += 10;
     }
 
+    if (engine->resources()->isMm6()) { // From MM6.exe 0x47D9D3, only the worst condition counts.
+        auto age = std::ranges::upper_bound(pAgeingTable, uActualAge) - std::begin(pAgeingTable);
+        attrValue = attrValue * pAgingAttributeModifier[stat][age] / 100 * pConditionAttributeModifier[stat][std::to_underlying(GetMajorConditionIdx())] / 100;
+        return attrValue + magicBonus + itemBonus + attrBonus + npcBonus;
+    }
+
     return uConditionMult * uAgeingMultiplier * attrValue / 100 / 100 +
            magicBonus + itemBonus + attrBonus + npcBonus;
 }
@@ -2846,6 +2852,9 @@ int Character::actualSkillLevel(Skill skill) const {
         default:
             break;
     }
+
+    if (engine->resources()->isMm6())
+        return bonus + base; // MM6 doesn't cap the sum.
 
     // Cap skill and bonus at 60.
     return std::min(skills_max_level[skill], bonus + base);

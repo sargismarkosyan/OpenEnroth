@@ -1,5 +1,6 @@
 #include "CombinedSkillValue.h"
 
+#include <algorithm>
 #include <cassert>
 #include <string>
 #include <utility>
@@ -7,7 +8,7 @@
 #include "Utility/String/Format.h"
 
 CombinedSkillValue::CombinedSkillValue(int level, Mastery mastery) {
-    assert(isValid(level, mastery));
+    assert(isValid(std::min(level, 63), mastery)); // Items can raise a skill above what isValid() accepts in MM6.
 
     _level = level;
     _mastery = mastery;
@@ -74,6 +75,8 @@ std::pair<int, Mastery> CombinedSkillValue::fromJoinedUnchecked(uint16_t joinedV
 }
 
 uint16_t CombinedSkillValue::joined() const {
+    assert(_level <= 63);
+
     uint16_t result = _level;
 
     if (_mastery == MASTERY_EXPERT) {
