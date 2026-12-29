@@ -21,6 +21,7 @@
 #include "Library/Serialization/Serialization.h"
 
 #include "Utility/Streams/InputStream.h"
+#include "Utility/Streams/MemoryInputStream.h"
 #include "Utility/Exception.h"
 #include "Utility/Lambda.h"
 
@@ -272,4 +273,87 @@ EvtInstruction EvtInstruction::parse(InputStream &stream) {
         throwBinarySerializationLeftoverDataError(stream.position(), stream.size() - stream.position(), typeid(EvtInstruction).name());
 
     return ir;
+}
+
+/**
+ * @param variable                      Number of a variable in MM6's scripts.
+ * @return                              The same variable in MM7's numbering.
+ */
+static EvtVariable variableFromMm6(uint8_t variable) {
+    switch (variable) {
+    case 0x31: return VAR_BodyResistance; // Poison.
+    case 0x32: return VAR_MagicResistance;
+    case 0x33: return VAR_FireResistanceBonus;
+    case 0x34: return VAR_AirResistanceBonus; // Electricity.
+    case 0x35: return VAR_WaterResistanceBonus; // Cold.
+    case 0x36: return VAR_BodyResistanceBonus; // Poison.
+    case 0x37: return VAR_MagicResistanceBonus;
+    case 0x56: return VAR_LearningSkill;
+    case 0xD7: return VAR_ReputationInCurrentLocation;
+    default: break;
+    }
+
+    if (variable < 0x31)
+        return static_cast<EvtVariable>(variable);
+    if (variable < 0x56)
+        return static_cast<EvtVariable>(variable - 0x38 + std::to_underlying(VAR_StaffSkill));
+    return static_cast<EvtVariable>(variable - 0x57 + std::to_underlying(VAR_Cursed));
+}
+
+EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
+    std::string record = stream.readAll();
+    if (record.size() < 2)
+        throw Exception("Invalid MM6 evt record size: expected at least 2, got {}", record.size());
+
+    switch (static_cast<EvtOpcode>(record[1])) {
+    case EVENT_Compare:
+    case EVENT_Add:
+    case EVENT_Subtract:
+    case EVENT_Set: {
+        if (record.size() < 3)
+            throw Exception("MM6 evt record has no variable");
+        int variable = std::to_underlying(variableFromMm6(record[2])); // One byte in MM6, two in MM7.
+        record[2] = static_cast<char>(variable & 0xFF);
+        record.insert(3, 1, static_cast<char>(variable >> 8));
+        break;
+    }
+    case EVENT_ShowMovie: // MM6 has no such command, its number sets the texture of a model's face.
+        record[1] = static_cast<char>(EVENT_SetModelTexture);
+        break;
+    case EVENT_ToggleActorFlag: // Same here.
+        record[1] = static_cast<char>(EVENT_SetModelFacesBit);
+        break;
+    case EVENT_Exit:
+    case EVENT_PlaySound:
+    case EVENT_MouseOver:
+    case EVENT_LocationName:
+    case EVENT_MoveToMap:
+    case EVENT_SetSnow:
+    case EVENT_SetTexture:
+    case EVENT_SetSprite:
+    case EVENT_ChangeDoorState:
+    case EVENT_SetFacesBit:
+    case EVENT_RandomGoTo:
+    case EVENT_StatusText:
+    case EVENT_OnTimer:
+    case EVENT_ToggleIndoorLight:
+    case EVENT_ForPartyMember:
+    case EVENT_Jmp:
+    case EVENT_OnMapReload:
+    case EVENT_OnLongTimer:
+        break;
+    default: { // TODO(sargism): Houses, chests, people, items, monsters, spells, damage and messages.
+        EvtInstruction result(EVENT_Invalid);
+        result.step = static_cast<uint8_t>(record[0]);
+        return result;
+    }
+    }
+
+    MemoryInputStream recordStream(record.data(), record.size());
+    EvtInstruction result = parse(recordStream);
+    if (result.opcode == EVENT_MoveToMap) { // TODO(sargism): Ask before entering or leaving, like MM6 does.
+        result.data.move_map_descr.house_id = HOUSE_INVALID;
+        result.data.move_map_descr.exit_pic_id = 0;
+    }
+    return result;
 }

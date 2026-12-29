@@ -1585,7 +1585,7 @@ void loadMapEventsAndStrings(MapId mapid) {
 
     initLevelStrings(engine->resources()->eventsData(fmt::format("{}.str", mapNameWithoutExt)));
 
-    engine->_localEventMap = EvtProgram::load(engine->resources()->eventsData(fmt::format("{}.evt", mapNameWithoutExt)));
+    engine->_localEventMap = EvtProgram::load(engine->resources()->eventsData(fmt::format("{}.evt", mapNameWithoutExt)), engine->resources()->isMm6());
 }
 
 bool _44100D_should_alter_right_panel() {
@@ -1606,7 +1606,7 @@ void startMapTransition(const MapDestination &destination) {
 
     // pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_None);
 
-    if (engine->_currentLoadedMapId != destination.map())
+    if (engine->_currentLoadedMapId != destination.map() && !engine->resources()->isMm6()) // TODO(sargism): Save MM6 games.
         autoSave();
 
     uGameState = GAME_STATE_CHANGE_LOCATION;

@@ -11,11 +11,12 @@
 #include "Utility/Memory/Blob.h"
 
 struct Actor_MM6;
+class MapDestination;
 struct SpawnPoint;
 
 /**
  * Lets the player walk around in an MM6 map. People and monsters are there, but nobody fights. There
- * are no events and no game UI, the action key opens all doors nearby.
+ * is no game UI, and events that need it, like entering a house, do nothing.
  */
 class Mm6MapViewer {
  public:
@@ -32,12 +33,13 @@ class Mm6MapViewer {
     void run(bool exitAfterStart);
 
  private:
-    void loadMap();
+    void loadTables();
+    void loadMap(const MapDestination &destination);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
     void loadIndoor(const Blob &blob);
     void loadOutdoor(const Blob &blob);
     void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
-    void triggerNearbyDoors();
+    void interact();
 
  private:
     std::string _mapName;

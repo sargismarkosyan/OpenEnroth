@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -17,10 +18,14 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/Timer.h"
 #include "Engine/mm7_data.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/ParticleEngine.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/SpawnPoint.h"
@@ -28,6 +33,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -36,8 +42,11 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/TextureFrameTable.h"
 
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 
 #include "Io/KeyboardInputHandler.h"
@@ -58,7 +67,8 @@ Mm6MapViewer::Mm6MapViewer(std::string_view mapName) : _mapName(mapName) {}
 
 void Mm6MapViewer::run(bool exitAfterStart) {
     window->activate();
-    loadMap();
+    loadTables();
+    loadMap({});
 
     current_screen_type = SCREEN_GAME;
     uGameState = GAME_STATE_PLAYING;
@@ -76,8 +86,8 @@ void Mm6MapViewer::run(bool exitAfterStart) {
             engine->_messageQueue->popMessage(&message, &param, &param2);
             if (message == UIMSG_Escape)
                 return;
-            if (message == UIMSG_Game_Action && uCurrentlyLoadedLevelType == LEVEL_INDOOR)
-                triggerNearbyDoors();
+            if (message == UIMSG_Game_Action)
+                interact();
         }
 
         gameTimer->tick();
@@ -88,6 +98,15 @@ void Mm6MapViewer::run(bool exitAfterStart) {
         } else {
             ODM_ProcessPartyActions();
             UpdateActors_ODM();
+        }
+        checkDecorationEvents();
+        onTimer();
+        if (uGameState == GAME_STATE_CHANGE_LOCATION) {
+            MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
+            _mapName = pMapTable->pInfos[destination.map()].fileName;
+            _mapName.resize(_mapName.rfind('.'));
+            loadMap(destination);
+            uGameState = GAME_STATE_PLAYING;
         }
         pAudioPlayer->UpdateSounds();
 
@@ -105,7 +124,7 @@ void Mm6MapViewer::run(bool exitAfterStart) {
     }
 }
 
-void Mm6MapViewer::loadMap() {
+void Mm6MapViewer::loadTables() {
     // GrayFace's patch keeps its map fixes in files like "00 patch.games.lod", later files win.
     std::vector<std::string> lodNames;
     for (const DirectoryEntry &entry : dfs->ls("data"))
@@ -121,20 +140,65 @@ void Mm6MapViewer::loadMap() {
     pMonsterStats = new MonsterStats();
     pMonsterStats->Initialize(engine->resources()->eventsText("monsters.txt"), true);
     pHostilityTable = new HostilityTable(); // TODO(sargism): Everyone is friendly, there is no combat yet.
+    pNPCStats = new NPCStats(); // TODO(sargism): Empty, nobody can be talked to or hired yet.
     pItemTable = new ItemTable();
     for (ItemData &item : pItemTable->items)
         item.type = ITEM_TYPE_REAGENT; // Party movement looks up slots of wearable items, and reagents have none.
 
     pParty->Zero();
     pParty->uCurrentHour = 9;
+}
 
-    if (Blob blob = readMapFile("blv")) {
-        loadIndoor(blob);
-    } else if (Blob blob = readMapFile("odm")) {
-        loadOutdoor(blob);
-    } else {
+void Mm6MapViewer::loadMap(const MapDestination &destination) {
+    Blob indoor = readMapFile("blv");
+    Blob outdoor = indoor ? Blob() : readMapFile("odm");
+    if (!indoor && !outdoor)
         throw Exception("There is no map '{}' in '{}'", _mapName, dfs->displayPath("data/games.lod"));
+
+    // TODO(sargism): Remember what changed on the map that the party leaves.
+    uNumBillboardsToDraw = 0; // Billboards point at sprites that are freed below.
+    render->numBillboardsD3D = 0;
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        pIndoor->Release();
+    } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+        pOutdoor->Release();
     }
+    engine->particle_engine->ResetParticles();
+    pSpriteFrameTable->resetLoadedSprites();
+    pTextureFrameTable->resetLoadedTextures();
+    pAudioPlayer->stopSounds();
+    pGameLoadingUI_ProgressBar->Release();
+    pActors.clear();
+    pSpriteObjects.clear();
+    pStationaryLightsStack->uNumLightsActive = 0;
+    engine->_persistentVariables = {};
+    pParty->floor_face_id = -1;
+
+    MapId mapId = pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, indoor ? "blv" : "odm"));
+    loadMapEventsAndStrings(mapId); // Before the map, faces look up whether their event is only a hint.
+
+    if (indoor) {
+        loadIndoor(indoor);
+    } else {
+        loadOutdoor(outdoor);
+    }
+
+    engine->_currentLoadedMapId = mapId;
+    std::optional<PartyPlacement> placement = destination.resolvePlacement();
+    engine->_currentLoadedMapId = MAP_INVALID; // MM6 maps have the ids of other maps in MM7, which has special cases for some.
+    if (!placement)
+        placement = placementForStartPoint(MAP_START_POINT_PARTY);
+    if (!placement && indoor)
+        throw Exception("Map '{}' has no place for the party to start at", _mapName);
+    if (placement)
+        placeParty(*placement);
+    if (indoor)
+        pBLVRenderParams->Reset();
+
+    for (int i = 0; i < pLevelDecorations.size(); i++)
+        pLevelDecorations[i].uCog = i; // Same as with faces.
+    initDecorationEvents();
+    onMapLoad();
 }
 
 Blob Mm6MapViewer::readMapFile(std::string_view extension) const {
@@ -159,6 +223,8 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
     reconstruct(*location, pIndoor, tags::context<std::string_view>(_mapName));
     reconstruct(delta, pIndoor);
     pIndoor->bLoaded = true;
+    for (int i = 0; i < pIndoor->faces.size(); i++)
+        pIndoor->faces[i].cogNumber = i; // MM6 events refer to faces by index, MM7 events by cog number.
     BLV_InitialiseDoors();
 
     for (const LevelDecoration &decoration : pLevelDecorations) {
@@ -168,11 +234,6 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
         Vec3f pos = decoration.vPosition + Vec3f(0, 0, data->uDecorationHeight);
         pStationaryLightsStack->AddLight(pos, pIndoor->GetSector(pos), data->uLightRadius, colorTable.White, _4E94D0_light_type);
     }
-
-    std::optional<PartyPlacement> placement = placementForStartPoint(MAP_START_POINT_PARTY);
-    if (!placement)
-        throw Exception("Map '{}' has no place for the party to start at", _mapName);
-    placeParty(*placement);
 
     loadActors(actors, pIndoor->pSpawnPoints);
     MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors.", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size());
@@ -188,9 +249,6 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     if (pOutdoor->sky_texture_filename.empty())
         pOutdoor->sky_texture_filename = "plansky1"; // TODO(sargism): Find out how MM6 picks the sky for such maps.
     pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
-
-    if (std::optional<PartyPlacement> placement = placementForStartPoint(MAP_START_POINT_PARTY))
-        placeParty(*placement);
 
     OutdoorDelta_MM6 delta;
     BlobInputStream deltaStream(readMapFile("ddm"));
@@ -230,11 +288,18 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
     Actor::InitializeActors();
 }
 
-void Mm6MapViewer::triggerNearbyDoors() {
-    Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
-    for (const BLVDoor &door : pIndoor->doors) {
-        std::span<const int16_t> vertexIds(door.pVertexIDs, door.numVertices);
-        if (std::ranges::any_of(vertexIds, [&] (int id) { return (pIndoor->vertices[id] - eye).length() < 384; }))
-            switchDoorAnimation(door.doorId, DOOR_ACTION_TRIGGER); // TODO(sargism): Run the map's events instead.
+void Mm6MapViewer::interact() {
+    Pid pid = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid;
+
+    int eventId = 0;
+    if (pid.type() == OBJECT_Face) {
+        const BLVFace &face = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[pid.id()] : pOutdoor->faces[pid.id()];
+        if (face.Clickable() && !(face.attributes & FACE_EVENT_IS_HINT))
+            eventId = face.eventId;
+    } else if (pid.type() == OBJECT_Decoration) {
+        eventId = pLevelDecorations[pid.id()].uEventID;
     }
+
+    if (eventId)
+        runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
 }

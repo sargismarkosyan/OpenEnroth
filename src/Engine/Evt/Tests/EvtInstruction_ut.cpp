@@ -4,6 +4,7 @@
 
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/EvtInstruction.h"
+#include "Engine/Graphics/FaceEnums.h"
 
 #include "Utility/Streams/MemoryInputStream.h"
 
@@ -107,4 +108,46 @@ UNIT_TEST(EvtInstruction, ToString) {
     EXPECT_EQ(parse(EVENT_CheckSkill, {0, 3, 4, 0, 0, 0, 9}).toString(EVT_SOURCE_MAP), "0: evt.CheckSkill{Skill = 0, Mastery = const.GM, Level = 4, jump = 9}");
     EXPECT_EQ(parse(EVENT_CheckSkill, {0, 0, 4, 0, 0, 0, 9}).toString(EVT_SOURCE_MAP), "0: evt.CheckSkill{Skill = 0, Mastery = const.Novice, Level = 4, jump = 9}");
     EXPECT_EQ(parse(EVENT_RandomGoTo, {4, 8, 0, 0, 0, 0}).toString(EVT_SOURCE_MAP), "0: evt.RandomGoTo{jumpA = 4, jumpB = 8, jumpC = 0, jumpD = 0, jumpE = 0, jumpF = 0}");
+}
+
+UNIT_TEST(EvtInstruction, ParseMm6) {
+    // MM6 stores variables in one byte, numbers some of them differently, and uses two commands that MM7 replaced.
+    auto parseMm6 = [](std::vector<uint8_t> record) {
+        MemoryInputStream stream(record.data(), record.size());
+        return EvtInstruction::parseMm6(stream);
+    };
+
+    EvtInstruction compare = parseMm6({2, 14, 0x69, 1, 0, 0, 0, 7});
+    EXPECT_EQ(compare.opcode, EVENT_Compare);
+    EXPECT_EQ(compare.step, 2);
+    EXPECT_EQ(compare.data.variable_descr.type, VAR_MapPersistentVariable_0);
+    EXPECT_EQ(compare.data.variable_descr.value, 1);
+    EXPECT_EQ(compare.target_step, 7);
+
+    auto variable = [&](uint8_t number) { return parseMm6({0, 18, number, 0, 0, 0, 0}).data.variable_descr.type; };
+    EXPECT_EQ(variable(0x10), VAR_QBits_QuestsDone);
+    EXPECT_EQ(variable(0x32), VAR_MagicResistance);
+    EXPECT_EQ(variable(0x38), VAR_StaffSkill);
+    EXPECT_EQ(variable(0x55), VAR_DisarmTrapSkill);
+    EXPECT_EQ(variable(0x56), VAR_LearningSkill);
+    EXPECT_EQ(variable(0x57), VAR_Cursed);
+    EXPECT_EQ(variable(0xCD), VAR_AutoNotes);
+    EXPECT_EQ(variable(0xD7), VAR_ReputationInCurrentLocation);
+    EXPECT_EQ(variable(0xE2), VAR_MonthIs);
+
+    EvtInstruction texture = parseMm6({0, 12, 61, 0, 0, 0, 42, 0, 0, 0, 'a', 0});
+    EXPECT_EQ(texture.opcode, EVENT_SetModelTexture);
+    EXPECT_EQ(texture.data.model_faces_descr.model, 61);
+    EXPECT_EQ(texture.data.model_faces_descr.face, 42);
+    EXPECT_EQ(texture.str, "a");
+
+    EvtInstruction bit = parseMm6({0, 24, 4, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0x20, 0, 0, 1});
+    EXPECT_EQ(bit.opcode, EVENT_SetModelFacesBit);
+    EXPECT_EQ(bit.data.model_faces_descr.face, -1);
+    EXPECT_EQ(bit.data.model_faces_descr.face_bit, FACE_IsInvisible);
+    EXPECT_TRUE(bit.data.model_faces_descr.is_on);
+
+    EvtInstruction chest = parseMm6({5, 7, 1}); // Not supported yet, keeps its step so that the event goes on.
+    EXPECT_EQ(chest.opcode, EVENT_Invalid);
+    EXPECT_EQ(chest.step, 5);
 }
