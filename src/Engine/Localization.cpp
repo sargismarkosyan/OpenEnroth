@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -10,6 +11,7 @@
 #include "Engine/mm7text_ru.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Resources/EngineFileSystem.h"
 
 #include "Library/Serialization/Serialization.h"
 
@@ -74,6 +76,12 @@ bool Localization::initialize() {
     this->_localizationStrings[LSTR_S_HALVES_ARMOR_OF_S] = "%s halves armor of %s";
     this->_localizationStrings[LSTR_THE_CHEST_IS_FULL] = "The chest is full!";
     this->_localizationStrings[LSTR_YOU_ARE_ALREADY_INSIDE_THE_BOTTLE] = "You are already inside the bottle!";
+    this->_localizationStrings[LSTR_CHOOSE_ATTACK_SPELL] = "Select a spell then click here to set an Attack Spell";
+    this->_localizationStrings[LSTR_SET_S_AS_ATTACK_SPELL] = "Set %s as the Attack Spell";
+    this->_localizationStrings[LSTR_SWITCH_ATTACK_SPELL_S] = "Set as Attack Spell (instead of %s)";
+    this->_localizationStrings[LSTR_REMOVE_ATTACK_SPELL_S] = "Remove Attack Spell (%s)";
+    if (engine->resources()->isMm6())
+        initializeMm6PatchStrings();
 
     this->_specialAttackNames[SPECIAL_ATTACK_CURSE] = "Curse";
     this->_specialAttackNames[SPECIAL_ATTACK_WEAK] = "Weaken";
@@ -125,6 +133,29 @@ bool Localization::initialize() {
     initializeNpcProfessionNames();
 
     return true;
+}
+
+void Localization::initializeMm6PatchStrings() {
+    static constexpr std::array<std::pair<std::string_view, LstrId>, 7> keys = {{
+        {"RecoveryTimeInfo", LSTR_FMT_RECOVERY_TIME_D},
+        {"PlayerNotActive", LSTR_PLAYER_IS_NOT_ACTIVE},
+        {"QuickSavesName", LSTR_QUICKSAVE},
+        {"ChooseAttackSpell", LSTR_CHOOSE_ATTACK_SPELL},
+        {"SetAttackSpell", LSTR_SET_S_AS_ATTACK_SPELL},
+        {"SwitchAttackSpell", LSTR_SWITCH_ATTACK_SPELL_S},
+        {"RemoveAttackSpell", LSTR_REMOVE_ATTACK_SPELL_S},
+    }};
+
+    if (!dfs->exists("mm6lang.ini"))
+        return;
+
+    Blob blob = dfs->read("mm6lang.ini");
+    for (std::string_view line : split(blob.str()).by("\r\n").skip("")) {
+        size_t pos = line.find('=');
+        auto key = std::ranges::find(keys, line.substr(0, pos), &std::pair<std::string_view, LstrId>::first);
+        if (pos != std::string_view::npos && key != keys.end())
+            _localizationStrings[key->second] = line.substr(pos + 1);
+    }
 }
 
 void Localization::initializeSpellNames() {

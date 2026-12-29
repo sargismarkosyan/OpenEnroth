@@ -18,6 +18,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -25,6 +26,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/ItemUseMm6.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
@@ -648,4 +650,46 @@ MM6_TEST(SpriteEdges) {
     for (int y = 0; y < hand.height(); y++)
         edgePixels += hand[y][hand.width() - 1].a != 0;
     EXPECT_EQ(edgePixels, 15);
+}
+
+MM6_TEST(AttackSpell) {
+    // Characters can cast a spell instead of attacking, and attack as usual without the mana for it.
+    Character &character = prepareDrinker();
+    pActors.clear();
+    character.inventory.clear();
+    character.setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    character.bHaveSpell[SPELL_MM6_FLAME_ARROW] = true;
+    character.lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
+    character.mana = 10;
+
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_Spell1");
+    game.tick(1);
+    game.pressGuiButton("SpellBook_SetAttackSpell");
+    game.tick(1);
+    EXPECT_EQ(character.attackSpell, SPELL_MM6_FLAME_ARROW);
+    EXPECT_EQ(character.uQuickSpell, SPELL_NONE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+
+    for (int spellPoints : {10, 0}) {
+        character.mana = spellPoints;
+        character.timeToRecovery = 0_ticks;
+        pParty->setActiveCharacterIndex(0);
+        pSpriteObjects.clear();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(2);
+        EXPECT_EQ(character.mana < spellPoints, spellPoints > 0);
+        EXPECT_EQ(pSpriteObjects.empty(), spellPoints == 0) << spellPoints;
+        EXPECT_GT(character.timeToRecovery, 0_ticks) << spellPoints;
+    }
+
+    game.runGameRoutine([] { quickSaveGame(); });
+    character.attackSpell = SPELL_NONE;
+    game.runGameRoutine([] { quickLoadGame(); });
+    game.tick(10);
+    EXPECT_EQ(pParty->pCharacters[0].attackSpell, SPELL_MM6_FLAME_ARROW);
 }

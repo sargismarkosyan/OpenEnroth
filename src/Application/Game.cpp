@@ -563,18 +563,19 @@ static void processCombatMessage(UIMessageType msg, int param, int param2) {
         }
         return;
     }
-    case UIMSG_Attack:
+    case UIMSG_Attack: {
         if (!pParty->hasActiveCharacter()) return;
-        if (!pParty->bTurnBasedModeOn) {
-            Character::_42ECB5_CharacterAttacksActor();
+        if (pParty->bTurnBasedModeOn &&
+            (pTurnEngine->turn_stage == TE_WAIT || pTurnEngine->turn_stage == TE_MOVEMENT || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS)))
             return;
+        SpellId attackSpell = engine->resources()->isMm6() ? pParty->activeCharacter().castableAttackSpell() : SPELL_NONE;
+        if (attackSpell == SPELL_NONE) {
+            Character::_42ECB5_CharacterAttacksActor();
+        } else if (!pParty->activeCharacter().timeToRecovery) {
+            pushSpellOrRangedAttack(attackSpell, pParty->activeCharacterIndex(), CombinedSkillValue::none(), ON_CAST_CastViaQuickSpell);
         }
-        if (pTurnEngine->turn_stage == TE_WAIT ||
-            pTurnEngine->turn_stage == TE_MOVEMENT)
-            return;
-        if (!(pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
-            Character::_42ECB5_CharacterAttacksActor();
         return;
+    }
     case UIMSG_CastSpellFromBook:
         if (pTurnEngine->turn_stage != TE_MOVEMENT)
             pushSpellOrRangedAttack(static_cast<SpellId>(param), param2, CombinedSkillValue::none(), 0);
@@ -676,11 +677,17 @@ static void processMm6SpellbookMessage(UIMessageType msg, int param) {
         }
         break;
     case UIMSG_ClickInstallRemoveQuickSpellBtn:
-        if (param) {
+        if (param == MM6_SPELLBOOK_ATTACK_SPELL) {
+            if (spellbookSelectedSpell == SPELL_NONE || spellbookSelectedSpell == character.attackSpell) {
+                character.attackSpell = SPELL_NONE;
+                pAudioPlayer->playUISound(SOUND_fizzle);
+            } else {
+                character.attackSpell = spellbookSelectedSpell;
+                character.playReaction(SPEECH_SET_QUICK_SPELL);
+            }
+        } else if (param == MM6_SPELLBOOK_NO_QUICK_SPELL || spellbookSelectedSpell == SPELL_NONE || spellbookSelectedSpell == character.uQuickSpell) {
             character.uQuickSpell = SPELL_NONE;
             spellbookSelectedSpell = SPELL_NONE;
-            pAudioPlayer->playUISound(SOUND_fizzle);
-        } else if (spellbookSelectedSpell == SPELL_NONE) {
             pAudioPlayer->playUISound(SOUND_fizzle);
         } else {
             character.uQuickSpell = spellbookSelectedSpell;

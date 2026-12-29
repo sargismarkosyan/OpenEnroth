@@ -454,7 +454,7 @@ struct Character_MM7 {
     int32_t field_1930;
     int16_t timeToRecovery; // Time left for the character to recover, in game ticks. Will overflow if
                             // recovery is around 1 in-game hour, which never happens.
-    char field_1936;
+    uint8_t attackSpell; // OE addition, attack spell of an MM6 character.
     char field_1937;
     uint32_t skillPoints;
     int32_t health;
@@ -658,7 +658,8 @@ struct Character_MM6 {
     std::array<SpellBuff_MM7, 16> characterBuffs;
     std::array<uint8_t, 20> field_1368;
     int16_t timeToRecovery;
-    int16_t field_137E;
+    uint8_t attackSpell; // Unused in MM6.exe, GrayFace's patch keeps the attack spell here.
+    uint8_t field_137F;
     std::array<Unaligned<int64_t>, 17> conditions;
     std::array<uint8_t, 8> field_1408;
     uint32_t skillPoints;

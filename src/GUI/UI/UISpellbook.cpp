@@ -343,9 +343,12 @@ void GUIWindow_Spellbook::openMm6Page() {
                          BUTTON_TYPE_NORMAL, 0, UIMSG_OpenSpellbookPage, std::to_underlying(school), INPUT_ACTION_INVALID, localization->spellSchoolName(school));
 
     CreateButton("SpellBook_SetQuickSpell", {301, 332}, {55, 17}, BUTTON_TYPE_NORMAL,
-                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, 0);
+                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, MM6_SPELLBOOK_QUICK_SPELL);
+    if (engine->resources()->iconSize("gf-aspell"))
+        CreateButton("SpellBook_SetAttackSpell", {242, 332}, {55, 17}, BUTTON_TYPE_NORMAL,
+                     UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, MM6_SPELLBOOK_ATTACK_SPELL);
     CreateButton("SpellBook_RemoveQuickSpell", mm6IconPositions[page][0], {126, 82}, BUTTON_TYPE_NORMAL,
-                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, 1);
+                 UIMSG_HintSelectRemoveQuickSpellBtn, UIMSG_ClickInstallRemoveQuickSpellBtn, MM6_SPELLBOOK_NO_QUICK_SPELL);
     CreateButton({360, 332}, {55, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE));
 }
 
@@ -359,6 +362,8 @@ void GUIWindow_Spellbook::drawMm6Page() {
     render->DrawQuad2D(ui_spellbook_school_backgrounds[page], {8, 8});
     render->DrawQuad2D(assets->getIcon("pagemask"), {8, 8});
     render->DrawQuad2D(ui_spellbook_btn_quckspell, {301, 332});
+    if (engine->resources()->iconSize("gf-aspell"))
+        render->DrawQuad2D(assets->getIcon("gf-aspell"), {242, 332});
     render->DrawQuad2D(ui_spellbook_btn_close, {360, 332});
     render->DrawQuad2D(SBPageSSpellsTextureList[0], mm6IconPositions[page][0]);
 
@@ -367,8 +372,8 @@ void GUIWindow_Spellbook::drawMm6Page() {
         if (!SBPageSSpellsTextureList[index])
             continue;
 
-        bool isQuick = spell == character.uQuickSpell;
-        Color color = spell == spellbookSelectedSpell ? (isQuick ? Color(235, 15, 255) : Color(255, 15, 15)) : isQuick ? Color(15, 15, 255) : colorTable.Black;
+        bool isAssigned = spell == character.uQuickSpell || spell == character.attackSpell;
+        Color color = spell == spellbookSelectedSpell ? (isAssigned ? Color(235, 15, 255) : Color(255, 15, 15)) : isAssigned ? Color(15, 15, 255) : colorTable.Black;
         render->DrawQuad2D(SBPageSSpellsTextureList[index], mm6IconPositions[page][index]);
         DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, color, pSpellStats->pInfos[spell].name, index <= 8 ? 5 : 7,
                       Recti(nameColumns[index % 3], nameRows[index / 3], 100, 344));

@@ -703,9 +703,13 @@ enum class LstrId {
     LSTR_S_HALVES_ARMOR_OF_S            = 691, // "%s halves armor of %s"
     LSTR_THE_CHEST_IS_FULL              = 692, // "The chest is full!"
     LSTR_YOU_ARE_ALREADY_INSIDE_THE_BOTTLE = 693, // "You are already inside the bottle!"
+    LSTR_CHOOSE_ATTACK_SPELL            = 694, // "Select a spell then click here to set an Attack Spell"
+    LSTR_SET_S_AS_ATTACK_SPELL          = 695, // "Set %s as the Attack Spell"
+    LSTR_SWITCH_ATTACK_SPELL_S          = 696, // "Set as Attack Spell (instead of %s)"
+    LSTR_REMOVE_ATTACK_SPELL_S          = 697, // "Remove Attack Spell (%s)"
 
     LSTR_FIRST = LSTR_AC,
-    LSTR_LAST = LSTR_YOU_ARE_ALREADY_INSIDE_THE_BOTTLE,
+    LSTR_LAST = LSTR_REMOVE_ATTACK_SPELL_S,
 
     LSTR_FIRST_MM7 = LSTR_AC,
     LSTR_LAST_MM7 = LSTR_EVIL_ENDING,

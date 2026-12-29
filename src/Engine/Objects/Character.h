@@ -297,6 +297,12 @@ class Character {
      *                                  doesn't know it, or doesn't have the mana to cast it.
      */
     SpellId castableQuickSpell() const;
+
+    /**
+     * @return                          This character's attack spell, or `SPELL_NONE` if a regular attack should be
+     *                                  made instead.
+     */
+    SpellId castableAttackSpell() const;
     void SpendMana(int uRequiredMana);
     void PlayAwardSound();
 
@@ -437,6 +443,7 @@ class Character {
     int uBirthYear = 0;
     MagicSchool lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
     SpellId uQuickSpell = SPELL_NONE;
+    SpellId attackSpell = SPELL_NONE; // Cast by attacking, from GrayFace's patch. Only in MM6.
     IndexedBitset<1, 512> _characterEventBits;
     char _some_attack_bonus = 0;
     char _melee_dmg_bonus = 0;
