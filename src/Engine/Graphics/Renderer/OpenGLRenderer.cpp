@@ -284,11 +284,25 @@ OpenGLRenderer::~OpenGLRenderer() {
     releaseSolidFillTexture();
 }
 
+Recti OpenGLRenderer::framePixelRect(const Recti &rect) const {
+    float scaleX = static_cast<float>(framePixels.w) / outputRender.w;
+    float scaleY = static_cast<float>(framePixels.h) / outputRender.h;
+    int left = std::lround(rect.x * scaleX);
+    int top = std::lround(rect.y * scaleY);
+    int right = std::lround((rect.x + rect.w) * scaleX);
+    int bottom = std::lround((rect.y + rect.h) * scaleY);
+    return Recti(left, framePixels.h - bottom, right - left, bottom - top);
+}
+
+GLint OpenGLRenderer::interfaceFilter() const {
+    return config->graphics.RenderFilter.value() == 1 ? GL_LINEAR : GL_NEAREST;
+}
+
 RgbaImage OpenGLRenderer::ReadScreenPixels() {
-    RgbaImage result = RgbaImage::uninitialized(outputRender.w, outputRender.h);
+    RgbaImage result = RgbaImage::uninitialized(framePixels.w, framePixels.h);
     if (outputRender != outputPresent)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-    glReadPixels(0, 0, outputRender.w, outputRender.h, GL_RGBA, GL_UNSIGNED_BYTE, result.pixels().data());
+    glReadPixels(0, 0, framePixels.w, framePixels.h, GL_RGBA, GL_UNSIGNED_BYTE, result.pixels().data());
     if (outputRender != outputPresent)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     return result;
@@ -318,8 +332,39 @@ void OpenGLRenderer::BeginLines2D() {
         _lineBuffer.reset(GL_DYNAMIC_DRAW, &LineVertex::pos, &LineVertex::color);
 }
 
+/**
+ * GL lines are one pixel wide, that's too thin for a frame that is scaled up.
+ *
+ * @param lines                         Pairs of line ends.
+ * @return                              Triangles that cover the lines, one unit of the frame wide.
+ */
+static std::vector<LineVertex> linesToStrips(const std::vector<LineVertex> &lines) {
+    std::vector<LineVertex> result;
+    result.reserve(lines.size() * 3);
+    for (size_t i = 0; i + 1 < lines.size(); i += 2) {
+        LineVertex a = lines[i];
+        LineVertex b = lines[i + 1];
+        Vec2f along = b.pos - a.pos;
+        float length = along.length();
+        along = length > 0 ? along / length * 0.5f : Vec2f(0.5f, 0);
+        Vec2f across(-along.y, along.x);
+        LineVertex a1 = {a.pos - along - across, a.color};
+        LineVertex a2 = {a.pos - along + across, a.color};
+        LineVertex b1 = {b.pos + along - across, b.color};
+        LineVertex b2 = {b.pos + along + across, b.color};
+        result.insert(result.end(), {a1, a2, b1, b1, a2, b2});
+    }
+    return result;
+}
+
 void OpenGLRenderer::EndLines2D() {
     if (_lineVertices.empty()) return;
+
+    bool isScaled = framePixels != outputRender;
+    if (isScaled) {
+        _lineVertices = linesToStrips(_lineVertices);
+        glDisable(GL_CULL_FACE);
+    }
 
     _lineBuffer.update(_lineVertices);
     _lineBuffer.bind();
@@ -331,7 +376,7 @@ void OpenGLRenderer::EndLines2D() {
     uniforms.view = viewmat;
     uniforms.submit(lineshader);
 
-    glDrawArrays(GL_LINES, 0, _lineVertices.size());
+    glDrawArrays(isScaled ? GL_TRIANGLES : GL_LINES, 0, _lineVertices.size());
     drawcalls++;
 
     lineshader.unuse();
@@ -845,15 +890,16 @@ RgbaImage OpenGLRenderer::MakeViewportScreenshot(const int width, const int heig
 
     // TODO(captainurist): subImage().scale()
     RgbaImage sPixels = ReadScreenPixels();
-    float interval_x = static_cast<float>(pViewport.w) / width;
-    float interval_y = static_cast<float>(pViewport.h) / height;
+    Recti viewportPixels = framePixelRect(pViewport);
+    float interval_x = static_cast<float>(viewportPixels.w) / width;
+    float interval_y = static_cast<float>(viewportPixels.h) / height;
 
     RgbaImage pPixels = RgbaImage::solid(Color(), width, height);
 
     if (uCurrentlyLoadedLevelType != LEVEL_NULL) {
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
-                pPixels[y][x] = sPixels[outputRender.h - (y + 1) * interval_y - pViewport.y][x * interval_x + pViewport.x];
+                pPixels[y][x] = sPixels[viewportPixels.y + viewportPixels.h - (y + 1) * interval_y][x * interval_x + viewportPixels.x];
     }
 
     return pPixels;
@@ -1019,10 +1065,11 @@ void OpenGLRenderer::_set_3d_modelview_matrix() {
 // TODO(pskelton): to camera?
 void OpenGLRenderer::_set_ortho_projection(bool gameviewport) {
     if (!gameviewport) { // project over entire window
-        glViewport(0, 0, outputRender.w, outputRender.h);
+        glViewport(0, 0, framePixels.w, framePixels.h);
         projmat = glm::ortho(float(0), float(outputRender.w), float(outputRender.h), float(0), float(-1), float(1));
     } else { // project to game viewport
-        glViewport(pViewport.x, outputRender.h - (pViewport.y + pViewport.h - 1) - 1, pViewport.w, pViewport.h);
+        Recti pixels = framePixelRect(pViewport);
+        glViewport(pixels.x, pixels.y, pixels.w, pixels.h);
         projmat = glm::ortho(float(pViewport.x), float(pViewport.x + pViewport.w - 1), float(pViewport.y + pViewport.h - 1), float(pViewport.y), float(1), float(-1));
     }
 }
@@ -1982,7 +2029,8 @@ void OpenGLRenderer::DrawBillboards() {
 
 void OpenGLRenderer::SetUIClipRect(const Recti &rect) {
     this->clipRect = rect;
-    glScissor(rect.x, outputRender.h - rect.y - rect.h, rect.w, rect.h); // invert glscissor co-ords 0,0 is BL
+    Recti pixels = framePixelRect(rect);
+    glScissor(pixels.x, pixels.y, pixels.w, pixels.h);
 }
 
 void OpenGLRenderer::ResetUIClipRect() {
@@ -2142,6 +2190,7 @@ void OpenGLRenderer::EndTextNew() {
     // set texture
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, _textTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, interfaceFilter());
 
     glDrawArrays(GL_TRIANGLES, 0, _textVertices.size());
     drawcalls++;
@@ -2242,9 +2291,8 @@ void OpenGLRenderer::flushAndScale() {
         rect.w = w;
         rect.h = h;
 
-        GLenum filter = config->graphics.RenderFilter.value() == 1 ? GL_LINEAR : GL_NEAREST;
         glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-        glBlitFramebuffer(0, 0, outputRender.w, outputRender.h, rect.x, rect.y, rect.w + rect.x, rect.h + rect.y, GL_COLOR_BUFFER_BIT, filter);
+        glBlitFramebuffer(0, 0, framePixels.w, framePixels.h, rect.x, rect.y, rect.w + rect.x, rect.h + rect.y, GL_COLOR_BUFFER_BIT, interfaceFilter());
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     }
 }
@@ -2252,7 +2300,7 @@ void OpenGLRenderer::flushAndScale() {
 void OpenGLRenderer::swapBuffers() {
     if (outputRender != outputPresent) {
         glEnable(GL_SCISSOR_TEST);
-        glViewport(0, 0, outputRender.w, outputRender.h);
+        glViewport(0, 0, framePixels.w, framePixels.h);
     }
 
     openGLContext->swapBuffers();
@@ -3346,7 +3394,7 @@ bool OpenGLRenderer::Reinitialize(bool firstInit) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, outputRender.w, outputRender.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, framePixels.w, framePixels.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     glBindTexture(GL_TEXTURE_2D, 0);
 
     glBindTexture(GL_TEXTURE_2D, framebufferTextures[1]);
@@ -3354,11 +3402,11 @@ bool OpenGLRenderer::Reinitialize(bool firstInit) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, outputRender.w, outputRender.h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, framePixels.w, framePixels.h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    glViewport(0, 0, outputRender.w, outputRender.h);
-    glScissor(0, 0, outputRender.w, outputRender.h);
+    glViewport(0, 0, framePixels.w, framePixels.h);
+    glScissor(0, 0, framePixels.w, framePixels.h);
     glEnable(GL_SCISSOR_TEST);
 
     this->clipRect = Recti(Pointi(0, 0), outputRender);
@@ -3577,7 +3625,7 @@ void OpenGLRenderer::DrawTwodVerts() {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         } else {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, interfaceFilter());
         }
 
         size_t cnt = 0;

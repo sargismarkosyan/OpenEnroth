@@ -491,6 +491,9 @@ class GameConfig : public Config {
                             "Filtering method when scaling rendered framebuffer to window dimensions if they differ."
                             " 0 - disabled (render dimensions will always match window dimensions), 1 - linear filter, 2 - nearest filter"};
 
+        Bool RenderAtWindowResolution = {this, "render_at_window_resolution", true,
+                                         "Draw the scaled frame with all pixels of the window. The layout stays the same, and distant objects get sharper."};
+
         Bool HdTextures = {this, "hd_textures", true, "Use the double-size textures and sprites of GrayFace's MM6 patch if they are installed."};
 
         Bool SpriteAngleCompensation = {this, "sprite_angle_compensation", true,
