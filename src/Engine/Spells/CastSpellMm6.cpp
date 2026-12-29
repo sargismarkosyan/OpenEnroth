@@ -408,7 +408,6 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
     Duration boostTime = Duration::fromMinutes(64 + level * pick(mastery, 5, 5, 15));
     Duration travelTime = pick(mastery, Duration::fromMinutes(5), Duration::fromMinutes(10), Duration::fromHours(1)) * level;
     Duration cureTime = pick(mastery, Duration::fromMinutes(3), Duration::fromHours(1), Duration::fromDays(1)) * level;
-    Duration longCureTime = pick(mastery, Duration::fromMinutes(3), Duration::fromHours(3), Duration::fromDays(3)) * level;
     int statBonus = 10 + level * pick(mastery, 2, 3, 3);
 
     switch (spell) {
@@ -627,7 +626,7 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
 
         case SPELL_MM6_AWAKEN:
             for (Character *character : targetCharacters(*cast, MASTERY_NOVICE))
-                if (cure(*cast, character, {CONDITION_SLEEP}, longCureTime) && !character->conditions.has(CONDITION_SLEEP))
+                if (cure(*cast, character, {CONDITION_SLEEP}, cureTime) && !character->conditions.has(CONDITION_SLEEP))
                     character->playReaction(SPEECH_AWAKEN);
             break;
         case SPELL_MM6_STONE_TO_FLESH:
@@ -637,29 +636,29 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
             cure(*cast, target, {CONDITION_CURSED}, cureTime);
             break;
         case SPELL_MM6_REMOVE_FEAR:
-            cure(*cast, target, {CONDITION_FEAR}, longCureTime);
+            cure(*cast, target, {CONDITION_FEAR}, cureTime);
             break;
         case SPELL_MM6_CURE_PARALYSIS:
-            cure(*cast, target, {CONDITION_PARALYZED}, longCureTime);
+            cure(*cast, target, {CONDITION_PARALYZED}, cureTime);
             break;
         case SPELL_MM6_CURE_INSANITY:
-            if (cure(*cast, target, {CONDITION_INSANE}, longCureTime))
+            if (cure(*cast, target, {CONDITION_INSANE}, cureTime))
                 target->SetCondition(CONDITION_WEAK, 0);
             break;
         case SPELL_MM6_CURE_WEAKNESS:
-            cure(*cast, target, {CONDITION_WEAK}, longCureTime);
+            cure(*cast, target, {CONDITION_WEAK}, cureTime);
             break;
         case SPELL_MM6_CURE_POISON:
-            cure(*cast, target, {CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM, CONDITION_POISON_SEVERE}, longCureTime);
+            cure(*cast, target, {CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM, CONDITION_POISON_SEVERE}, cureTime);
             break;
         case SPELL_MM6_CURE_DISEASE:
-            cure(*cast, target, {CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE}, longCureTime);
+            cure(*cast, target, {CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE}, cureTime);
             break;
 
         case SPELL_MM6_RAISE_DEAD:
         case SPELL_MM6_RESURRECTION: {
             bool had = spell == SPELL_MM6_RAISE_DEAD ? cure(*cast, target, {CONDITION_DEAD, CONDITION_UNCONSCIOUS}, cureTime) :
-                                                       cure(*cast, target, {CONDITION_ERADICATED, CONDITION_DEAD, CONDITION_UNCONSCIOUS}, longCureTime);
+                                                       cure(*cast, target, {CONDITION_ERADICATED, CONDITION_DEAD, CONDITION_UNCONSCIOUS}, cureTime);
             if (had && !target->IsDead() && !target->IsEradicated()) {
                 target->health = std::max(target->health, 1);
                 target->SetCondition(CONDITION_WEAK, 0);

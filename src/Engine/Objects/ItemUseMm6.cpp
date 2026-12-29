@@ -34,11 +34,12 @@ static void lowerStat(Character *character, Attribute stat, int amount) {
     character->_stats[stat] = std::max(1, character->_stats[stat] - amount);
 }
 
-static void drinkEssence(Character *character, Attribute raised, Attribute lowered) {
+static bool drinkEssence(Character *character, Attribute raised, Attribute lowered) {
     if (std::exchange(character->_pureStatPotionUsed[raised], true))
-        return;
+        return false;
     character->_stats[raised] += 15;
     lowerStat(character, lowered, 5);
+    return true;
 }
 
 static void lowerOtherStats(Character *character, std::optional<Attribute> except) {
@@ -128,42 +129,48 @@ static bool drinkPotion(Character *character) {
             character->sAgeModifier++;
             break;
         case 179: // Divine cure.
-            if (character->health <= character->GetMaxHealth()) {
-                character->health += 100;
-                if (character->health > 0)
-                    character->conditions.reset(CONDITION_UNCONSCIOUS);
-                character->sAgeModifier++;
-            }
+            if (character->health > character->GetMaxHealth())
+                return false;
+            character->health += 100;
+            if (character->health > 0)
+                character->conditions.reset(CONDITION_UNCONSCIOUS);
+            character->sAgeModifier++;
             break;
         case 180: // Divine magic.
-            if (character->mana <= character->GetMaxMana()) {
-                character->mana += 100;
-                character->sAgeModifier++;
-            }
+            if (character->mana > character->GetMaxMana())
+                return false;
+            character->mana += 100;
+            character->sAgeModifier++;
             break;
         case 181:
-            drinkEssence(character, ATTRIBUTE_MIGHT, ATTRIBUTE_INTELLIGENCE);
+            if (!drinkEssence(character, ATTRIBUTE_MIGHT, ATTRIBUTE_INTELLIGENCE))
+                return false;
             break;
         case 182:
-            drinkEssence(character, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_MIGHT);
+            if (!drinkEssence(character, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_MIGHT))
+                return false;
             break;
         case 183:
-            drinkEssence(character, ATTRIBUTE_PERSONALITY, ATTRIBUTE_SPEED);
+            if (!drinkEssence(character, ATTRIBUTE_PERSONALITY, ATTRIBUTE_SPEED))
+                return false;
             break;
         case 184:
-            if (!std::exchange(character->_pureStatPotionUsed[ATTRIBUTE_ENDURANCE], true)) {
-                character->_stats[ATTRIBUTE_ENDURANCE] += 15;
-                lowerOtherStats(character, ATTRIBUTE_ENDURANCE);
-            }
+            if (std::exchange(character->_pureStatPotionUsed[ATTRIBUTE_ENDURANCE], true))
+                return false;
+            character->_stats[ATTRIBUTE_ENDURANCE] += 15;
+            lowerOtherStats(character, ATTRIBUTE_ENDURANCE);
             break;
         case 185:
-            drinkEssence(character, ATTRIBUTE_ACCURACY, ATTRIBUTE_LUCK);
+            if (!drinkEssence(character, ATTRIBUTE_ACCURACY, ATTRIBUTE_LUCK))
+                return false;
             break;
         case 186:
-            drinkEssence(character, ATTRIBUTE_SPEED, ATTRIBUTE_PERSONALITY);
+            if (!drinkEssence(character, ATTRIBUTE_SPEED, ATTRIBUTE_PERSONALITY))
+                return false;
             break;
         case 187:
-            drinkEssence(character, ATTRIBUTE_LUCK, ATTRIBUTE_ACCURACY);
+            if (!drinkEssence(character, ATTRIBUTE_LUCK, ATTRIBUTE_ACCURACY))
+                return false;
             break;
         case 188: // Rejuvenation.
             lowerOtherStats(character, std::nullopt);

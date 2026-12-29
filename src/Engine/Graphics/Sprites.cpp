@@ -147,5 +147,5 @@ void drawSprite2D(int spriteId, Duration time, Pointi bottomCenter) {
         return;
 
     Sizei size(image->width() * frame->scale, image->height() * frame->scale);
-    render->DrawImage(image, Recti({bottomCenter.x - size.w / 2, bottomCenter.y - size.h}, size), frame->paletteId);
+    render->DrawImage(image, Recti({bottomCenter.x - size.w / 2 + 1, bottomCenter.y - size.h + 1}, size), frame->paletteId);
 }

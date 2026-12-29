@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -17,6 +18,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
@@ -32,10 +34,10 @@
 // Everything below is at the same place as in MM6.exe.
 static constexpr std::array<int, 4> PORTRAIT_X = {22, 135, 248, 361}; // The 4th is at 360 in MM6.exe, off center in its stone frame.
 static constexpr std::array<int, 4> BARS_X = {93, 206, 319, 431};
-static constexpr std::array<int, 4> SELECTION_X = {51, 164, 277, 390}; // Center of the ring.
+static constexpr std::array<int, 4> SELECTION_X = {50, 163, 276, 389}; // Center of the ring.
 static constexpr std::array<InputAction, 4> SELECT_ACTIONS = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2, INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4};
 static constexpr int PORTRAIT_Y = 383;
-static constexpr int SELECTION_BOTTOM = 468;
+static constexpr int SELECTION_BOTTOM = 467;
 
 struct BuffMarker {
     PartyBuff buff;
@@ -72,6 +74,18 @@ static void drawBar(const std::shared_ptr<GraphicsImage> &image, int x, float ra
     render->ResetUIClipRect();
 }
 
+/**
+ * @param name                          Name of the picture.
+ * @return                              The picture, with everything that is black in 16-bit color transparent.
+ */
+static std::shared_ptr<GraphicsImage> loadBlackKeyedIcon(std::string_view name) {
+    RgbaImage image = engine->resources()->icon(name);
+    for (Color &pixel : image.pixels())
+        if (pixel.r < 8 && pixel.g < 4 && pixel.b < 8)
+            pixel = Color();
+    return GraphicsImage::Create(std::move(image));
+}
+
 void createMm6CharacterButtons(GUIWindow *window) {
     for (int i = 0; i < 4; i++) {
         window->CreateButton(fmt::format("Game_Character{}", i + 1), {PORTRAIT_X[i], PORTRAIT_Y}, {59, 79}, BUTTON_TYPE_CHARACTER,
@@ -91,8 +105,8 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     _border2 = assets->getIcon("border2.pcx");
     _border3 = assets->getIcon("border3");
     _border4 = assets->getIcon("border4");
-    _border5 = assets->getIcon("border5");
-    _border6 = assets->getIcon("border6");
+    _border5 = loadBlackKeyedIcon("border5");
+    _border6 = loadBlackKeyedIcon("border6");
     for (int i = 0; i < 8; i++)
         game_ui_minimap_dirs[i] = assets->getIcon(fmt::format("mapdir{}", i + 1));
     game_ui_minimap_compass = assets->getIcon("compass");

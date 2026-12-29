@@ -24,7 +24,9 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/ItemUseMm6.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Tables/HouseTable.h"
@@ -36,6 +38,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
 
 // Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
@@ -552,4 +555,97 @@ MM6_TEST(HouseMenuHoverHitbox) {
     }
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+}
+
+MM6_TEST(CureReach) {
+    // Cures used to reach three times further back than their descriptions say.
+    Character &character = prepareDrinker();
+    pParty->GetPlayingTime() += Duration::fromDays(10);
+    for (auto [mastery, age, isCured] : std::initializer_list<std::tuple<Mastery, Duration, bool>>{
+        {MASTERY_EXPERT, Duration::fromMinutes(110), true}, {MASTERY_EXPERT, Duration::fromMinutes(130), false},
+        {MASTERY_MASTER, Duration::fromHours(47), true}, {MASTERY_MASTER, Duration::fromHours(49), false}}) {
+        character.conditions.resetAll();
+        character.conditions.set(CONDITION_POISON_WEAK, pParty->GetPlayingTime() - age);
+        character.mana = 100;
+        character.setSkillValue(SKILL_BODY, CombinedSkillValue(2, mastery));
+        game.runGameRoutine([] { pushSpellOrRangedAttack(SPELL_MM6_CURE_POISON, 0, CombinedSkillValue::none(), 0); });
+        game.tick(1);
+        game.pressAndReleaseButton(BUTTON_LEFT, 50, 420); // The first portrait.
+        game.tick(1);
+        EXPECT_LT(character.mana, 100);
+        EXPECT_EQ(character.conditions.has(CONDITION_POISON_WEAK), !isCured) << age.ticks();
+    }
+}
+
+MM6_TEST(ResistedWeaponEnchantments) {
+    // Magic damage of weapons used to hurt monsters that are immune to it.
+    Character &character = prepareDrinker();
+    character.inventory.clear();
+    character.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(ITEM_MM6_ARTIFACT_ARES));
+    character._stats[ATTRIBUTE_ACCURACY] = 500;
+    ASSERT_FALSE(pActors.empty());
+    for (int resistance : {0, 200}) {
+        Actor &monster = pActors[0];
+        monster.monsterInfo.resPhysical = 200;
+        monster.monsterInfo.resFire = resistance;
+        monster.hp = 10000;
+        game.runGameRoutine([] {
+            for (int i = 0; i < 50; i++)
+                Actor::DamageMonsterFromParty(Pid(OBJECT_Character, 0), 0, Vec3f());
+        });
+        EXPECT_EQ(monster.hp == 10000, resistance == 200) << resistance;
+    }
+}
+
+MM6_TEST(PotionsWithoutEffect) {
+    // Black potions that do nothing used to be lost.
+    Character &character = prepareDrinker();
+    character.inventory.clear();
+    for (int id : {179, 180, 181, 182, 183, 184, 185, 186, 187}) { // Divine cure, divine magic and the essences.
+        character.health = character.GetMaxHealth();
+        character.mana = character.GetMaxMana();
+        for (bool isWasted : {false, true}) {
+            pParty->takeHoldingItem();
+            pParty->setHoldingItem(Item(static_cast<ItemId>(id)));
+            game.runGameRoutine([&] { useItemMm6(&character, 0); });
+            EXPECT_EQ(std::to_underlying(pParty->pPickedItem.itemId) == id, isWasted) << id;
+        }
+    }
+}
+
+MM6_TEST(ShopsRefuseBlasters) {
+    // Weapon shops used to buy blasters.
+    Character &character = prepareDrinker();
+    for (auto [itemId, isBought] : {std::pair(ITEM_BLASTER, false), std::pair(static_cast<ItemId>(1), true)}) {
+        character.inventory.clear();
+        character.inventory.add(Pointi(0, 0), Item(itemId));
+        game.runGameRoutine([] {
+            if (enterHouse(HOUSE_FIRST_WEAPON_SHOP))
+                createHouseUI(HOUSE_FIRST_WEAPON_SHOP);
+        });
+        game.tick(2);
+        ASSERT_NE(pDialogueWindow, nullptr);
+        GUIButton *sell = pDialogueWindow->GetControl(pDialogueWindow->pStartingPosActiveItem + 1);
+        game.pressAndReleaseButton(BUTTON_LEFT, sell->rect.center());
+        game.tick(2);
+        int gold = pParty->GetGold();
+        game.pressAndReleaseButton(BUTTON_LEFT, packGridTopLeft() + Pointi(16, 16));
+        game.tick(2);
+        EXPECT_EQ(pParty->GetGold() > gold, isBought);
+        EXPECT_EQ(!character.inventory.entry(Pointi(0, 0)), isBought);
+        for (int i = 0; i < 2; i++) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick(2);
+        }
+    }
+}
+
+MM6_TEST(SpriteEdges) {
+    // Sprites used to lose the last pixel of every line, the turn-based hand had no outline on its right side.
+    RgbaImage hand = engine->resources()->sprite("newhand5");
+    ASSERT_EQ(hand.size(), Sizei(24, 43));
+    int edgePixels = 0;
+    for (int y = 0; y < hand.height(); y++)
+        edgePixels += hand[y][hand.width() - 1].a != 0;
+    EXPECT_EQ(edgePixels, 15);
 }
