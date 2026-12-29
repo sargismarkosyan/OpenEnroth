@@ -188,7 +188,11 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EXPECT_EQ(monsters.data.monster_descr.z, 3);
     EXPECT_EQ(monsters.data.monster_descr.group, 0);
 
-    EvtInstruction unknown = parseMm6({5, 69, 1}); // Keeps its step so that the event goes on.
+    EvtInstruction refund = parseMm6({12, 69, 8});
+    EXPECT_EQ(refund.opcode, EVENT_RefundChestArtifacts);
+    EXPECT_EQ(refund.data.chest_id, 8);
+
+    EvtInstruction unknown = parseMm6({5, 70, 1}); // Keeps its step so that the event goes on.
     EXPECT_EQ(unknown.opcode, EVENT_Invalid);
     EXPECT_EQ(unknown.step, 5);
 }

@@ -293,6 +293,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (!Chest::open(ir.data.chest_id, _context.objectPid))
                 return {EVT_FLOW_STOP};
             break;
+        case EVENT_RefundChestArtifacts:
+            if (ir.data.chest_id < vChests.size())
+                vChests[ir.data.chest_id].refundArtifacts();
+            break;
         case EVENT_ShowFace:
             for (Character &character : iterateCharacters(ir.who, vrng))
                 character.playEmotion(ir.data.portrait_id, 0_ticks);

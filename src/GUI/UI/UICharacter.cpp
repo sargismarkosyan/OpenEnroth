@@ -804,11 +804,12 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     GUIWindow::DrawText(assets->pFontArrus.get(), {26, pY}, colorTable.White,
                                      formatLeftCol(LSTR_ARMOR_CLASS, player->GetActualAC(), player->GetBaseAC()), pGUIWindow_CurrentMenu->frameRect);
     pY += 2 * assets->pFontArrus->GetHeight() - 2;
+    Condition condition = engine->resources()->isMm6() ? player->statCondition() : player->GetMajorConditionIdx();
     auto str12 =
         fmt::format("{}: {::}{}\n",
                      localization->str(LSTR_CONDITION),
-                     GetConditionDrawColor(player->GetMajorConditionIdx()).tag(),
-                     localization->characterConditionName(player->GetMajorConditionIdx()));
+                     GetConditionDrawColor(condition).tag(),
+                     localization->characterConditionName(condition));
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {26, pY}, colorTable.White, str12, 226, 0);
 
     pY += assets->pFontArrus->GetHeight() + -1;

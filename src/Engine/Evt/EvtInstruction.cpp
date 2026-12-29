@@ -381,6 +381,7 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_InputString:
     case EVENT_ShowMessage:
     case EVENT_PressAnyKey:
+    case EVENT_RefundChestArtifacts:
         break;
     case EVENT_ShowFace:
     case EVENT_ReceiveDamage:

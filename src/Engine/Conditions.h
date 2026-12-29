@@ -15,4 +15,12 @@ class Character;
  */
 bool blockCondition(Character *character, Condition condition);
 
+/**
+ * @return                              All conditions, the worst one first. Decides which one is shown.
+ */
 const std::array<Condition, 18> &conditionImportancyTable();
+
+/**
+ * @return                              All conditions, in the order that decides which one changes the stats in MM6.
+ */
+const std::array<Condition, 18> &statConditionImportancyTable();

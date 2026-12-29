@@ -76,6 +76,7 @@ bool visitEvtFields(Instruction &ir, Visitor &&visitor) {
         fld(str, "Name", &ir.str);
         return true;
     case EVENT_OpenChest:
+    case EVENT_RefundChestArtifacts:
         fld(u8, "Id", &data.chest_id);
         return true;
     case EVENT_ShowFace: // TODO(yoctozepto): not present in used MM7 data
