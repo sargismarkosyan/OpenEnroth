@@ -1,6 +1,9 @@
 #include "GUI/UI/UIInventory.h"
 
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Party.h"
@@ -21,5 +24,9 @@ void GUIWindow_Inventory_CastSpell::Update() {
     draw_leather();
     CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
     CharacterUI_DrawPaperdoll(&pParty->activeCharacter());
+    if (engine->resources()->isMm6()) {
+        render->DrawQuad2D(assets->getIcon("buttexi1"), pBtn_ExitCancel->rect.topLeft());
+        return;
+    }
     render->DrawQuad2D(dialogue_ui_x_x_u, pBtn_ExitCancel->rect.topLeft());
 }

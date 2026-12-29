@@ -20,7 +20,8 @@ enum class ParticleFlag : uint32_t {
     ParticleType_Diffuse = 0x0100,   // colored plane
     ParticleType_Line = 0x0200,      // line
     ParticleType_Bitmap = 0x0400,    // textured planed
-    ParticleType_Sprite = 0x0800
+    ParticleType_Sprite = 0x0800,
+    ParticleType_Dot = 0x1000        // colored plane, two pixels wide at any distance, MM6
 };
 using enum ParticleFlag;
 MM_DECLARE_FLAGS(ParticleFlags, ParticleFlag)

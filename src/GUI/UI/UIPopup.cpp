@@ -639,6 +639,96 @@ static void DrawMonsterPortrait(const Recti &rc, SpriteFrame *Portrait, int Y_Of
 }
 
 /**
+ * @param actor                         Monster that a popup shows.
+ * @return                              Current frame of its animation in the popup.
+ */
+static SpriteFrame *nextMonsterPopupFrame(const Actor &actor) {
+    // TODO(captainurist): function-local static, the doll's animation state should live in the popup window.
+    static Actor pMonsterInfoUI_Doll;
+
+    Duration actionLen;
+    if (actor.monsterInfo.id == pMonsterInfoUI_Doll.monsterInfo.id) {
+        actionLen = pMonsterInfoUI_Doll.currentActionLength;
+    } else {
+        // copy actor info if different
+        pMonsterInfoUI_Doll = actor;
+        pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Bored;
+        pMonsterInfoUI_Doll.currentActionTime = 0_ticks;
+        actionLen = Duration::randomRealtimeSeconds(vrng, 1, 3);
+        pMonsterInfoUI_Doll.currentActionLength = actionLen;
+    }
+
+    if (pMonsterInfoUI_Doll.currentActionTime > actionLen) {
+        pMonsterInfoUI_Doll.currentActionTime = 0_ticks;
+        if (pMonsterInfoUI_Doll.currentActionAnimation == ANIM_Bored ||
+            pMonsterInfoUI_Doll.currentActionAnimation == ANIM_AtkMelee) {
+            pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Standing;
+            pMonsterInfoUI_Doll.currentActionLength = Duration::randomRealtimeSeconds(vrng, 1, 2);
+        } else {
+            // rand();
+            pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Bored;
+            if (!isPeasant(pMonsterInfoUI_Doll.monsterInfo.id) && vrng->random(30) < 100)
+                pMonsterInfoUI_Doll.currentActionAnimation = ANIM_AtkMelee;
+            pMonsterInfoUI_Doll.currentActionLength =
+                    pSpriteFrameTable
+                            ->pSpriteSFrames[actor.spriteIds[pMonsterInfoUI_Doll.currentActionAnimation]]
+                            .animationLength;
+        }
+    }
+
+    SpriteFrame *result = pSpriteFrameTable->GetFrame(actor.spriteIds[pMonsterInfoUI_Doll.currentActionAnimation], pMonsterInfoUI_Doll.currentActionTime);
+    pMonsterInfoUI_Doll.currentActionTime += animTimer->dt();
+    return result;
+}
+
+/**
+ * Draws a monster, its name, health and active spells, like `MM6.exe`.
+ *
+ * @param actor                         Monster to show.
+ * @param window                        Box to draw in.
+ */
+static void drawMonsterPopupMm6(Actor &actor, const Recti &window) {
+    static constexpr std::array<int, 58> offsets = {
+        -40, -30, -20, 0, -30, 0, -30, 0, -60, 0, 0, 0, -60, -100, -30, -30, 0, 0, 0, -20, 0, 0, -120, 0, 0, -20, 0, -50, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, -30, -50, 0, 0, 0, -30, 0, 0, 0, 0, 0, -20, 0, -20, 0, 30, 0, 0, 0, 0};
+    static constexpr std::array<std::pair<ActorBuff, LstrId>, 8> buffs = {{
+        {ACTOR_BUFF_CHARM, LSTR_CHARMED},
+        {ACTOR_BUFF_MM6_CURSED, LSTR_CURSED},
+        {ACTOR_BUFF_SHRINK, LSTR_SHRUNK},
+        {ACTOR_BUFF_AFRAID, LSTR_AFRAID},
+        {ACTOR_BUFF_STONED, LSTR_STONED},
+        {ACTOR_BUFF_PARALYZED, LSTR_PARALYZED},
+        {ACTOR_BUFF_SLOWED, LSTR_SLOWED},
+        {ACTOR_BUFF_MM6_FEEBLEMIND, LSTR_FEEBLEMINDED},
+    }};
+
+    SpriteFrame *frame = nextMonsterPopupFrame(actor);
+    const std::shared_ptr<GraphicsImage> &sprite = frame->sprites[0];
+    int type = (std::to_underlying(actor.monsterInfo.id) - 1) / 3;
+    Recti picture(window.x + (window.w - sprite->width()) / 2, window.y + 50 + offsets[type], sprite->width(), sprite->height());
+    render->SetUIClipRect(Recti(window.x + 12, window.y + 12, window.w - 26, window.h - 26));
+    render->DrawImage(sprite, picture, frame->paletteId);
+    render->ResetUIClipRect();
+
+    GUIWindow::DrawTitleText(assets->pFontComic.get(), 0, 12, colorTable.PaleCanary, actor.GetDisplayName(), 3, window);
+    drawMonsterHealthBar(&actor, window);
+
+    GUIFont *font = assets->pFontSmallnum.get();
+    int y = window.h - 12 - 2 * font->GetHeight();
+    for (const auto &[buff, name] : buffs) {
+        if (!actor.buffs[buff].Active())
+            continue;
+        y -= font->GetHeight();
+        GUIWindow::DrawText(font, {12, y}, colorTable.White, localization->str(name), window);
+    }
+
+    if (pParty->hasItem(ITEM_MM6_HORN_OF_ROS)) {
+        std::string health = fmt::format("{}: {}", localization->str(LSTR_HIT_POINTS), actor.hp);
+        GUIWindow::DrawTitleText(font, 0, window.h - 12 - font->GetHeight(), colorTable.White, health, 3, window);
+    }
+}
+
+/**
  * Render the monster info popup
  * @param uActorID ID of the actor to show info for
  * @param pWindow The window to render into, or `null` to measure content only
@@ -658,49 +748,14 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
         , Y_EFFECT_LIST = Y_POS_DOLL + SIZE_DOLL       // Lower edge doll frame - add an empty line!
         , RIGHT_BOTTOM_MARGIN = 16;                    // Added to measured bottom and right edge of rendered text
 
-    // TODO(captainurist): function-local static, the doll's animation state should live in the popup window.
-    static Actor pMonsterInfoUI_Doll;
     MonsterInfo &monsterInfo = pActors[uActorID].monsterInfo;
 
     /*------------------------------- Top and Doll -------------------------------*/
     if (pWindow) {
-        Duration actionLen;
-        if (monsterInfo.id == pMonsterInfoUI_Doll.monsterInfo.id) {
-            actionLen = pMonsterInfoUI_Doll.currentActionLength;
-        } else {
-            // copy actor info if different
-            pMonsterInfoUI_Doll = pActors[uActorID];
-            pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Bored;
-            pMonsterInfoUI_Doll.currentActionTime = 0_ticks;
-            actionLen = Duration::randomRealtimeSeconds(vrng, 1, 3);
-            pMonsterInfoUI_Doll.currentActionLength = actionLen;
-        }
-
-        if (pMonsterInfoUI_Doll.currentActionTime > actionLen) {
-            pMonsterInfoUI_Doll.currentActionTime = 0_ticks;
-            if (pMonsterInfoUI_Doll.currentActionAnimation == ANIM_Bored ||
-                pMonsterInfoUI_Doll.currentActionAnimation == ANIM_AtkMelee) {
-                pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Standing;
-                pMonsterInfoUI_Doll.currentActionLength = Duration::randomRealtimeSeconds(vrng, 1, 2);
-            } else {
-                // rand();
-                pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Bored;
-                if (!isPeasant(pMonsterInfoUI_Doll.monsterInfo.id) && vrng->random(30) < 100)
-                    pMonsterInfoUI_Doll.currentActionAnimation = ANIM_AtkMelee;
-                pMonsterInfoUI_Doll.currentActionLength =
-                        pSpriteFrameTable
-                                ->pSpriteSFrames[pActors[uActorID].spriteIds[pMonsterInfoUI_Doll.currentActionAnimation]]
-                                .animationLength;
-            }
-        }
-
             Recti doll_rect(pWindow->x + X_POS_DOLL, pWindow->y + Y_POS_DOLL, SIZE_DOLL, SIZE_DOLL);
 
         {
-            SpriteFrame *Portrait_Sprite = pSpriteFrameTable->GetFrame(
-                    pActors[uActorID]
-                            .spriteIds[pMonsterInfoUI_Doll.currentActionAnimation],
-                    pMonsterInfoUI_Doll.currentActionTime);
+            SpriteFrame *Portrait_Sprite = nextMonsterPopupFrame(pActors[uActorID]);
 
             // Draw portrait border
             render->ResetUIClipRect();
@@ -718,7 +773,6 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
             int Popup_Y_Offset = monster_popup_y_offsets[monsterTypeForMonsterId(monsterInfo.id)] - 40;
             DrawMonsterPortrait(doll_rect, Portrait_Sprite, Popup_Y_Offset);
         }
-        pMonsterInfoUI_Doll.currentActionTime += animTimer->dt();
 
         // Draw name and profession
         std::string str = pActors[uActorID].GetDisplayName();
@@ -1808,7 +1862,8 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                     GameUI_CharacterQuickRecord_Draw(Recti(38, 60, 400, 200), characterIndex);
             } else if ((int)pX > pViewport.x + pViewport.w - 1) {
                 if (pY >= 130) {
-                    if (pX >= 476 && pX <= 636 && pY >= 240 && pY <= 300) { // buff_tooltip zone
+                    Recti buffs = engine->resources()->isMm6() ? Recti(489, 230, 137, 26) : Recti(476, 240, 161, 61);
+                    if (buffs.contains(Pointi(pX, pY))) {
                         drawBuffPopupWindow();
                     } else if (engine->resources()->isMm6()) {
                         if (Recti(491, 149, 64, 74).contains(Pointi(pX, pY)))
@@ -1836,7 +1891,12 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                 Pid pointedObject = engine->PickMouseForInfo().pid;
                 /*else
                 pointedObject = render->pActiveZBuffer[pX + pSRZBufferLineOffsets[pY]];*/
-                if (pointedObject.type() == OBJECT_Actor) {
+                if (pointedObject.type() == OBJECT_Actor && engine->resources()->isMm6()) {
+                    render->BeginScene2D();
+                    Recti window(pX <= 320 ? pX + 30 : pX - 286, 40, 256, 256);
+                    GUIWindow::DrawMessageBox(window, "");
+                    drawMonsterPopupMm6(pActors[pointedObject.id()], window);
+                } else if (pointedObject.type() == OBJECT_Actor) {
                     render->BeginScene2D();
                     auto [w, h] = MonsterPopup_Draw(pointedObject.id(), nullptr);
                     popup_window.w = w;

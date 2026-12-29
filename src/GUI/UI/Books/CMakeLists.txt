@@ -6,6 +6,7 @@ set(GUI_UI_BOOKS_SOURCES
         JournalBook.cpp
         LloydsBook.cpp
         MapBook.cpp
+        PortalBooksMm6.cpp
         QuestBook.cpp
         TownPortalBook.cpp)
 
@@ -15,6 +16,7 @@ set(GUI_UI_BOOKS_HEADERS
         JournalBook.h
         LloydsBook.h
         MapBook.h
+        PortalBooksMm6.h
         QuestBook.h
         TownPortalBook.h)
 

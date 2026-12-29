@@ -20,11 +20,13 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/MonsterTable.h"
+#include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/AttackList.h"
@@ -186,6 +188,28 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
     int distancemod = 3;
     int spriteId = -1;
 
+    if (engine->resources()->isMm6()) {
+        if (uSpellID == SPELL_MM6_DISPEL_MAGIC) {
+            for (SpellBuff &buff : pParty->pPartyBuffs)
+                buff.Reset();
+            for (Character &character : pParty->pCharacters) {
+                int bonus = character.GetParameterBonus(character.GetActualPersonality()) + character.GetParameterBonus(character.GetActualLuck());
+                if (grng->random(std::max(bonus + 30, 1)) < 30)
+                    for (SpellBuff &buff : character.pCharacterBuffs)
+                        buff.Reset();
+            }
+            pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
+            return;
+        }
+        if (uSpellID == SPELL_MM6_MASS_CURSE) {
+            for (Character &character : pParty->pCharacters)
+                if (character.CanAct())
+                    character.SetCondition(CONDITION_CURSED, 1);
+            pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
+            return;
+        }
+    }
+
     static const int ONE_THIRD_PI = TrigLUT.uIntegerPi / 3;
 
     if (pDir->uDistance < meleeRange) {
@@ -196,7 +220,11 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
         distancemod = 2;
     }
 
-    switch (uSpellID) {
+    SpellId castAs = uSpellID;
+    if (engine->resources()->isMm6() && uSpellID != SPELL_MM6_METEOR_SHOWER)
+        castAs = SPELL_FIRE_FIRE_BOLT; // One projectile.
+
+    switch (castAs) {
         case SPELL_FIRE_FIRE_BOLT:
         case SPELL_FIRE_FIREBALL:
         case SPELL_FIRE_INCINERATE:
@@ -212,7 +240,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
         case SPELL_LIGHT_LIGHT_BOLT:
         case SPELL_DARK_TOXIC_CLOUD:
         case SPELL_DARK_DRAGON_BREATH:
-            sprite.spriteId = SpellSpriteMapping[uSpellID];
+            sprite.spriteId = spriteForSpell(uSpellID);
             sprite.uObjectDescID = GetObjDescId(uSpellID);
             sprite.containing_item.Reset();
             sprite.uSpellID = uSpellID;
@@ -269,10 +297,10 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     meteors = 8;
                     break;
                 case MASTERY_EXPERT:
-                    meteors = 10;
+                    meteors = engine->resources()->isMm6() ? 12 : 10;
                     break;
                 case MASTERY_MASTER:
-                    meteors = 12;
+                    meteors = engine->resources()->isMm6() ? 16 : 12;
                     break;
                 case MASTERY_GRANDMASTER:
                     meteors = 14;
@@ -291,7 +319,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     yaw = TrigLUT.atan2(j, k);
                 }
                 sprite.containing_item.Reset();
-                sprite.spriteId = SpellSpriteMapping[uSpellID];
+                sprite.spriteId = spriteForSpell(uSpellID);
                 sprite.uObjectDescID = GetObjDescId(uSpellID);
                 sprite.spell_level = uSkillMastery.level();
                 sprite.spell_skill = MASTERY_NONE; // TODO(captainurist): why do we ignore passed skill mastery?
@@ -336,7 +364,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     break;
             }
 
-            sprite.spriteId = SpellSpriteMapping[uSpellID];
+            sprite.spriteId = spriteForSpell(uSpellID);
             sprite.uObjectDescID = GetObjDescId(uSpellID);
             sprite.containing_item.Reset();
             sprite.uSpellID = SPELL_AIR_SPARKS;
@@ -587,7 +615,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     break;
             }
 
-            sprite.spriteId = SpellSpriteMapping[uSpellID];
+            sprite.spriteId = spriteForSpell(uSpellID);
             sprite.uObjectDescID = GetObjDescId(uSpellID);
             sprite.containing_item.Reset();
             sprite.uSpellID = uSpellID;
@@ -643,7 +671,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
 }
 
 unsigned short Actor::GetObjDescId(SpellId spellId) {
-    return pObjectTable->ObjectIDByItemID(SpellSpriteMapping[spellId]); // crash here
+    return pObjectTable->ObjectIDByItemID(spriteForSpell(spellId)); // crash here
 }
 
 bool Actor::ArePeasantsOfSameFaction(Actor *a1, Actor *a2) {
@@ -660,6 +688,14 @@ bool Actor::ArePeasantsOfSameFaction(Actor *a1, Actor *a2) {
 //----- (0043AC45) --------------------------------------------------------
 void Actor::AggroSurroundingPeasants(unsigned int uActorID, int a2) {
     Actor *victim = &pActors[uActorID];
+    if (engine->resources()->isMm6()) { // Only the victim gets angry.
+        if (victim->GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY && !victim->buffs[ACTOR_BUFF_CHARM].Active())
+            currentLocationInfo().reputation -= 50;
+        victim->attributes |= ACTOR_AGGRESSOR;
+        victim->buffs[ACTOR_BUFF_CHARM].Reset();
+        victim->buffs[ACTOR_BUFF_AFRAID].Reset();
+        return;
+    }
     if (a2 == 1) victim->attributes |= ACTOR_AGGRESSOR;
 
     for (unsigned i = 0; i < pActors.size(); ++i) {
@@ -1727,7 +1763,8 @@ void Actor::Die(unsigned int uActorID) {
 
     Item drop;
     drop.Reset();
-    drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
+    if (!engine->resources()->isMm6())
+        drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
 
     if (grng->random(100) < 20 && drop.itemId != ITEM_NULL) {
         SpriteObject::dropItemAt(pItemTable->items[drop.itemId].spriteId,
@@ -2074,6 +2111,12 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
 MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
     MonsterType thisGroup;
     MonsterType otherGroup;
+
+    if (engine->resources()->isMm6()) { // Monsters never fight each other.
+        if (otherActPtr || this->buffs[ACTOR_BUFF_CHARM].Active())
+            return HOSTILITY_FRIENDLY;
+        return this->ActorEnemy() ? HOSTILITY_LONG : pMonsterStats->infos[this->monsterInfo.id].hostilityType;
+    }
 
     // Same non-zero group = always friendly (e.g. monsters spawned together).
     if (otherActPtr && otherActPtr->group != 0 && this->group != 0 && otherActPtr->group == this->group)
@@ -2905,9 +2948,12 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     pMonster->attributes |= ACTOR_NEARBY | ACTOR_ACTIVE;
     if (pMonster->aiState == Fleeing) pMonster->attributes |= ACTOR_FLEEING;
     bool hit_will_stun = false, hit_will_paralyze = false, hit_will_halve_armor = false;
+    bool isMm6 = engine->resources()->isMm6();
+    if (isMm6 && character->IsCursed() && (!projectileSprite || projectileSprite->uSpellID >= SPELL_BOW_ARROW) && grng->random(100) < 50)
+        return 0;
     if (!projectileSprite) {
         IsAdditionalDamagePossible = true;
-        if (InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND)) {
+        if (InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND); mainHandItem && !isMm6) {
             Skill main_hand_skill = mainHandItem->skill();
             Mastery main_hand_mastery = character->getSkillValue(main_hand_skill).mastery();
             switch (main_hand_skill) {
@@ -2940,7 +2986,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         }
     } else {
         v61 = projectileSprite->field_60_distance_related_prolly_lod;
-        if (projectileSprite->uSpellID != SPELL_DARK_SOULDRINKER) {
+        if (isMm6 || projectileSprite->uSpellID != SPELL_DARK_SOULDRINKER) {
             int d1 = pParty->pos.x - projectileSprite->vPosition.x;
             int d2 = pParty->pos.y - projectileSprite->vPosition.y;
             int d3 = pParty->pos.z - projectileSprite->vPosition.z;
@@ -2955,13 +3001,15 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             }
         }
 
-        switch (projectileSprite->uSpellID) {
+        SpellId spell = projectileSprite->uSpellID;
+        bool isMm6Spell = isMm6 && spell < SPELL_BOW_ARROW;
+        switch (isMm6Spell ? SPELL_NONE : spell) {
             case SPELL_BLASTER_PROJECTILE:
                 // TODO: should be changed to GetActual* equivalents?
                 v61 = 1;
                 if (character->getSkillValue(SKILL_BLASTER).mastery() >= MASTERY_MASTER)
                     skillLevel = character->getSkillValue(SKILL_BLASTER).level();
-                attackElement = DAMAGE_PHYSICAL;
+                attackElement = isMm6 ? DAMAGE_ENERGY : DAMAGE_PHYSICAL;
                 uDamageAmount = character->CalculateMeleeDamageTo(true, true, MONSTER_INVALID);
                 if (!character->characterHitOrMiss(pMonster, v61, skillLevel)) {
                     character->playReaction(SPEECH_ATTACK_MISS);
@@ -3019,6 +3067,10 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 break;
 
             default:
+                if (isMm6Spell && (spell == SPELL_MM6_FLAME_ARROW || spell == SPELL_MM6_MAGIC_ARROW || spell == SPELL_MM6_SPIRIT_ARROW) &&
+                    !character->characterHitOrMiss(pMonster, v61, 5 * projectileSprite->spell_level))
+                    return 0;
+                hit_will_stun = isMm6Spell && spell == SPELL_MM6_STUN;
                 attackElement = pSpellStats->pInfos[projectileSprite->uSpellID].damageType;
                 IsAdditionalDamagePossible = false;
                 uDamageAmount = CalcSpellDamage(
@@ -3031,7 +3083,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
 
     if (character->IsWeak()) uDamageAmount /= 2;
     if (pMonster->buffs[ACTOR_BUFF_STONED].Active()) uDamageAmount = 0;
-    v61 = pMonster->CalcMagicalDamageToActor(attackElement, uDamageAmount);
+    bool ignoresResistance = isMm6 && projectileSprite && projectileSprite->uSpellID == SPELL_MM6_DESTROY_UNDEAD;
+    v61 = ignoresResistance ? uDamageAmount : pMonster->CalcMagicalDamageToActor(attackElement, uDamageAmount);
     if (!projectileSprite && character->IsUnarmed() &&
         character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].Active()) {
         v61 += pMonster->CalcMagicalDamageToActor(
@@ -3039,6 +3092,9 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].power);
     }
     uDamageAmount = v61;
+    auto calcExtraDamage = [&](DamageType type, int damage) { // MM6 doesn't check resistances here.
+        return isMm6 ? damage : pMonster->CalcMagicalDamageToActor(type, damage);
+    };
     if (IsAdditionalDamagePossible) {
         if (projectileSprite) {
             skillLevel =
@@ -3049,8 +3105,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 if (character->health > character->GetMaxHealth())
                     character->health = character->GetMaxHealth();
             }
-            uDamageAmount +=
-                pMonster->CalcMagicalDamageToActor(attackElement, skillLevel);
+            uDamageAmount += calcExtraDamage(attackElement, skillLevel);
         } else {
             for (ItemSlot i : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND}) {
                 if (InventoryEntry item = character->inventory.functionalEntry(i)) {
@@ -3061,8 +3116,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                         if (character->health > character->GetMaxHealth())
                             character->health = character->GetMaxHealth();
                     }
-                    uDamageAmount +=
-                        pMonster->CalcMagicalDamageToActor(attackElement, skillLevel);
+                    uDamageAmount += calcExtraDamage(attackElement, skillLevel);
                 }
             }
         }
@@ -3076,7 +3130,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         Actor::AI_Pain(uActorID_Monster, a1, 0);
         Actor::AggroSurroundingPeasants(uActorID_Monster, 1);
         if (engine->config->settings.ShowHits.value()) {
-            if (projectileSprite) {
+            if (projectileSprite && localization->str(LSTR_S_SHOOTS_S_FOR_LU_POINTS).contains('%')) { // The Russian MM6 text is just "MT".
                 engine->_statusBar->setEvent(LSTR_S_SHOOTS_S_FOR_LU_POINTS, character->name, pMonster->GetDisplayName(), uDamageAmount);
             } else {
                 engine->_statusBar->setEvent(LSTR_S_HITS_S_FOR_LU_DAMAGE, character->name, pMonster->GetDisplayName(), uDamageAmount);
@@ -3099,12 +3153,18 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     if (pMonster->buffs[ACTOR_BUFF_PAIN_REFLECTION].Active() && uDamageAmount != 0)
         character->receiveDamage(uDamageAmount, attackElement);
     int knockbackValue = 20 * v61 / (signed int)pMonster->monsterInfo.hp;
-    if ((character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) ||
-         hit_will_stun) && pMonster->DoesDmgTypeDoDamage(DAMAGE_EARTH)) {
-        extraRecoveryTime = 20_ticks;
+    int forceBonus = character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE);
+    if ((forceBonus || hit_will_stun) && pMonster->DoesDmgTypeDoDamage(isMm6 ? DAMAGE_MIND : DAMAGE_EARTH)) {
+        int stunTicks = 20;
+        if (isMm6 && hit_will_stun) {
+            stunTicks = 10 + projectileSprite->spell_level * (projectileSprite->spell_skill >= MASTERY_EXPERT ? 4 : 2);
+        } else if (isMm6) {
+            stunTicks = 10 + 2 * forceBonus;
+        }
+        extraRecoveryTime = Duration::fromTicks(stunTicks);
         knockbackValue = 10;
         if (!pParty->bTurnBasedModeOn)
-            extraRecoveryTime = debug_combat_recovery_mul * flt_debugrecmod3 * 20_ticks;
+            extraRecoveryTime = debug_combat_recovery_mul * flt_debugrecmod3 * extraRecoveryTime;
         pMonster->monsterInfo.recoveryTime += extraRecoveryTime;
         if (engine->config->settings.ShowHits.value())
             engine->_statusBar->setEvent(LSTR_S_STUNS_S, character->name, pMonster->GetDisplayName());
@@ -3471,6 +3531,13 @@ void Actor::LootActor() {
 
 //----- (00427102) --------------------------------------------------------
 bool Actor::_427102_IsOkToCastSpell(SpellId spell) {
+    if (engine->resources()->isMm6()) {
+        if (spell == SPELL_NONE || this->buffs[ACTOR_BUFF_MM6_FEEBLEMIND].Active())
+            return false;
+        if (spell != SPELL_MM6_DISPEL_MAGIC)
+            return true;
+    }
+
     switch (spell) {
         case SPELL_BODY_POWER_CURE: { // TODO(pskelton): Only cure below half health?
             if (this->hp >= this->monsterInfo.hp) return false;
@@ -3574,7 +3641,10 @@ bool Actor::ActorHitOrMiss(Character *pPlayer) {
     if (this->buffs[ACTOR_BUFF_BLESS].Active() &&
         this->buffs[ACTOR_BUFF_BLESS].power > v3)
         v3 = this->buffs[ACTOR_BUFF_BLESS].power;
-    if (this->buffs[ACTOR_BUFF_FATE].Active()) {
+    if (engine->resources()->isMm6()) {
+        if (this->buffs[ACTOR_BUFF_MM6_CURSED].Active() && grng->random(100) < 50)
+            return false;
+    } else if (this->buffs[ACTOR_BUFF_FATE].Active()) {
         v3 += this->buffs[ACTOR_BUFF_FATE].power;
         this->buffs[ACTOR_BUFF_FATE].Reset();
     }

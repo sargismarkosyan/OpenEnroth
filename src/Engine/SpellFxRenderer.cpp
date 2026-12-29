@@ -1,8 +1,11 @@
 #include "Engine/SpellFxRenderer.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
+#include <utility>
 
+#include "Engine/Engine.h"
 #include "Engine/Timer.h"
 #include "Engine/Party.h"
 #include "Engine/AssetsManager.h"
@@ -21,7 +24,15 @@
 
 #include "Engine/Random/Random.h"
 
+#include "Engine/Resources/ResourceManager.h"
+
+#include "Engine/Spells/SpellEnumFunctions.h"
+
 #include "Engine/Tables/IconFrameTable.h"
+#include "Engine/Tables/OverlayTable.h"
+
+static constexpr int MM6_OVERLAY_GOOD_NEWS = 24;
+static constexpr std::array<int, 4> MM6_PORTRAIT_CENTER_X = {51, 164, 277, 390};
 
 static constexpr std::array<Vec3f, 66> sphereVertPos = { // vertices for spheres
     {Vec3f(0.0000000f, 0.0000000f, 1.0000000f),
@@ -706,6 +717,9 @@ float SpellFxRenderer::_4A806F_get_mass_distortion_value(Actor *pActor) {
 bool SpellFxRenderer::RenderAsSprite(SpriteObject *a2) {
     SpriteId result;
 
+    if (engine->resources()->isMm6())
+        return true;
+
     // assert(false); // need to refactor carefully & collect data
     result = a2->spriteId;
 
@@ -1117,6 +1131,19 @@ void SpellFxRenderer::SetPlayerBuffAnim(SpellId uSpellID,
     pBuffAnim->uSpellAnimTimeElapsed = 0_ticks;
     pBuffAnim->bRender = uSpellID != SPELL_NONE;
 
+    if (engine->resources()->isMm6()) {
+        int overlayId = MM6_OVERLAY_GOOD_NEWS;
+        if (isRegularSpell(uSpellID))
+            overlayId = (std::to_underlying(magicSchoolForSpell(uSpellID)) + 1) * 1000 + spellIndexInMagicSchool(uSpellID) * 10;
+        auto overlay = std::ranges::find(pOverlayTable->overlays, overlayId, &OverlayData::uOverlayID);
+        pBuffAnim->bRender = overlay != pOverlayTable->overlays.end() && uSpellID != SPELL_DISEASE && uSpellID != SPELL_STAT_DECREASE;
+        if (pBuffAnim->bRender) {
+            pBuffAnim->uSpellIconID = overlay->uSpriteFramesetID;
+            pBuffAnim->uSpellAnimTime = pSpriteFrameTable->pSpriteSFrames[overlay->uSpriteFramesetID].animationLength;
+        }
+        return;
+    }
+
     switch (uSpellID) {
         case SPELL_DISEASE:
             iconName = "zapp";
@@ -1300,6 +1327,11 @@ void SpellFxRenderer::DrawPlayerBuffAnims() {
             continue;
         }
 
+        if (engine->resources()->isMm6()) {
+            drawSprite2D(buff->uSpellIconID, buff->uSpellAnimTimeElapsed, {MM6_PORTRAIT_CENTER_X[i], 462});
+            continue;
+        }
+
         std::shared_ptr<GraphicsImage> icon = pIconsFrameTable->animationFrame(buff->uSpellIconID, buff->uSpellAnimTimeElapsed);
         render->DrawQuad2D(icon, {pPlayerPortraitsXCoords_For_PlayerBuffAnimsDrawing[i], 385});
     }
@@ -1307,6 +1339,11 @@ void SpellFxRenderer::DrawPlayerBuffAnims() {
 
 //----- (004A90A0) --------------------------------------------------------
 void SpellFxRenderer::loadEffectBitmaps() {
+    if (engine->resources()->isMm6()) {
+        effpar01 = effpar02 = effpar03 = GraphicsImage::Create(RgbaImage::solid(colorTable.White, 4, 4)); // MM6 has no particle pictures.
+        return;
+    }
+
     effpar01 = assets->getBitmap("effpar01");
     effpar02 = assets->getBitmap("effpar02");
     effpar03 = assets->getBitmap("effpar03");

@@ -62,6 +62,7 @@
 #include "GUI/UI/Books/JournalBook.h"
 #include "GUI/UI/Books/LloydsBook.h"
 #include "GUI/UI/Books/MapBook.h"
+#include "GUI/UI/Books/PortalBooksMm6.h"
 #include "GUI/UI/Books/QuestBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/ItemGrid.h"
@@ -327,7 +328,8 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
             current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
-            current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_NPC_DIALOGUE) {
+            current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_NPC_DIALOGUE ||
+            current_screen_type == SCREEN_CASTING) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -339,6 +341,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
             }
             GameUI_WritePointedObjectStatusString();
             engine->_statusBar->update();
+            turnBasedOverlay.update(animTimer->dt(), pTurnEngine->turn_stage);
         } else {
             _menu->EventLoop();
             if (current_screen_type == SCREEN_GAME)
@@ -366,6 +369,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     if (window_SpeakInHouse)
         pMediaPlayer->Unload();
     pDialogueWindow = nullptr;
+    CastSpellInfoHelpers::clearSpellQueue();
     window_SpeakInHouse = nullptr;
     pGUIWindow_BranchlessDialogue = nullptr;
     pGUIWindow_CurrentChest = nullptr;
@@ -506,6 +510,165 @@ static void turnSpellbookPage() {
 }
 
 /**
+ * Handles attacks, casting and picking targets for spells, in the same way for all games.
+ *
+ * @param msg                           Message.
+ * @param param                         Parameter of the message.
+ * @param param2                        Second parameter of the message.
+ */
+static void processCombatMessage(UIMessageType msg, int param, int param2) {
+    switch (msg) {
+    case UIMSG_CastSpell_Telekinesis: {
+        engine->_messageQueue->clear();
+        Pid pid = engine->PickMouseForTargeting().pid;
+        ObjectType type = pid.type();
+        int id = pid.id();
+        bool interactionPossible = false;
+        if (type == OBJECT_Actor)
+            interactionPossible = pActors[id].aiState == Dead;
+        if (type == OBJECT_Sprite)
+            interactionPossible = !(pObjectTable->pObjects[pSpriteObjects[id].uObjectDescID].uFlags & OBJECT_DESC_UNPICKABLE);
+        if (type == OBJECT_Decoration)
+            interactionPossible = pLevelDecorations[id].uEventID != 0 || pLevelDecorations[id].IsInteractive();
+        if (type == OBJECT_Face) {
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+                BLVFace *pBLVFace = &pOutdoor->faces[id];
+                interactionPossible = (pBLVFace->Clickable() && pBLVFace->eventId);
+            } else { // Indoor
+                BLVFace *pBLVFace = &pIndoor->faces[id];
+                interactionPossible = pBLVFace->Clickable() && pBLVFace->eventId;
+            }
+        }
+        if (interactionPossible) {
+            spellTargetPicked(pid, -1);
+            closeTargetedSpellWindow();
+        }
+        return;
+    }
+    case UIMSG_CastSpell_TargetCharacter:
+        engine->_messageQueue->clear();
+        if (IsEnchantingInProgress) {
+            // Change character while enchanting is active
+            // TODO(Nik-RE-dev): need separate message type
+            pParty->setActiveCharacterIndex(param);
+        } else {
+            spellTargetPicked(Pid(), param);
+            closeTargetedSpellWindow();
+        }
+        return;
+    case UIMSG_CastQuickSpell:
+    case UIMSG_CastQuickSpellAtActor: {
+        if (engine->IsUnderwater()) {
+            engine->_statusBar->setEvent(LSTR_YOU_CAN_NOT_DO_THAT_WHILE_YOU_ARE);
+            pAudioPlayer->playUISound(SOUND_error);
+            return;
+        }
+        if (!pParty->hasActiveCharacter() || pParty->activeCharacter().timeToRecovery)
+            return;
+        Pid target = msg == UIMSG_CastQuickSpellAtActor ? Pid(OBJECT_Actor, param) : Pid();
+        pushSpellOrRangedAttack(pParty->activeCharacter().uQuickSpell, pParty->activeCharacterIndex(),
+                                CombinedSkillValue::none(), ON_CAST_CastViaQuickSpell, target);
+        return;
+    }
+
+    case UIMSG_CastSpell_TargetActorBuff:
+    case UIMSG_CastSpell_TargetActor: {
+        Pid pid = engine->PickMouseForTargeting().pid;
+        if (pid.type() == OBJECT_Actor) {
+            spellTargetPicked(pid, -1);
+            closeTargetedSpellWindow();
+        }
+        return;
+    }
+    case UIMSG_Attack:
+        if (!pParty->hasActiveCharacter()) return;
+        if (!pParty->bTurnBasedModeOn) {
+            Character::_42ECB5_CharacterAttacksActor();
+            return;
+        }
+        if (pTurnEngine->turn_stage == TE_WAIT ||
+            pTurnEngine->turn_stage == TE_MOVEMENT)
+            return;
+        if (!(pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
+            Character::_42ECB5_CharacterAttacksActor();
+        return;
+    case UIMSG_CastSpellFromBook:
+        if (pTurnEngine->turn_stage != TE_MOVEMENT)
+            pushSpellOrRangedAttack(static_cast<SpellId>(param), param2, CombinedSkillValue::none(), 0);
+        return;
+
+    case UIMSG_SpellScrollUse:
+        if (pTurnEngine->turn_stage != TE_MOVEMENT)
+            pushScrollSpell(static_cast<SpellId>(param), param2);
+        return;
+    default:
+        assert(false);
+        return;
+    }
+}
+
+/**
+ * @param msg                           Message.
+ * @return                              Whether `processCombatMessage` handles it.
+ */
+static bool isCombatMessage(UIMessageType msg) {
+    switch (msg) {
+    case UIMSG_CastSpell_Telekinesis:
+    case UIMSG_CastSpell_TargetCharacter:
+    case UIMSG_CastQuickSpell:
+    case UIMSG_CastQuickSpellAtActor:
+    case UIMSG_CastSpell_TargetActorBuff:
+    case UIMSG_CastSpell_TargetActor:
+    case UIMSG_Attack:
+    case UIMSG_CastSpellFromBook:
+    case UIMSG_SpellScrollUse:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/**
+ * Closes the inventory that a spell opened to pick an item.
+ */
+static void closeCastingScreen() {
+    if (enchantingActiveCharacter != -1) {
+        pParty->setActiveCharacterIndex(enchantingActiveCharacter);
+        pParty->switchToNextActiveCharacter();
+        enchantingActiveCharacter = -1;
+        if (pParty->bTurnBasedModeOn)
+            pTurnEngine->ApplyPlayerAction();
+        AfterEnchClickEventId = UIMSG_0;
+        AfterEnchClickEventSecondParam = 0;
+        AfterEnchClickEventTimeout = 0_ticks;
+    }
+    if (ptr_50C9A4_ItemToEnchant &&
+        ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL) {
+        ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
+        ItemEnchantmentTimer = 0_ticks;
+        ptr_50C9A4_ItemToEnchant = nullptr;
+    }
+    onEscape();
+}
+
+/**
+ * Casts the spells in the queue, and closes the screen for picking an item some time after the cast.
+ *
+ * @param dt                            Time step.
+ */
+static void castQueuedSpells(Duration dt) {
+    if (AfterEnchClickEventId != UIMSG_0) {
+        AfterEnchClickEventTimeout = std::max(0_ticks, AfterEnchClickEventTimeout - dt);
+        if (!AfterEnchClickEventTimeout) {
+            engine->_messageQueue->addMessageCurrentFrame(AfterEnchClickEventId, AfterEnchClickEventSecondParam, 0);
+            AfterEnchClickEventId = UIMSG_0;
+            AfterEnchClickEventSecondParam = 0;
+        }
+    }
+    CastSpellInfoHelpers::castSpell();
+}
+
+/**
  * Handles a message of the MM6 spell book.
  *
  * @param msg                           Message.
@@ -522,7 +685,12 @@ static void processMm6SpellbookMessage(UIMessageType msg, int param) {
             static_cast<GUIWindow_Spellbook *>(pGUIWindow_CurrentMenu.get())->openSpellbookPage(static_cast<MagicSchool>(param));
         break;
     case UIMSG_SelectSpell:
-        spellbookSelectedSpell = static_cast<SpellId>(param); // TODO(sargism): Cast the spell if it's already selected.
+        if (spellbookSelectedSpell == static_cast<SpellId>(param)) {
+            onEscape();
+            engine->_messageQueue->addMessageNextFrame(UIMSG_CastSpellFromBook, param, pParty->activeCharacterIndex());
+        } else {
+            spellbookSelectedSpell = static_cast<SpellId>(param);
+        }
         break;
     case UIMSG_ClickInstallRemoveQuickSpellBtn:
         if (param) {
@@ -666,7 +834,21 @@ void Game::processMm6Messages() {
         engine->_messageQueue->popMessage(&msg, &param, &param2);
         bool inGame = current_screen_type == SCREEN_GAME;
 
-        if (inGame && (msg == UIMSG_Escape || msg == UIMSG_GameMenuButton)) {
+        if (pGUIWindow_CastTargetedSpell && (msg == UIMSG_Escape || msg == UIMSG_ClickExitCharacterWindowBtn)) {
+            if (current_screen_type == SCREEN_CASTING)
+                closeCastingScreen();
+            CastSpellInfoHelpers::cancelSpellCastInProgress();
+        } else if (current_screen_type == SCREEN_CASTING) {
+            if (msg == UIMSG_InventoryLeftClick) {
+                pParty->activeCharacter().OnInventoryLeftClick();
+            } else if (msg == UIMSG_ClickPaperdoll) {
+                OnPaperdollLeftClick();
+            } else if (msg == UIMSG_SelectCharacter && IsEnchantingInProgress) {
+                pParty->setActiveCharacterIndex(param);
+            }
+        } else if (inGame && isCombatMessage(msg)) {
+            processCombatMessage(msg, param, param2);
+        } else if (inGame && (msg == UIMSG_Escape || msg == UIMSG_GameMenuButton)) {
             gameTimer->setPaused(true);
             current_screen_type = SCREEN_MENU;
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
@@ -729,6 +911,20 @@ void Game::processMm6Messages() {
             toggleMm6Window(type);
         } else if (msg == UIMSG_ClickBooksBtn && current_screen_type == SCREEN_BOOKS) {
             static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
+        } else if (msg == UIMSG_OnCastTownPortal && inGame) {
+            if (param < 0) {
+                teleportToLastTownMm6();
+            } else {
+                pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Mm6TownPortal>(param, param2);
+            }
+        } else if (msg == UIMSG_OnCastLloydsBeacon && inGame) {
+            pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Mm6Beacons>(param, param2 & 0xFF, static_cast<Mastery>(param2 >> 8 & 0xFF), param2 >> 16);
+        } else if (msg == UIMSG_ClickTownInTP && current_screen_type == SCREEN_BOOKS) {
+            static_cast<GUIWindow_Mm6TownPortal *>(pGUIWindow_CurrentMenu.get())->clickTown(param);
+        } else if (msg == UIMSG_LloydBookFlipButton && current_screen_type == SCREEN_BOOKS) {
+            static_cast<GUIWindow_Mm6Beacons *>(pGUIWindow_CurrentMenu.get())->flipPage(param != 0);
+        } else if (msg == UIMSG_InstallOrRecallBeacon && current_screen_type == SCREEN_BOOKS) {
+            static_cast<GUIWindow_Mm6Beacons *>(pGUIWindow_CurrentMenu.get())->clickBeacon(param);
         } else if (msg == UIMSG_RestWindow && inGame) {
             openRest();
         } else if (msg == UIMSG_QuickSave && inGame) {
@@ -744,6 +940,8 @@ void Game::processMm6Messages() {
         }
     }
     engine->_messageQueue->swapFrames();
+    castQueuedSpells(animTimer->dt());
+    updateEnchantmentAnimation(animTimer->dt());
 }
 
 std::unique_ptr<GraphicsImage> gamma_preview_image; // 506E40
@@ -979,23 +1177,7 @@ void Game::processQueuedMessages() {
                         if (current_screen_type < SCREEN_64) {
                             switch (current_screen_type) {
                                 case SCREEN_CASTING:
-                                    if (enchantingActiveCharacter != -1) {
-                                        pParty->setActiveCharacterIndex(enchantingActiveCharacter);
-                                        pParty->switchToNextActiveCharacter();
-                                        enchantingActiveCharacter = -1;
-                                        if (pParty->bTurnBasedModeOn)
-                                            pTurnEngine->ApplyPlayerAction();
-                                        AfterEnchClickEventId = UIMSG_0;
-                                        AfterEnchClickEventSecondParam = 0;
-                                        AfterEnchClickEventTimeout = 0_ticks;
-                                    }
-                                    if (ptr_50C9A4_ItemToEnchant &&
-                                        ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL) {
-                                        ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
-                                        ItemEnchantmentTimer = 0_ticks;
-                                        ptr_50C9A4_ItemToEnchant = nullptr;
-                                    }
-                                    onEscape();
+                                    closeCastingScreen();
                                     continue;
                                 case SCREEN_BOOKS:
                                     gameTimer->setPaused(false);
@@ -1133,33 +1315,6 @@ void Game::processQueuedMessages() {
             case UIMSG_CancelTravelByFoot:
                 cancelTravelByFoot();
                 continue;
-            case UIMSG_CastSpell_Telekinesis: {
-                engine->_messageQueue->clear();
-                Pid pid = engine->PickMouseForTargeting().pid;
-                ObjectType type = pid.type();
-                int id = pid.id();
-                bool interactionPossible = false;
-                if (type == OBJECT_Actor)
-                    interactionPossible = pActors[id].aiState == Dead;
-                if (type == OBJECT_Sprite)
-                    interactionPossible = !(pObjectTable->pObjects[pSpriteObjects[id].uObjectDescID].uFlags & OBJECT_DESC_UNPICKABLE);
-                if (type == OBJECT_Decoration)
-                    interactionPossible = pLevelDecorations[id].uEventID != 0 || pLevelDecorations[id].IsInteractive();
-                if (type == OBJECT_Face) {
-                    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-                        BLVFace *pBLVFace = &pOutdoor->faces[id];
-                        interactionPossible = (pBLVFace->Clickable() && pBLVFace->eventId);
-                    } else { // Indoor
-                        BLVFace *pBLVFace = &pIndoor->faces[id];
-                        interactionPossible = pBLVFace->Clickable() && pBLVFace->eventId;
-                    }
-                }
-                if (interactionPossible) {
-                    spellTargetPicked(pid, -1);
-                    closeTargetedSpellWindow();
-                }
-                continue;
-            }
             case UIMSG_CastSpell_Hireling: {
                 FlatHirelings buf;
                 buf.Prepare();
@@ -1172,18 +1327,6 @@ void Game::processQueuedMessages() {
                 closeTargetedSpellWindow();
                 continue;
             }
-            case UIMSG_CastSpell_TargetCharacter:
-                engine->_messageQueue->clear();
-                if (IsEnchantingInProgress) {
-                    // Change character while enchanting is active
-                    // TODO(Nik-RE-dev): need separate message type
-                    pParty->setActiveCharacterIndex(uMessageParam);
-                } else {
-                    spellTargetPicked(Pid(), uMessageParam);
-                    closeTargetedSpellWindow();
-                }
-                continue;
-
             case UIMSG_HouseTransitionConfirmation: {
                 assert(false);
                 playButtonSoundOnEscape = false;
@@ -1262,30 +1405,17 @@ void Game::processQueuedMessages() {
                 // assert(false); // missed break/continue?
                 continue;
 
+            case UIMSG_CastSpell_Telekinesis:
+            case UIMSG_CastSpell_TargetCharacter:
             case UIMSG_CastQuickSpell:
-            case UIMSG_CastQuickSpellAtActor: {
-                if (engine->IsUnderwater()) {
-                    engine->_statusBar->setEvent(LSTR_YOU_CAN_NOT_DO_THAT_WHILE_YOU_ARE);
-                    pAudioPlayer->playUISound(SOUND_error);
-                    continue;
-                }
-                if (!pParty->hasActiveCharacter() || pParty->activeCharacter().timeToRecovery)
-                    continue;
-                Pid target = uMessage == UIMSG_CastQuickSpellAtActor ? Pid(OBJECT_Actor, uMessageParam) : Pid();
-                pushSpellOrRangedAttack(pParty->activeCharacter().uQuickSpell, pParty->activeCharacterIndex(),
-                                        CombinedSkillValue::none(), ON_CAST_CastViaQuickSpell, target);
-                continue;
-            }
-
+            case UIMSG_CastQuickSpellAtActor:
             case UIMSG_CastSpell_TargetActorBuff:
-            case UIMSG_CastSpell_TargetActor: {
-                Pid pid = engine->PickMouseForTargeting().pid;
-                if (pid.type() == OBJECT_Actor) {
-                    spellTargetPicked(pid, -1);
-                    closeTargetedSpellWindow();
-                }
+            case UIMSG_CastSpell_TargetActor:
+            case UIMSG_Attack:
+            case UIMSG_CastSpellFromBook:
+            case UIMSG_SpellScrollUse:
+                processCombatMessage(uMessage, uMessageParam, uMessageParam2);
                 continue;
-            }
             case UIMSG_STEALFROMACTOR:
                 if (!pParty->hasActiveCharacter() || !pParty->activeCharacter().CanSteal()) continue;
                 if (!pParty->bTurnBasedModeOn) {
@@ -1308,18 +1438,6 @@ void Game::processQueuedMessages() {
                 }
                 continue;
 
-            case UIMSG_Attack:
-                if (!pParty->hasActiveCharacter()) continue;
-                if (!pParty->bTurnBasedModeOn) {
-                    Character::_42ECB5_CharacterAttacksActor();
-                    continue;
-                }
-                if (pTurnEngine->turn_stage == TE_WAIT ||
-                    pTurnEngine->turn_stage == TE_MOVEMENT)
-                    continue;
-                if (!(pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
-                    Character::_42ECB5_CharacterAttacksActor();
-                continue;
             case UIMSG_ExitRest:
                 new OnCancel(pButton_RestUI_Exit->rect.topLeft(), {0, 0}, pButton_RestUI_Exit, localization->str(LSTR_EXIT_REST));
                 continue;
@@ -1394,16 +1512,6 @@ void Game::processQueuedMessages() {
                 }
                 continue;
             }
-
-            case UIMSG_CastSpellFromBook:
-                if (pTurnEngine->turn_stage != TE_MOVEMENT)
-                    pushSpellOrRangedAttack(static_cast<SpellId>(uMessageParam), uMessageParam2, CombinedSkillValue::none(), 0);
-                continue;
-
-            case UIMSG_SpellScrollUse:
-                if (pTurnEngine->turn_stage != TE_MOVEMENT)
-                    pushScrollSpell(static_cast<SpellId>(uMessageParam), uMessageParam2);
-                continue;
 
             case UIMSG_SpellBookWindow:
                 if (pTurnEngine->turn_stage == TE_MOVEMENT)
@@ -1581,15 +1689,7 @@ void Game::processQueuedMessages() {
 
     engine->_messageQueue->swapFrames();
 
-    if (AfterEnchClickEventId != UIMSG_0) {
-        AfterEnchClickEventTimeout = std::max(0_ticks, AfterEnchClickEventTimeout - gameTimer->dt());
-        if (!AfterEnchClickEventTimeout) {
-            engine->_messageQueue->addMessageCurrentFrame(AfterEnchClickEventId, AfterEnchClickEventSecondParam, 0);
-            AfterEnchClickEventId = UIMSG_0;
-            AfterEnchClickEventSecondParam = 0;
-        }
-    }
-    CastSpellInfoHelpers::castSpell();
+    castQueuedSpells(gameTimer->dt());
 }
 
 //----- (0046A14B) --------------------------------------------------------

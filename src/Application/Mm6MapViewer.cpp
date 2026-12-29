@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/AttackList.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
@@ -30,6 +31,8 @@
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/SpawnPoint.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
@@ -46,6 +49,7 @@
 
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/Books/PortalBooksMm6.h"
 
 #include "Library/Color/ColorTable.h"
 #include "Library/LodFormats/LodFormats.h"
@@ -77,8 +81,18 @@ void Mm6MapViewer::load(bool restorePartyPosition) {
 }
 
 void Mm6MapViewer::update() {
+    if (gameTimer->isTurnBased() && !pParty->bTurnBasedModeOn)
+        gameTimer->setTurnBased(false);
+    if (gameTimer->isPaused()) // A target is being picked.
+        return;
+
     onTimer();
-    _494035_timed_effects__water_walking_damage__etc(gameTimer->dt());
+    if (gameTimer->isTurnBased()) {
+        maybeWakeSoloSurvivor();
+        updatePartyDeathState();
+    } else {
+        _494035_timed_effects__water_walking_damage__etc(gameTimer->dt());
+    }
     Actor::UpdateActorAI();
     UpdateObjects();
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
@@ -88,6 +102,7 @@ void Mm6MapViewer::update() {
         UpdateActors_ODM();
     }
     checkDecorationEvents();
+    evaluateAoeDamage();
     if (uGameState == GAME_STATE_CHANGE_LOCATION)
         changeMap();
     pAudioPlayer->UpdateSounds();
@@ -120,6 +135,12 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     pTextureFrameTable->resetLoadedTextures();
     pAudioPlayer->stopSounds();
     pGameLoadingUI_ProgressBar->Release();
+    if (pParty->bTurnBasedModeOn) {
+        pTurnEngine->End(false);
+        pParty->bTurnBasedModeOn = false;
+    }
+    CastSpellInfoHelpers::clearSpellQueue();
+    attackList.clear();
     pActors.clear();
     pSpriteObjects.clear();
     pStationaryLightsStack->uNumLightsActive = 0;
@@ -127,6 +148,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     pParty->floor_face_id = -1;
 
     MapId mapId = engine->_mm6MapId = pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, indoor ? "blv" : "odm"));
+    rememberTownMm6();
     loadMapEventsAndStrings(mapId); // Before the map, faces look up whether their event is only a hint.
 
     if (indoor) {

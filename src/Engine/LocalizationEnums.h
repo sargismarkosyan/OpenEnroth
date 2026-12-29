@@ -500,6 +500,7 @@ enum class LstrId {
     LSTR_NO_VALID_TARGET_EXISTS = 496,                   // "No valid target exists!"
     LSTR_CANT_CAST_PRISMATIC_LIGHT_OUTDOORS = 497,       // "Can't cast Prismatic Light outdoors!"
     LSTR_HERBALIST = 498,                                // "Herbalist"
+    LSTR_MM6_CANT_CAST_MOON_RAY_INDOORS = LSTR_HERBALIST, // "Can't cast Moon Ray indoors!", the same number in MM6.
     LSTR_CANT_CAST_ARMAGEDDON_INDOORS = 499,             // "Can't cast Armageddon indoors!"
     LSTR_YOU_HAVE_LU_GOLD = 500,                         // "You have %lu gold"
     LSTR_YOU_HAVE_LU_FOOD = 501,                         // "You have %lu food"

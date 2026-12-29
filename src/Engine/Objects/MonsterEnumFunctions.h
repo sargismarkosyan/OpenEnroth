@@ -101,9 +101,11 @@ inline MonsterId monsterIdForMonsterTypeAndTier(MonsterType monsterType, Monster
  */
 MonsterSupertype supertypeForMonsterType(MonsterType monsterType);
 
-inline MonsterSupertype supertypeForMonsterId(MonsterId monsterId) {
-    return supertypeForMonsterType(monsterTypeForMonsterId(monsterId));
-}
+/**
+ * @param monsterId                     Monster id, or `MONSTER_INVALID`.
+ * @return                              Supertype of the monster in the current game.
+ */
+MonsterSupertype supertypeForMonsterId(MonsterId monsterId);
 
 
 //

@@ -7,6 +7,8 @@
 
 #include "Core/Time/Duration.h"
 
+#include "Library/Geometry/Point.h"
+
 #include "SpriteEnums.h"
 #include "SpriteEnumFunctions.h"
 
@@ -69,5 +71,14 @@ struct SpriteFrameTable {
 };
 
 extern SpriteFrameTable *pSpriteFrameTable;
+
+/**
+ * Draws a frame of a sprite animation on top of the interface.
+ *
+ * @param spriteId                      Index of the animation's first frame in `pSpriteSFrames`.
+ * @param time                          Time since the animation started.
+ * @param bottomCenter                  Where to put the middle of the lower edge.
+ */
+void drawSprite2D(int spriteId, Duration time, Pointi bottomCenter);
 
 SpriteFrame *LevelDecorationChangeSeason(const DecorationData *desc, Duration t, int month);

@@ -2,8 +2,12 @@
 
 #include <memory>
 
-#include "Engine/Tables/IconFrameTable.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/IconFrameTable.h"
+#include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 // Opening hand animation in vanilla was 320 ticks long (that's 2.5 seconds), but it was cut short and only the first
@@ -15,9 +19,14 @@
 // animation was cut short. We're using separate timers in OE.
 static constexpr int TURN_BASED_INITIAL_ACCELERATION = 3;
 
+static constexpr Pointi MM6_TURN_ICON_POSITION(444, 342);
+
 TurnBasedOverlay turnBasedOverlay;
 
 void TurnBasedOverlay::loadIcons() {
+    if (engine->resources()->isMm6())
+        return; // MM6 has sprites instead.
+
     _initialIconId = pIconsFrameTable->animationId("turnstart");
     _initialAnimationLength = pIconsFrameTable->animationLength(_initialIconId);
     _attackIconId = pIconsFrameTable->animationId("turnstop");
@@ -74,6 +83,13 @@ void TurnBasedOverlay::update(Duration dt, TurnEngineStep newStep) {
 void TurnBasedOverlay::draw() {
     if (_state == TURN_BASED_OVERLAY_NONE)
         return;
+
+    if (engine->resources()->isMm6()) {
+        bool isPartyTurn = !!(pTurnEngine->flags & TE_PLAYER_TURN) || pTurnEngine->turn_stage == TE_MOVEMENT;
+        int spriteId = pSpriteFrameTable->FastFindSprite(isPartyTurn ? "newhand1" : "newglas1");
+        drawSprite2D(spriteId, animTimer->time(), MM6_TURN_ICON_POSITION);
+        return;
+    }
 
     render->DrawQuad2D(currentIcon(), {394, 288});
 }

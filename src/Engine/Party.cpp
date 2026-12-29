@@ -133,6 +133,7 @@ void Party::Zero() {
     tavernDrinksMm6.fill(false);
     numBribesMm6 = 0;
     nextPilgrimageMonthMm6 = 0;
+    lastTownMm6 = MAP_INVALID;
     tavernNewsMm6.fill(0);
     arenaState = ARENA_STATE_INITIAL;
     arenaLevel = ARENA_LEVEL_INVALID;

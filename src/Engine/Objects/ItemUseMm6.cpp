@@ -17,6 +17,7 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
 
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -291,6 +292,20 @@ static void useMiscItem(Character *character, int targetCharacter) {
     }
 }
 
+/**
+ * Uses up the scroll in the hand, and casts its spell once the inventory is closed.
+ *
+ * @param character                     Character who reads the scroll.
+ */
+static void castScroll(Character *character) {
+    if (!checkCanAct(*character))
+        return;
+
+    int spell = std::to_underlying(pParty->takeHoldingItem().itemId) - 199;
+    onEscape();
+    engine->_messageQueue->addMessageNextFrame(UIMSG_SpellScrollUse, spell, character->characterIndex());
+}
+
 void useItemMm6(Character *activeCharacter, int targetCharacter) {
     Character *character = &pParty->pCharacters[targetCharacter];
     switch (pParty->pPickedItem.type()) {
@@ -304,8 +319,8 @@ void useItemMm6(Character *activeCharacter, int targetCharacter) {
                 return rejectItem();
             finishUsingItem(activeCharacter, targetCharacter, SOUND_drink);
             return;
-        case ITEM_TYPE_SPELL_SCROLL: // TODO(sargism): Cast the spell.
-            pAudioPlayer->playUISound(SOUND_error);
+        case ITEM_TYPE_SPELL_SCROLL:
+            castScroll(character);
             return;
         case ITEM_TYPE_BOOK:
             learnSpell(character);

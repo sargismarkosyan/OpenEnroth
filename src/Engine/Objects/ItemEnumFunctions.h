@@ -189,6 +189,12 @@ SpellId spellForScroll(ItemId scroll);
 
 SpellId spellForWand(ItemId wand);
 
+/**
+ * @param wand                          MM6 id of a wand.
+ * @return                              MM6 id of its spell.
+ */
+SpellId spellForWandMm6(ItemId wand);
+
 inline Attribute statForPureStatPotion(ItemId pureStatPotion) {
     switch (pureStatPotion) {
     default: assert(false); [[fallthrough]];

@@ -11,6 +11,8 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/DecorationData.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Seasons.h"
 
 #include "Library/Logger/Logger.h"
@@ -136,4 +138,14 @@ SpriteFrame *SpriteFrameTable::GetFrameReversed(int uSpriteID, Duration time) {
 SpriteFrame *LevelDecorationChangeSeason(const DecorationData *desc, Duration t, int month) {
     int spriteId = spriteIdForSeason(desc->uSpriteID, month);
     return pSpriteFrameTable->GetFrame(spriteId, t);
+}
+
+void drawSprite2D(int spriteId, Duration time, Pointi bottomCenter) {
+    const SpriteFrame *frame = pSpriteFrameTable->GetFrame(spriteId, time);
+    const std::shared_ptr<GraphicsImage> &image = frame->sprites[0];
+    if (!image)
+        return;
+
+    Sizei size(image->width() * frame->scale, image->height() * frame->scale);
+    render->DrawImage(image, Recti({bottomCenter.x - size.w / 2, bottomCenter.y - size.h}, size), frame->paletteId);
 }

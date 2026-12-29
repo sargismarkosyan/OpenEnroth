@@ -325,6 +325,7 @@ struct Party {
     IndexedArray<uint16_t, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernNewsMm6; // News told in each tavern, 0 if none.
     int numBribesMm6 = 0; // Every bribe makes the next one more expensive.
     int nextPilgrimageMonthMm6 = 0; // Months since the start of the first year of MM6.
+    MapId lastTownMm6 = MAP_INVALID; // Last map with a town, Town Portal takes experts there.
     ArenaState arenaState = ARENA_STATE_INITIAL;
     ArenaLevel arenaLevel = ARENA_LEVEL_INVALID;
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;

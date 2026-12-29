@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cassert>
+#include <utility>
 
 #include "Utility/Segment.h"
 
@@ -33,6 +34,12 @@ inline bool isSpellTargetsItem(SpellId uSpellID) {
 inline bool isRegularSpell(SpellId uSpellID) {
     return uSpellID >= SPELL_FIRST_REGULAR && uSpellID <= SPELL_LAST_REGULAR;
 }
+
+/**
+ * @param spell                         MM6 id of a regular spell.
+ * @return                              The MM7 spell that does the same, or `SPELL_NONE` if MM7 has none.
+ */
+SpellId mm7SpellForMm6(SpellId spell);
 
 
 //
