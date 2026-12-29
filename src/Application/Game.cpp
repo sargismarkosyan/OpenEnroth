@@ -282,35 +282,15 @@ bool Game::loop() {
 }
 
 void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
-    bool restorePartyPosition = false;
-    if (!engine->_pendingLoadFileName.empty()) {
-        std::string fileName = std::exchange(engine->_pendingLoadFileName, "");
-        std::string loadedMap;
-        if (loadMm6Game(fileName, &loadedMap, &restorePartyPosition)) {
-            if (!loadedMap.empty())
-                mapName = loadedMap;
-            if (!restorePartyPosition) {
-                // Vanilla MM6 save without Party_MM7: preserve loaded playing time, ensure party is initialized.
-                Time savedTime = pParty->GetPlayingTime();
-                if (!pParty->hasActiveCharacter()) {
-                    pParty->Reset();
-                    pParty->createDefaultParty();
-                }
-                pParty->GetPlayingTime() = savedTime;
-                CivilTime civil = savedTime.toCivilTime();
-                pParty->uCurrentTimeSecond = civil.second;
-                pParty->uCurrentMinute = civil.minute;
-                pParty->uCurrentHour = civil.hour;
-                pParty->uCurrentMonthWeek = civil.week - 1;
-                pParty->uCurrentDayOfMonth = civil.day - 1;
-                pParty->uCurrentMonth = civil.month - 1;
-                pParty->uCurrentYear = civil.year;
-            }
-        }
+    bool isLoadingSave = !engine->_pendingLoadFileName.empty();
+    std::optional<int> reputation = 0;
+    if (isLoadingSave && !loadMm6Game(std::exchange(engine->_pendingLoadFileName, ""), &mapName, &reputation)) {
+        uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
+        return;
     }
 
     Mm6MapViewer viewer(mapName);
-    viewer.load(restorePartyPosition);
+    viewer.load(isLoadingSave, reputation);
     GameUI_LoadPlayerPortraitsAndVoices();
 
     SetCurrentMenuID(MENU_NONE);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <string_view>
 
 #include "Engine/Objects/ItemEnums.h"
@@ -281,6 +282,29 @@ void snapshot(const NPCData &src, NPCData_MM7 *dst);
 void reconstruct(const NPCData_MM7 &src, NPCData *dst);
 
 
+struct NPCData_MM6 {
+    Pointer_MM7 name;
+    uint32_t portraitId;
+    uint32_t flags;
+    int32_t fame;
+    int32_t rep;
+    uint32_t house;
+    uint32_t profession;
+    int32_t canJoin;
+    int32_t field_20;
+    uint32_t evt_A;
+    uint32_t evt_B;
+    uint32_t evt_C;
+    uint32_t sex;
+    int32_t hasUsedAbility;
+    int32_t newsTopic;
+};
+static_assert(sizeof(NPCData_MM6) == 0x3C);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(NPCData_MM6)
+
+void reconstruct(const NPCData_MM6 &src, NPCData_MM7 *dst);
+
+
 struct Item_MM7 {
     int32_t itemId;
     int32_t standardEnchantmentOrPotionPower; // Potion power for potions, attribute index + 1 for standard enchantments.
@@ -299,6 +323,22 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(Item_MM7)
 
 void snapshot(const Item &src, Item_MM7 *dst, ContextTag<ItemSlot> slot);
 void reconstruct(const Item_MM7 &src, Item *dst);
+
+
+struct Item_MM6 {
+    int32_t itemId; // Everything else is zero in the chests of MM6's map files.
+    int32_t standardEnchantment; // Index in stditems.txt + 1.
+    int32_t standardEnchantmentStrength;
+    int32_t specialEnchantmentOrGoldAmount;
+    int32_t numCharges;
+    uint32_t flags;
+    uint8_t equippedSlot;
+    uint8_t maxCharges;
+    std::array<uint8_t, 2> field_1A;
+};
+static_assert(sizeof(Item_MM6) == 0x1C);
+
+void reconstruct(const Item_MM6 &src, Item_MM7 *dst);
 
 
 struct SpellBuff_MM7 {
@@ -549,7 +589,8 @@ struct Party_MM7 {
     Unaligned<int32_t> numBribesMm6; // OE addition, unused in MM7.
     Unaligned<int32_t> nextPilgrimageMonthMm6; // OE addition, unused in MM7.
     uint8_t lastTownMm6; // OE addition, unused in MM7.
-    std::array<char, 9> field_7ec;
+    Unaligned<uint32_t> artifactsGeneratedMm6; // OE addition, one bit per artifact, unused in MM7.
+    std::array<char, 5> field_7f0;
     std::array<uint8_t, 26> autonoteBits;
     std::array<uint16_t, 21> tavernNewsMm6; // OE addition, unused in MM7.
     std::array<char, 18> field_842;
@@ -593,6 +634,114 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(Party_MM7)
 
 void snapshot(const Party &src, Party_MM7 *dst);
 void reconstruct(const Party_MM7 &src, Party *dst);
+
+struct Character_MM6 {
+    uint8_t currentFace;
+    std::array<char, 16> name;
+    uint8_t sex;
+    uint8_t classType; // 6 classes with 3 ranks each.
+    uint8_t field_13;
+    std::array<uint16_t, 14> stats; // Pairs of a base value and a bonus, in the order of `Character_MM7`.
+    int16_t acModifier;
+    uint16_t level;
+    int16_t levelModifier;
+    int16_t ageModifier;
+    std::array<uint8_t, 40> field_38;
+    std::array<uint8_t, 31> activeSkills; // Level, 0x40 for expert, 0x80 for master.
+    std::array<uint8_t, 64> achievedAwardsBits;
+    std::array<bool, 99> haveSpell;
+    std::array<uint8_t, 6> field_122;
+    std::array<int32_t, 7> essencesUsed; // Might, intellect, personality, endurance, accuracy, speed and luck.
+    std::array<Item_MM6, 138> inventoryItems;
+    std::array<int32_t, 126> inventoryMatrix;
+    std::array<int16_t, 10> resistances; // Pairs of a base value and a bonus for fire, cold, electricity, poison and magic.
+    std::array<SpellBuff_MM7, 16> characterBuffs;
+    std::array<uint8_t, 20> field_1368;
+    int16_t timeToRecovery;
+    int16_t field_137E;
+    std::array<Unaligned<int64_t>, 17> conditions;
+    std::array<uint8_t, 8> field_1408;
+    uint32_t skillPoints;
+    int32_t health;
+    int32_t mana;
+    uint32_t birthYear;
+    Unaligned<uint64_t> experience;
+    std::array<uint32_t, 16> equipment;
+    int32_t lastOpenedSpellbookPage;
+    std::array<uint8_t, 195> field_146C;
+    uint8_t quickSpell;
+    std::array<uint8_t, 64> characterEventBits;
+    std::array<uint8_t, 28> field_1570; // Bonuses from fountains and the state of the portrait.
+    std::array<LloydBeacon_MM7, 5> installedBeacons;
+    uint8_t numDivineInterventionCasts;
+    uint8_t numArmageddonCasts;
+    std::array<uint8_t, 2> field_161A;
+};
+static_assert(sizeof(Character_MM6) == 0x161C);
+
+void reconstruct(const Character_MM6 &src, Character_MM7 *dst);
+
+struct Party_MM6 {
+    uint32_t partyHeight;
+    uint32_t defaultPartyHeight;
+    int32_t eyeLevel;
+    uint32_t defaultEyeLevel;
+    int32_t radius;
+    int32_t yawGranularity;
+    uint32_t walkSpeed;
+    int32_t yawRotationSpeed;
+    int32_t jumpStrength;
+    int32_t field_24;
+    Vec3i position;
+    int32_t viewYaw;
+    int32_t viewPitch;
+    std::array<uint8_t, 32> field_3C;
+    int32_t fallSpeed;
+    int32_t field_60;
+    int32_t savedFlightZ;
+    std::array<uint8_t, 12> field_68;
+    int32_t fallStartZ;
+    uint32_t flying;
+    std::array<uint8_t, 28> field_7C;
+    Unaligned<int64_t> timePlayed;
+    std::array<uint32_t, 7> date; // From the year to the second.
+    uint32_t numFoodRations;
+    std::array<uint8_t, 24> field_C0;
+    int32_t reputation;
+    int32_t field_DC;
+    uint32_t numGold;
+    uint32_t numGoldInBank;
+    uint32_t numDeaths;
+    int32_t field_EC;
+    int32_t numPrisonTerms;
+    uint32_t numBountiesCollected;
+    int32_t field_F8;
+    uint8_t daysPlayedWithoutRest;
+    std::array<uint8_t, 64> questBits;
+    std::array<uint8_t, 16> autonoteBits;
+    std::array<uint8_t, 14> field_14D;
+    std::array<bool, 30> isArtifactGenerated;
+    std::array<uint8_t, 75> field_179;
+    std::array<SpellBuff_MM7, 16> partyBuffs;
+    std::array<Character_MM6, 4> characters;
+    std::array<NPCData_MM6, 2> hirelings;
+    Item_MM6 pickedItem;
+    uint32_t flags;
+    Unaligned<int64_t> lastRegenerationTime;
+    std::array<uint8_t, 41212> field_5BD4; // Goods in shops and more.
+};
+static_assert(offsetof(Party_MM6, questBits) == 0xFD);
+static_assert(offsetof(Party_MM6, characters) == 0x2C4);
+static_assert(sizeof(Party_MM6) == 0xFCD0);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(Party_MM6)
+
+/**
+ * Converts a party from a save of the original MM6. The goods in shops are not converted, the shops fill up again.
+ *
+ * @param src                           Party from `party.bin`.
+ * @param[out] dst                      Same party in the format of MM7. Beacons keep their map numbers.
+ */
+void reconstruct(const Party_MM6 &src, Party_MM7 *dst);
 
 struct Timer_MM7 {
     /** Not used by the engine, was set to true for event timer & to false for misc timer.
@@ -1105,12 +1254,6 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(DecorationData_MM7)
 void reconstruct(const DecorationData_MM6 &src, DecorationData *dst);
 void reconstruct(const DecorationData_MM7 &src, DecorationData *dst);
 
-
-struct Item_MM6 {
-    int32_t itemId;
-    std::array<uint8_t, 24> field_4; // Enchantments, charges and flags. All zeros in the chests of MM6's map files.
-};
-static_assert(sizeof(Item_MM6) == 0x1C);
 
 struct Chest_MM6 {
     uint16_t chestTypeId;

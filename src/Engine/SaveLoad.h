@@ -2,6 +2,7 @@
 
 #include <array>
 #include <unordered_map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -47,7 +48,18 @@ struct SaveGameLite {
 extern std::unordered_map<std::string, Blob> pMapDeltas;
 
 void loadGame(std::string_view fileName);
-bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRestorePartyPosition);
+
+/**
+ * Loads the party from an MM6 save, one of ours or one of the original game. The original keeps monsters, chests and
+ * doors in its own format, these are not loaded and the maps start over.
+ *
+ * @param fileName                  Name of the file in the `saves` folder.
+ * @param[out] outMapName           Map the party is on, without the extension. Unchanged if the save doesn't name it.
+ * @param[out] outReputation        Reputation of the party, or nothing if it's saved with the map.
+ * @return                          False if the save can't be read. The current game is lost then.
+ */
+bool loadMm6Game(std::string_view fileName, std::string *outMapName, std::optional<int> *outReputation);
+
 void saveCurrentMapDelta();
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title);
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title = {});

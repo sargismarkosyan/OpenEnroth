@@ -64,7 +64,7 @@
 
 Mm6MapViewer::Mm6MapViewer(std::string_view mapName) : _mapName(mapName) {}
 
-void Mm6MapViewer::load(bool restorePartyPosition) {
+void Mm6MapViewer::load(bool restorePartyPosition, std::optional<int> reputation) {
     // GrayFace's patch keeps its map fixes in files like "00 patch.games.lod", later files win.
     std::vector<std::string> lodNames;
     for (const DirectoryEntry &entry : dfs->ls("data"))
@@ -78,7 +78,7 @@ void Mm6MapViewer::load(bool restorePartyPosition) {
     if (!restorePartyPosition)
         pParty->uCurrentHour = 9;
     pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Fullscreen);
-    loadMap({}, 0, restorePartyPosition);
+    loadMap({}, reputation, restorePartyPosition);
 }
 
 void Mm6MapViewer::update() {
@@ -123,7 +123,7 @@ void Mm6MapViewer::changeMap() {
     gameTimer->setPaused(false);
 }
 
-void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bool restorePartyPosition) {
+void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int> reputation, bool restorePartyPosition) {
     Blob indoor = readMapFile("blv");
     Blob outdoor = indoor ? Blob() : readMapFile("odm");
     if (!indoor && !outdoor)
@@ -165,8 +165,8 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     } else {
         loadOutdoor(outdoor);
     }
-    if (!restorePartyPosition)
-        currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world. Saves have it with the map.
+    if (reputation)
+        currentLocationInfo().reputation = *reputation; // MM6 has one reputation for the whole world.
     pGameLoadingUI_ProgressBar->Progress();
     createPeople();
     pGameLoadingUI_ProgressBar->Progress();
