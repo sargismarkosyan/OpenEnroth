@@ -495,14 +495,14 @@ LodSprite lod::decodeSpriteMm6(const Blob &blob) {
     for (size_t y = 0; y < header.height; y++) {
         const LodSpriteLine_MM6 &line = lines[y];
 
-        if (line.begin == line.end)
-            continue; // Empty line.
+        if (line.begin < 0)
+            continue; // Empty line, both ends are -1.
 
-        if (line.begin < 0 || line.end < 0 || line.begin > header.width || line.end > header.width || line.begin > line.end ||
-            line.offset > pixels.size() || line.offset + line.end - line.begin > pixels.size())
+        size_t length = line.end - line.begin + 1; // The end is the last pixel of the line.
+        if (line.begin > line.end || line.end >= header.width || line.offset + length > pixels.size())
             throw Exception("Cannot decode LOD entry '{}': invalid sprite line at y={}", blob.displayPath(), y);
 
-        memcpy(result.image[y].data() + line.begin, static_cast<const char *>(pixels.data()) + line.offset, line.end - line.begin);
+        memcpy(result.image[y].data() + line.begin, static_cast<const char *>(pixels.data()) + line.offset, length);
     }
 
     return result;

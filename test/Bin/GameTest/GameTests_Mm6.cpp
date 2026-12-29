@@ -639,3 +639,13 @@ MM6_TEST(ShopsRefuseBlasters) {
         }
     }
 }
+
+MM6_TEST(SpriteEdges) {
+    // Sprites used to lose the last pixel of every line, the turn-based hand had no outline on its right side.
+    RgbaImage hand = engine->resources()->sprite("newhand5");
+    ASSERT_EQ(hand.size(), Sizei(24, 43));
+    int edgePixels = 0;
+    for (int y = 0; y < hand.height(); y++)
+        edgePixels += hand[y][hand.width() - 1].a != 0;
+    EXPECT_EQ(edgePixels, 15);
+}
