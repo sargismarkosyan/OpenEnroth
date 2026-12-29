@@ -19,6 +19,7 @@ uniform vec3 CameraPos;
 uniform int flowtimer;
 uniform int flowtimerms; // TODO(Nik-RE-dev): use a single timer for everything
 uniform int watertiles;
+uniform int texturescale;
 uniform float gamma;
 
 #define num_point_lights 20
@@ -37,7 +38,7 @@ void main() {
     vec2 texcoords = vec2(1.0);
     vec2 texuvmod = vec2(0.0);
     vec2 deltas = vec2(0.0);
-    ivec3 texsize = textureSize(textureArray0,0);
+    ivec3 texsize = textureSize(textureArray0,0) / texturescale;
 
     // texture flow mods
     if (abs(vsNorm.z) >= 0.9) {

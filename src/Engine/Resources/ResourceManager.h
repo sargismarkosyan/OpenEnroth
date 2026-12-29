@@ -32,8 +32,17 @@ class ResourceManager {
      *
      * @param saturation                Saturation multiplier for the bitmaps and palettes this class returns.
      * @param lightness                 Lightness multiplier for the bitmaps and palettes this class returns.
+     * @param useHdTextures             Whether to use the double-size images of GrayFace's MM6 patch if they are there.
      */
-    void open(float saturation = 1.0f, float lightness = 1.0f);
+    void open(float saturation = 1.0f, float lightness = 1.0f, bool useHdTextures = false);
+
+    /**
+     * @return                          How many times wider and taller than `bitmapSize()` the images that `bitmap()`
+     *                                  returns are.
+     */
+    [[nodiscard]] int bitmapScale() const {
+        return _hdBitmapsLodReader.isOpen() ? 2 : 1;
+    }
 
     /**
      * @return                          Whether the opened data is MM6 data. MM6 has no `events.lod`, its tables are in
@@ -73,7 +82,8 @@ class ResourceManager {
 
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
-     * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
+     * @return                          The desaturated bitmap, `bitmapScale()` times larger than `bitmapSize()`, or an
+     *                                  empty image if there is no such bitmap.
      */
     RgbaImage bitmap(std::string_view filename);
 
@@ -114,8 +124,8 @@ class ResourceManager {
 
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
-     * @return                          The bitmap as stored in the LOD, unmasked and not desaturated, or an empty
-     *                                  image if there is no such bitmap.
+     * @return                          The bitmap as stored in the LOD, unmasked, not desaturated and of the size that
+     *                                  `bitmapSize()` returns, or an empty image if there is no such bitmap.
      */
     LodImage rawBitmap(std::string_view filename);
 
@@ -137,7 +147,7 @@ class ResourceManager {
     /**
      * @param filename                  Name of a sprite in `sprites.lod`, case-insensitive.
      * @return                          The sprite with its palette indices in the red channel, or an empty image if
-     *                                  there is no such sprite.
+     *                                  there is no such sprite. Can be twice as large as `spriteSize()`.
      */
     RgbaImage sprite(std::string_view filename);
 
@@ -152,13 +162,19 @@ class ResourceManager {
     void desaturate(std::span<Color> colors) const;
     const LodReader *findIconLod(std::string_view name) const;
     const LodReader *findEventsLod(std::string_view name) const;
+    const LodReader &findBitmapsLod(std::string_view name) const;
+    const LodReader &findSpritesLod(std::string_view name) const;
 
  private:
     LodReader _eventsLodReader;
     LodReader _iconsLodReader;
     std::vector<std::unique_ptr<LodReader>> _iconsPatchReaders; // Loaded in descending priority (highest NN *.icons.lod first).
     LodReader _bitmapsLodReader;
+    std::vector<std::unique_ptr<LodReader>> _bitmapsPatchReaders;
+    LodReader _hdBitmapsLodReader; // Has all bitmaps in double size, but no palettes.
     LodReader _spritesLodReader;
+    std::vector<std::unique_ptr<LodReader>> _spritesPatchReaders;
+    LodReader _hdSpritesLodReader; // Has most sprites in double size.
     ResourceMaskTable _masks;
     bool _isMm6 = false;
     float _saturation = 1.0f;

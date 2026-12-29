@@ -832,7 +832,8 @@ void FinalInitialization() {
 }
 
 void MM7_LoadLods() {
-    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value());
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                              engine->config->graphics.HdTextures.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:

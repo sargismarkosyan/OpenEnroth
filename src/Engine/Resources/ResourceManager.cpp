@@ -162,37 +162,58 @@ static std::string mm6BitmapName(std::string name) {
     return name;
 }
 
+/**
+ * @param kind                          Name of the LOD that the add-ons extend, without the extension.
+ * @param isMm6                         Whether the opened data is MM6 data. Only MM6 has add-ons.
+ * @return                              The `*.<kind>.lod` files in `data`, the ones with the highest priority first.
+ */
+static std::vector<std::unique_ptr<LodReader>> openAddOns(std::string_view kind, bool isMm6) {
+    std::vector<std::unique_ptr<LodReader>> result;
+    if (!isMm6 || !dfs->exists("data"))
+        return result;
+
+    std::vector<std::string> names;
+    for (const DirectoryEntry &entry : dfs->ls("data")) {
+        std::string name = ascii::toLower(entry.name);
+        if (entry.type == FILE_REGULAR && name.ends_with(fmt::format(".{}.lod", kind)) && !name.starts_with("hd."))
+            names.push_back(entry.name);
+    }
+
+    // GrayFace loads add-on LODs in alphabetical order, and later ones override earlier ones.
+    std::ranges::sort(names, [](std::string_view a, std::string_view b) {
+        return ascii::noCaseCompare(a, b) > 0;
+    });
+    for (const std::string &name : names) {
+        auto reader = std::make_unique<LodReader>();
+        try {
+            reader->open(dfs->read(fmt::format("data/{}", name)));
+            result.push_back(std::move(reader));
+            MM_INFO("Loaded MM6 {} add-on LOD 'data/{}'.", kind, name);
+        } catch (const std::exception &e) {
+            MM_WARNING("Failed to open MM6 {} add-on LOD 'data/{}': {}", kind, name, e.what());
+        }
+    }
+    return result;
+}
+
 ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerator>(this)) {}
 ResourceManager::~ResourceManager() = default;
 
-void ResourceManager::open(float saturation, float lightness) {
+void ResourceManager::open(float saturation, float lightness, bool useHdTextures) {
     _saturation = saturation;
     _lightness = lightness;
     _isMm6 = !dfs->exists("data/events.lod");
     _eventsLodReader.open(dfs->read(_isMm6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
-    _iconsPatchReaders.clear();
-    if (_isMm6 && dfs->exists("data")) {
-        std::vector<std::string> patchNames;
-        for (const DirectoryEntry &entry : dfs->ls("data")) {
-            if (entry.type == FILE_REGULAR && ascii::toLower(entry.name).ends_with(".icons.lod"))
-                patchNames.push_back(entry.name);
-        }
-        // GrayFace loads add-on LODs in alphabetical order where later ones override earlier ones,
-        // so store them in reverse alphabetical order to check highest priority first.
-        std::ranges::sort(patchNames, [](std::string_view a, std::string_view b) {
-            return ascii::noCaseCompare(a, b) > 0;
-        });
-        for (const std::string &patchName : patchNames) {
-            auto reader = std::make_unique<LodReader>();
-            try {
-                reader->open(dfs->read(fmt::format("data/{}", patchName)));
-                _iconsPatchReaders.push_back(std::move(reader));
-                MM_INFO("Loaded MM6 icons add-on LOD 'data/{}'.", patchName);
-            } catch (const std::exception &e) {
-                MM_WARNING("Failed to open MM6 icons add-on LOD 'data/{}': {}", patchName, e.what());
-            }
-        }
+    _iconsPatchReaders = openAddOns("icons", _isMm6);
+    _bitmapsPatchReaders = openAddOns("bitmaps", _isMm6);
+    _spritesPatchReaders = openAddOns("sprites", _isMm6);
+    _hdBitmapsLodReader.close();
+    _hdSpritesLodReader.close();
+    if (_isMm6 && useHdTextures && dfs->exists("data/hd.bitmaps.lod") && dfs->exists("data/hd.sprites.lod")) {
+        _hdBitmapsLodReader.open(dfs->read("data/hd.bitmaps.lod"));
+        _hdSpritesLodReader.open(dfs->read("data/hd.sprites.lod"));
+        MM_INFO("Loaded MM6 HD textures.");
     }
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
@@ -219,6 +240,20 @@ const LodReader *ResourceManager::findEventsLod(std::string_view name) const {
         }
     }
     return _eventsLodReader.exists(name) ? &_eventsLodReader : nullptr;
+}
+
+const LodReader &ResourceManager::findBitmapsLod(std::string_view name) const {
+    for (const auto &patch : _bitmapsPatchReaders)
+        if (patch->exists(name))
+            return *patch;
+    return _bitmapsLodReader;
+}
+
+const LodReader &ResourceManager::findSpritesLod(std::string_view name) const {
+    for (const auto &patch : _spritesPatchReaders)
+        if (patch->exists(name))
+            return *patch;
+    return _spritesLodReader;
 }
 
 bool ResourceManager::hasEventsFile(std::string_view filename) const {
@@ -321,11 +356,20 @@ Sizei ResourceManager::iconSize(std::string_view filename) {
 }
 
 RgbaImage ResourceManager::bitmap(std::string_view filename) {
-    LodImage image = rawBitmap(filename);
+    std::string name = ascii::toLower(filename);
+    bool isHd = _hdBitmapsLodReader.isOpen() && _hdBitmapsLodReader.exists(mm6BitmapName(name));
+    LodImage image = isHd ? lod::decodeImage(_hdBitmapsLodReader.read(mm6BitmapName(name))) : rawBitmap(name);
     if (!image.image)
         return {};
 
-    std::string name = ascii::toLower(filename);
+    if (bitmapScale() > 1 && !isHd) { // Keep the promised size for bitmaps that come from other add-ons.
+        GrayscaleImage scaled = GrayscaleImage::uninitialized(image.image.width() * bitmapScale(), image.image.height() * bitmapScale());
+        for (size_t y = 0; y < scaled.height(); y++)
+            for (size_t x = 0; x < scaled.width(); x++)
+                scaled[y][x] = image.image[y / bitmapScale()][x / bitmapScale()];
+        image.image = std::move(scaled);
+    }
+
     Palette palette = maskedPalette(image, valueOr(_masks.bitmaps, name));
     desaturate(palette.colors);
     if (std::ranges::all_of(palette.colors, _1 != 0, &Color::a))
@@ -351,11 +395,12 @@ Sizei ResourceManager::bitmapSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
     if (_isMm6)
         name = mm6BitmapName(std::move(name));
-    if (!_bitmapsLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
+    const LodReader &reader = findBitmapsLod(name);
+    if (!reader.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", reader.displayPath(name));
         return {};
     }
-    return lod::decodeImageSize(_bitmapsLodReader.read(name));
+    return lod::decodeImageSize(reader.read(name));
 }
 
 RgbaImage ResourceManager::generated(std::string_view filename) {
@@ -395,11 +440,12 @@ LodImage ResourceManager::rawBitmap(std::string_view filename) {
     std::string name = ascii::toLower(filename);
     if (_isMm6)
         name = mm6BitmapName(std::move(name));
-    if (!_bitmapsLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
+    const LodReader &reader = findBitmapsLod(name);
+    if (!reader.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", reader.displayPath(name));
         return {};
     }
-    return lod::decodeImage(_bitmapsLodReader.read(name));
+    return lod::decodeImage(reader.read(name));
 }
 
 LodFont ResourceManager::font(std::string_view filename) {
@@ -411,22 +457,25 @@ LodFont ResourceManager::font(std::string_view filename) {
 
 Palette ResourceManager::palette(int paletteId) {
     std::string name = fmt::format("pal{:03}", paletteId);
-    if (!_bitmapsLodReader.exists(name))
+    const LodReader &reader = findBitmapsLod(name);
+    if (!reader.exists(name))
         return Palette::grayscale();
 
-    Palette result = lod::decodePalette(_bitmapsLodReader.read(name));
+    Palette result = lod::decodePalette(reader.read(name));
     desaturate(result.colors);
     return result;
 }
 
 RgbaImage ResourceManager::sprite(std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (!_spritesLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _spritesLodReader.displayPath(name));
+    const LodReader &reader = findSpritesLod(name);
+    if (!reader.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", reader.displayPath(name));
         return {};
     }
 
-    LodSprite sprite = lod::decodeSprite(_spritesLodReader.read(name));
+    bool isHd = _hdSpritesLodReader.isOpen() && _hdSpritesLodReader.exists(name);
+    LodSprite sprite = lod::decodeSprite((isHd ? _hdSpritesLodReader : reader).read(name));
     RgbaImage result = RgbaImage::uninitialized(sprite.image.width(), sprite.image.height());
     auto srcPixels = sprite.image.pixels();
     auto dstPixels = result.pixels();
@@ -437,11 +486,12 @@ RgbaImage ResourceManager::sprite(std::string_view filename) {
 
 Sizei ResourceManager::spriteSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (!_spritesLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _spritesLodReader.displayPath(name));
+    const LodReader &reader = findSpritesLod(name);
+    if (!reader.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", reader.displayPath(name));
         return {};
     }
-    return lod::decodeSpriteSize(_spritesLodReader.read(name));
+    return lod::decodeSpriteSize(reader.read(name));
 }
 
 void ResourceManager::desaturate(std::span<Color> colors) const {

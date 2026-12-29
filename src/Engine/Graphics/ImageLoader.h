@@ -21,8 +21,8 @@ class ImageLoader {
     virtual RgbaImage loadRgba() = 0;
 
     /**
-     * @return                          Size of the image `loadRgba()` returns, read without loading it. Empty exactly
-     *                                  when `loadRgba()` fails.
+     * @return                          Size to draw the image with, read without loading it. Empty exactly when
+     *                                  `loadRgba()` fails. HD images have a multiple of it.
      */
     virtual Sizei loadSize() = 0;
 
