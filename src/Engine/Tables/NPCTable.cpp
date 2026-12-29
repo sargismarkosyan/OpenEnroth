@@ -1,5 +1,6 @@
 #include "NPCTable.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <vector>
@@ -77,6 +78,22 @@ void NPCStats::InitializeNPCData(const Blob &npcData) {
         pOriginalNPCData[i].dialogue_6_evt_id = fromString<int>(tokens[15]);
     }
     uNumNewNPCs = 501;
+}
+
+void NPCStats::InitializeNPCDataMm6(const Blob &npcData) {
+    // npcdata.txt table structure in MM6: index | name (localized) | portrait id | state | fame | reputation | house |
+    //                                     profession | can join (0/1) | has news (0/1) | event ids 1-3 | dev notes.
+    pOriginalNPCData.fill(NPCData());
+    uNumNewNPCs = 1;
+    for (std::string_view line : split(npcData.str()).by("\r\n").drop(2).skip("")) {
+        std::array<std::string_view, 7> tokens = split(line).by('\t');
+        int i = fromString<int>(tokens[0]); // File indices are 1-based.
+        pNPCUnicNames[i] = unquote(tokens[1]);
+        pOriginalNPCData[i].name = pNPCUnicNames[i];
+        pOriginalNPCData[i].portraitId = fromString<int>(tokens[2]);
+        pOriginalNPCData[i].house = static_cast<HouseId>(fromString<int>(tokens[6]));
+        uNumNewNPCs = std::max(uNumNewNPCs, i + 1); // TODO(sargism): Professions, hiring, news and topics.
+    }
 }
 
 void NPCStats::InitializeNPCGreets(const Blob &npcGreets) {

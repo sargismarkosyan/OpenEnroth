@@ -121,6 +121,7 @@ class GUIWindow_House : public GUIWindow {
     }
 
     void houseDialogManager();
+    void drawMm6House();
     void houseNPCDialogue();
     void initializeProprietorDialogue();
     void initializeNPCDialogue(int npc);
@@ -159,7 +160,7 @@ class GUIWindow_House : public GUIWindow {
 // Originally was a packed struct.
 struct HouseAnimDescr {
     std::string video_name;
-    int field_4 = 0;
+    int field_4 = 0; // Number of the side panel picture in MM6.
     int house_npc_id = 0;
     HouseType uBuildingType = HOUSE_TYPE_INVALID; // Originally was 1 byte.
     uint8_t uRoomSoundId = 0;
@@ -168,7 +169,11 @@ struct HouseAnimDescr {
 
 extern std::shared_ptr<GraphicsImage> _591428_endcap;
 
-extern std::array<const HouseAnimDescr, 196> pAnimatedRooms;
+/**
+ * @param animationId                   Room number from the house table.
+ * @return                              The room, from the table of the game that is running.
+ */
+const HouseAnimDescr &houseRoom(int animationId);
 
 extern const IndexedArray<int, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_DARK_GUILD> itemAmountInShop;
 

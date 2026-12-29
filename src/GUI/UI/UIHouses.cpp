@@ -20,6 +20,7 @@
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/Graphics/Viewport.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/TransitionTable.h"
 
@@ -54,7 +55,7 @@ std::shared_ptr<GraphicsImage> _591428_endcap;
 std::vector<HouseNpcDesc> houseNpcs;
 int currentHouseNpc;
 
-std::array<const HouseAnimDescr, 196> pAnimatedRooms = { { // 0x4E5F70
+static const std::array<const HouseAnimDescr, 196> pAnimatedRooms = { { // 0x4E5F70
     { "", 0x4, 0x1F4, HOUSE_TYPE_INVALID, 0, 0 },
     { "Human Armor01", 0x20, 0x2C0, HOUSE_TYPE_ARMOR_SHOP, 58, 0 },
     { "Necromancer Armor01", 0x20, 0x2D7, HOUSE_TYPE_ARMOR_SHOP, 70, 0 },
@@ -253,6 +254,153 @@ std::array<const HouseAnimDescr, 196> pAnimatedRooms = { { // 0x4E5F70
     { "Player Castle Bad", 0x24, 0, HOUSE_TYPE_CASTLE, 0, 0 }
 } };
 
+static const std::array<const HouseAnimDescr, 119> mm6AnimatedRooms = { { // 0x4BE888 in MM6.exe.
+    { "", 4, 500, HOUSE_TYPE_INVALID, 0, 0 },
+    { "blcksrch", 22, 505, HOUSE_TYPE_WEAPON_SHOP, 34, 4 },
+    { "Blcksmid", 13, 506, HOUSE_TYPE_WEAPON_SHOP, 33, 0 },
+    { "blcksPor", 23, 507, HOUSE_TYPE_WEAPON_SHOP, 32, 0 },
+    { "Apthcrch", 10, 501, HOUSE_TYPE_MAGIC_SHOP, 46, 0 },
+    { "Apthcmid", 14, 502, HOUSE_TYPE_MAGIC_SHOP, 45, 0 },
+    { "Apthcwch", 42, 503, HOUSE_TYPE_MAGIC_SHOP, 44, 0 },
+    { "magrch", 30, 516, HOUSE_TYPE_MAGIC_SHOP, 43, 0 },
+    { "magmid", 7, 517, HOUSE_TYPE_MAGIC_SHOP, 42, 0 },
+    { "magicpor", 36, 518, HOUSE_TYPE_MAGIC_SHOP, 41, 3 },
+    { "genstrch", 14, 513, HOUSE_TYPE_GENERAL_STORE, 40, 0 },
+    { "genstmid", 12, 514, HOUSE_TYPE_GENERAL_STORE, 39, 0 },
+    { "genstpor", 11, 515, HOUSE_TYPE_GENERAL_STORE, 38, 0 },
+    { "Cityrich", 16, 0, HOUSE_TYPE_TOWN_HALL, 14, 0 },
+    { "Citymid", 41, 0, HOUSE_TYPE_TOWN_HALL, 13, 0 },
+    { "CityPoor", 14, 0, HOUSE_TYPE_TOWN_HALL, 12, 5 },
+    { "CitySpec", 30, 0, HOUSE_TYPE_TOWN_HALL, 0, 0 },
+    { "Citytrtr", 16, 0, HOUSE_TYPE_TOWN_HALL, 0, 0 },
+    { "throne06", 25, 0, HOUSE_TYPE_THRONE_ROOM, 61, 0 },
+    { "throne03", 9, 0, HOUSE_TYPE_THRONE_ROOM, 60, 0 },
+    { "throne02", 34, 0, HOUSE_TYPE_THRONE_ROOM, 59, 0 },
+    { "throne01", 19, 0, HOUSE_TYPE_THRONE_ROOM, 63, 0 },
+    { "throne05", 18, 0, HOUSE_TYPE_THRONE_ROOM, 62, 0 },
+    { "throne04", 38, 0, HOUSE_TYPE_THRONE_ROOM, 64, 0 },
+    { "tavpoor1", 13, 175, HOUSE_TYPE_TAVERN, 21, 0 },
+    { "tavrich", 15, 530, HOUSE_TYPE_TAVERN, 20, 4 },
+    { "tavpoor2", 21, 20, HOUSE_TYPE_TAVERN, 22, 0 },
+    { "TavMid", 36, 297, HOUSE_TYPE_TAVERN, 23, 0 },
+    { "tavpirat", 13, 358, HOUSE_TYPE_TAVERN, 24, 4 },
+    { "tavgob", 20, 552, HOUSE_TYPE_TAVERN, 25, 0 },
+    { "temppoor", 36, 550, HOUSE_TYPE_TEMPLE, 16, 3 },
+    { "tempmid", 31, 549, HOUSE_TYPE_TEMPLE, 18, 0 },
+    { "temprich", 18, 548, HOUSE_TYPE_TEMPLE, 17, 0 },
+    { "tempevil", 30, 551, HOUSE_TYPE_TEMPLE, 19, 3 },
+    { "tempruin", 32, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "t7", 24, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t6", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t1", 24, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t4", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t5", 20, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t8", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "oracrich", 17, 0, HOUSE_TYPE_SEER, 2, 0 },
+    { "oracpoor", 33, 0, HOUSE_TYPE_SEER, 1, 0 },
+    { "circus1", 55, 0, HOUSE_TYPE_CIRCUS, 0, 0 },
+    { "Bank", 6, 504, HOUSE_TYPE_BANK, 15, 0 },
+    { "stables", 33, 385, HOUSE_TYPE_STABLE, 11, 3 },
+    { "ship", 15, 72, HOUSE_TYPE_BOAT, 10, 3 },
+    { "jail", 49, 0, HOUSE_TYPE_JAIL, 0, 0 },
+    { "thfrich", 37, 533, HOUSE_TYPE_SHADOW_GUILD, 28, 0 },
+    { "thfpoor", 35, 534, HOUSE_TYPE_SHADOW_GUILD, 27, 0 },
+    { "thfpirat", 36, 535, HOUSE_TYPE_SHADOW_GUILD, 26, 4 },
+    { "mercrich", 39, 519, HOUSE_TYPE_MERCENARY_GUILD, 31, 0 },
+    { "mercmid", 39, 520, HOUSE_TYPE_MERCENARY_GUILD, 30, 0 },
+    { "mercpoor", 39, 521, HOUSE_TYPE_MERCENARY_GUILD, 29, 4 },
+    { "elemFire", 28, 510, HOUSE_TYPE_FIRE_GUILD, 47, 0 },
+    { "elemerth", 27, 509, HOUSE_TYPE_EARTH_GUILD, 50, 0 },
+    { "elemair", 29, 508, HOUSE_TYPE_AIR_GUILD, 48, 3 },
+    { "elemwatr", 26, 511, HOUSE_TYPE_WATER_GUILD, 49, 0 },
+    { "elemall", 43, 512, HOUSE_TYPE_ELEMENTAL_GUILD, 56, 3 },
+    { "mirpthl", 24, 332, HOUSE_TYPE_LIGHT_GUILD, 54, 3 },
+    { "mirpthd", 24, 91, HOUSE_TYPE_DARK_GUILD, 55, 3 },
+    { "mirpthdl", 24, 0, HOUSE_TYPE_MIRRORED_PATH_GUILD, 58, 3 },
+    { "selfspir", 25, 260, HOUSE_TYPE_SPIRIT_GUILD, 51, 0 },
+    { "selfmind", 38, 61, HOUSE_TYPE_MIND_GUILD, 52, 0 },
+    { "selfbody", 25, 549, HOUSE_TYPE_BODY_GUILD, 53, 0 },
+    { "selfall", 18, 256, HOUSE_TYPE_SELF_GUILD, 57, 0 },
+    { "roompor1", 8, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roompor2", 3, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roompor3", 13, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roompor4", 2, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roommid1", 36, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roommid2", 36, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roommid3", 1, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roommid4", 15, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roomrch1", 9, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roomrch2", 41, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roomrch3", 30, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "roomrch4", 24, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "ArmRich", 22, 545, HOUSE_TYPE_ARMOR_SHOP, 37, 0 },
+    { "Armmid", 36, 546, HOUSE_TYPE_ARMOR_SHOP, 36, 4 },
+    { "Armpoor", 13, 547, HOUSE_TYPE_ARMOR_SHOP, 35, 4 },
+    { "train1", 40, 532, HOUSE_TYPE_TRAINING_GROUND, 3, 4 },
+    { "train2", 44, 532, HOUSE_TYPE_TRAINING_GROUND, 4, 4 },
+    { "train3", 45, 532, HOUSE_TYPE_TRAINING_GROUND, 5, 4 },
+    { "train4", 24, 532, HOUSE_TYPE_TRAINING_GROUND, 6, 4 },
+    { "train5", 22, 532, HOUSE_TYPE_TRAINING_GROUND, 7, 4 },
+    { "train6", 8, 532, HOUSE_TYPE_TRAINING_GROUND, 8, 4 },
+    { "Pyramid", 53, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "hive", 54, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d14", 52, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d06", 24, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d16", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d05", 13, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d15", 46, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d13", 25, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d17", 25, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d03", 30, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d09", 51, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d12", 25, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t2", 25, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "t3", 47, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d10", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d11", 13, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d02", 20, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d04", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d18", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d19", 20, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d07", 51, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d20", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "d08", 19, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "CstlGood", 14, 0, HOUSE_TYPE_CASTLE, 9, 3 },
+    { "d01", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "cd1", 25, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "cd2", 49, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "cd3", 36, 0, HOUSE_TYPE_DUNGEON, 0, 0 },
+    { "circus2", 55, 0, HOUSE_TYPE_CIRCUS, 0, 0 },
+    { "statue", 55, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "archloop", 55, 0, HOUSE_TYPE_HOUSE, 0, 0 },
+    { "noarchie", 55, 0, HOUSE_TYPE_HOUSE, 0, 0 }
+} };
+
+const HouseAnimDescr &houseRoom(int animationId) {
+    return engine->resources()->isMm6() ? mm6AnimatedRooms[animationId] : pAnimatedRooms[animationId];
+}
+
+/**
+ * @param count                         Number of people in the house.
+ * @param index                         Number of the person, from 0.
+ * @return                              Position of the person's portrait.
+ */
+static Pointi housePortraitPosition(int count, int index) {
+    if (!engine->resources()->isMm6())
+        return {pNPCPortraits_x[count - 1][index], pNPCPortraits_y[count - 1][index]};
+
+    static constexpr int COLUMNS[6][6] = {{525}, {525, 525}, {525, 525, 525}, {525, 486, 564, 525}, {525, 486, 564, 486, 564}, {486, 564, 486, 564, 486, 564}};
+    static constexpr int ROWS[6][6] = {{34}, {34, 129}, {34, 129, 224}, {34, 129, 129, 224}, {34, 129, 129, 224, 224}, {34, 34, 129, 129, 224, 224}};
+    return {COLUMNS[count - 1][index], ROWS[count - 1][index]};
+}
+
+/**
+ * @return                              Area of the button that ends a conversation or leaves the house.
+ */
+static Recti houseExitButtonRect() {
+    return engine->resources()->isMm6() ? Recti(526, 313, 75, 33) : Recti(471, 445, 169, 35);
+}
+
 const IndexedArray<int, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_DARK_GUILD> itemAmountInShop = {{
     {HOUSE_TYPE_WEAPON_SHOP,   6},
     {HOUSE_TYPE_ARMOR_SHOP,    8},
@@ -292,6 +440,10 @@ bool enterHouse(HouseId uHouseID) {
     engine->_statusBar->clearAll();
     engine->_messageQueue->clear();
 
+    bool isMm6 = engine->resources()->isMm6();
+    if (isMm6 && !houseTable.indices().contains(uHouseID))
+        return false; // TODO(sargism): Houses from 600 are the endings of the game.
+
     if (uHouseID == HOUSE_THRONEROOM_WIN_GOOD || uHouseID == HOUSE_THRONEROOM_WIN_EVIL) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, 0, 0);
         return false;
@@ -330,7 +482,7 @@ bool enterHouse(HouseId uHouseID) {
         return false;
     }
 
-    if (isShop(uHouseID)) {
+    if (!isMm6 && isShop(uHouseID)) {
         if (!(pParty->PartyTimes.shopBanTimes[uHouseID]) || (pParty->PartyTimes.shopBanTimes[uHouseID] <= pParty->GetPlayingTime())) {
             pParty->PartyTimes.shopBanTimes[uHouseID] = Time();
         } else {
@@ -340,7 +492,7 @@ bool enterHouse(HouseId uHouseID) {
     }
 
     uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
-    if (pAnimatedRooms[uCurrentHouse_Animation].uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) { // going to jail
+    if (!isMm6 && houseRoom(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) { // going to jail
         uHouseID = HOUSE_JAIL;
         uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
         restAndHeal(Duration::fromYears(1));
@@ -359,8 +511,10 @@ bool enterHouse(HouseId uHouseID) {
 
     if (houseNpcs.size() == 1)
         currentHouseNpc = 0;
-    pMediaPlayer->OpenHouseMovie(pAnimatedRooms[uCurrentHouse_Animation].video_name);
-    if (isMagicGuild(uHouseID)) {
+    pMediaPlayer->OpenHouseMovie(houseRoom(uCurrentHouse_Animation).video_name);
+    if (isMm6) {
+        // TODO(sargism): Members only in guilds, no greeting if there is nowhere to travel.
+    } else if (isMagicGuild(uHouseID)) {
         // TODO(pskelton): check this behaviour
         if (!pParty->hasActiveCharacter()) // avoid nzi
             pParty->setActiveToFirstCanAct();
@@ -380,7 +534,7 @@ void prepareHouse(HouseId house) {
     houseNpcs.clear();
 
     // Default proprietor of non-simple houses
-    int proprietorId = pAnimatedRooms[houseTable[house].uAnimationID].house_npc_id;
+    int proprietorId = houseRoom(houseTable[house].uAnimationID).house_npc_id;
     if (proprietorId) {
         HouseNpcDesc desc;
         desc.type = HOUSE_PROPRIETOR;
@@ -572,7 +726,7 @@ bool houseDialogueGoBack() {
 
         pBtn_ExitCancel = window_SpeakInHouse->vButtons.front();
         for (int i = 0; i < houseNpcs.size(); ++i) {
-            Pointi pos = {pNPCPortraits_x[houseNpcs.size() - 1][i], pNPCPortraits_y[houseNpcs.size() - 1][i]};
+            Pointi pos = housePortraitPosition(houseNpcs.size(), i);
             houseNpcs[i].button = window_SpeakInHouse->CreateButton(fmt::format("House_Npc{}", i), pos, {63, 73}, BUTTON_TYPE_NORMAL, 0,
                                                                     UIMSG_ClickHouseNPCPortrait, i, INPUT_ACTION_INVALID, houseNpcs[i].label);
         }
@@ -593,7 +747,8 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    switch (houseTable[houseId].uType) {
+    HouseType type = engine->resources()->isMm6() ? HOUSE_TYPE_HOUSE : houseTable[houseId].uType; // TODO(sargism): Shops and other services.
+    switch (type) {
       case HOUSE_TYPE_FIRE_GUILD:
       case HOUSE_TYPE_AIR_GUILD:
       case HOUSE_TYPE_WATER_GUILD:
@@ -679,14 +834,14 @@ static SoundId houseSoundId(int roomSoundId, HouseSoundType type) {
 }
 
 void playHouseSound(HouseId houseID, HouseSoundType type) {
-    if (houseID != HOUSE_INVALID && pAnimatedRooms[houseTable[houseID].uAnimationID].uRoomSoundId) {
-        int roomSoundId = pAnimatedRooms[houseTable[houseID].uAnimationID].uRoomSoundId;
+    if (houseID != HOUSE_INVALID && houseRoom(houseTable[houseID].uAnimationID).uRoomSoundId) {
+        int roomSoundId = houseRoom(houseTable[houseID].uAnimationID).uRoomSoundId;
         pAudioPlayer->playHouseSound(houseSoundId(roomSoundId, type), true);
     }
 }
 
 int64_t houseSoundLengthMs(HouseId houseId, HouseSoundType type) {
-    int roomSoundId = pAnimatedRooms[houseTable[houseId].uAnimationID].uRoomSoundId;
+    int roomSoundId = houseRoom(houseTable[houseId].uAnimationID).uRoomSoundId;
     if (!roomSoundId)
         return 0;
     return static_cast<int64_t>(std::ceil(pAudioPlayer->getSoundLength(houseSoundId(roomSoundId, type)) * 1000));
@@ -775,7 +930,8 @@ void GUIWindow_House::reinitDialogueWindow() {
         pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(render->GetPresentDimensions().w, 345));
     }
 
-    pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+    Recti exitRect = houseExitButtonRect();
+    pBtn_ExitCancel = pDialogueWindow->CreateButton(exitRect.topLeft(), exitRect.size(), BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
         localization->str(LSTR_END_CONVERSATION), {ui_exit_cancel_button_background});
     pDialogueWindow->CreateButton({8, 8}, {450, 320}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0, INPUT_ACTION_INVALID, "");
 }
@@ -853,8 +1009,34 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
     }
 }
 
+void GUIWindow_House::drawMm6House() {
+    render->DrawQuad2D(_dialogueBackground, {481, 0});
+    render->DrawQuad2D(ui_exit_cancel_button_background, houseExitButtonRect().topLeft());
+
+    Recti window = this->frameRect;
+    window.w -= 10;
+    DrawTitleText(assets->pFontCreate.get(), 490, 2, colorTable.White, houseTable[houseId()].name, 3, window);
+
+    int count = currentHouseNpc == -1 ? houseNpcs.size() : 1;
+    for (int i = 0; i < count; ++i) {
+        const HouseNpcDesc &npc = houseNpcs[currentHouseNpc == -1 ? i : currentHouseNpc];
+        render->DrawQuad2D(npc.icon, housePortraitPosition(count, i));
+        if (count >= 4)
+            continue; // No space for names.
+
+        std::string title = npc.type == HOUSE_NPC ? NameAndTitle(npc.npc) :
+            currentHouseNpc == -1 ? houseTable[houseId()].pProprieterTitle : NameAndTitle(houseTable[houseId()].pProprieterName, houseTable[houseId()].pProprieterTitle);
+        DrawTitleText(assets->pFontCreate.get(), 483, 108 + 94 * i, colorTable.EasternBlue, title, 3, window);
+    }
+}
+
 void GUIWindow_House::houseDialogManager() {
     assert(window_SpeakInHouse != nullptr);
+
+    if (engine->resources()->isMm6()) {
+        drawMm6House();
+        return;
+    }
 
     Recti pWindow = this->frameRect;
     pWindow.w -= 18;
@@ -1028,15 +1210,20 @@ GUIWindow_House::GUIWindow_House(HouseId houseId) : GUIWindow(WINDOW_HOUSE_INTER
     gameTimer->setPaused(true); // pause timer so not attacked
 
     current_screen_type = SCREEN_HOUSE;
-    pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+    Recti exitRect = houseExitButtonRect();
+    pBtn_ExitCancel = CreateButton(exitRect.topLeft(), exitRect.size(), BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                    localization->str(LSTR_EXIT_BUILDING), {ui_exit_cancel_button_background});
 
-    _dialogueBackground = dialogueBackground(pParty->alignment);
+    if (engine->resources()->isMm6()) {
+        _dialogueBackground = assets->getIcon(fmt::format("evpan{:03}", houseRoom(houseTable[houseId].uAnimationID).field_4));
+    } else {
+        _dialogueBackground = dialogueBackground(pParty->alignment);
+    }
     if (buildingType() >= HOUSE_TYPE_WEAPON_SHOP && buildingType() <= HOUSE_TYPE_MIRRORED_PATH_GUILD)
         _shopBackground = assets->getIcon(shopBackgroundNames[buildingType()]);
 
     for (int i = 0; i < houseNpcs.size(); ++i) {
-        Pointi pos = {pNPCPortraits_x[houseNpcs.size() - 1][i], pNPCPortraits_y[houseNpcs.size() - 1][i]};
+        Pointi pos = housePortraitPosition(houseNpcs.size(), i);
         houseNpcs[i].button = CreateButton(fmt::format("House_Npc{}", i), pos, {63, 73}, BUTTON_TYPE_NORMAL, 0,
                                            UIMSG_ClickHouseNPCPortrait, i, INPUT_ACTION_INVALID, houseNpcs[i].label);
     }
@@ -1048,7 +1235,7 @@ void GUIWindow_House::Update() {
     if (!window_SpeakInHouse)
         return;
     houseDialogManager();
-    if (!isShop(houseId()))
+    if (engine->resources()->isMm6() || !isShop(houseId()))
         return;
     if (pParty->PartyTimes.shopBanTimes[houseId()] <= pParty->GetPlayingTime()) {
         pParty->PartyTimes.shopBanTimes[houseId()] = Time();

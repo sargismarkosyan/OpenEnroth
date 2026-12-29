@@ -347,7 +347,11 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_ShowMessage:
     case EVENT_PressAnyKey:
         break;
-    default: { // TODO(sargism): Houses, people, items, monsters, spells and damage.
+    case EVENT_SpeakInHouse:
+        if (record.size() >= 6)
+            break;
+        [[fallthrough]]; // Some of the unused maps have it without a house.
+    default: { // TODO(sargism): People, items, monsters, spells and damage.
         EvtInstruction result(EVENT_Invalid);
         result.step = static_cast<uint8_t>(record[0]);
         return result;

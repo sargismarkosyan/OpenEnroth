@@ -940,8 +940,7 @@ void Engine::SecondaryInitialization() {
 
     initializeChests();
 
-    if (!isMm6)
-        initializeHouses(engine->resources()->eventsText("2dEvents.txt"));
+    initializeHouses(engine->resources()->eventsText("2dEvents.txt"), isMm6);
 
     // TODO(captainurist): try resurrecting the food / gold animations using resource files from MM6?
     //for (unsigned i = 0; i < 4; ++i) {
@@ -962,6 +961,8 @@ void Engine::SecondaryInitialization() {
     pNPCStats = new NPCStats();
     if (isMm6) {
         pNPCStats->InitializeNPCNames(engine->resources()->eventsText("npcnames.txt"));
+        pNPCStats->InitializeNPCDataMm6(engine->resources()->eventsText("npcdata.txt"));
+        pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
     } else {
         pNPCStats->Initialize(engine->resources());
     }

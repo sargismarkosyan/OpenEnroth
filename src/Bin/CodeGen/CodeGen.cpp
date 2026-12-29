@@ -242,7 +242,7 @@ int runHouseIdCodeGen(const CodeGenOptions &options, ResourceManager *resourceMa
     CodeGenMap map;
     map.insert(static_cast<HouseId>(0), "INVALID", "");
 
-    for (HouseId i : houseTable.indices()) {
+    for (HouseId i : allHouses()) {
         const HouseData &desc = houseTable[i];
         bool hasMap = mapNamesByHouseId.contains(i);
         std::string mapName;
