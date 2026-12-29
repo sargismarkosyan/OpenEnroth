@@ -356,6 +356,28 @@ void OutdoorLocation::UpdateFog() {
     fFogDensity = GetFogDensityByTime();
 }
 
+/**
+ * @param terrain                       Terrain of the map.
+ * @param pos                           Position to check.
+ * @return                              Whether there is volcanic ground at the position. Only MM6 has it, and its
+ *                                      tileset is the same as for dirt.
+ */
+static bool isMm6VolcanicGround(const OutdoorTerrain &terrain, const Vec3f &pos) {
+    return engine->resources()->isMm6() && terrain.tileDataByGrid(worldToGrid(pos)).textureName.starts_with("vol");
+}
+
+/**
+ * @param terrain                       Terrain of the map.
+ * @param pos                           Position of the party.
+ * @param isRunning                     Whether the party runs.
+ * @return                              Footstep sound for the ground at the position.
+ */
+static SoundId walkSoundForPos(const OutdoorTerrain &terrain, const Vec3f &pos, bool isRunning) {
+    if (isMm6VolcanicGround(terrain, pos))
+        return isRunning ? SOUND_RunCooledLava : SOUND_WalkCooledLava;
+    return walkSoundForTileset(terrain.tilesetByPos(pos), isRunning);
+}
+
 int OutdoorLocation::getNumFoodRequiredToRestInCurrentPos(const Vec3f &pos) {
     bool is_on_water = false;
     int floor_face_id = -1;
@@ -363,8 +385,8 @@ int OutdoorLocation::getNumFoodRequiredToRestInCurrentPos(const Vec3f &pos) {
     if (pParty->isAirborne() || floor_face_id != -1 || is_on_water)
         return 2;
 
-    if (engine->resources()->isMm6() && pTerrain.tileDataByGrid(worldToGrid(pos)).textureName.starts_with("vol"))
-        return 4; // Volcanic ground, it has the same tileset as dirt.
+    if (isMm6VolcanicGround(pTerrain, pos))
+        return 4;
 
     return foodRequiredForTileset(pTerrain.tilesetByPos(pos));
 }
@@ -1509,7 +1531,7 @@ void ODM_ProcessPartyActions() {
                             if (isModelWalk) {
                                 sound = SOUND_RunWood;
                             } else {
-                                sound = walkSoundForTileset(pOutdoor->pTerrain.tilesetByPos(partyOldPosition), true);
+                                sound = walkSoundForPos(pOutdoor->pTerrain, partyOldPosition, true);
                             }
                         }
                     } else if (partyIsWalking) {
@@ -1517,7 +1539,7 @@ void ODM_ProcessPartyActions() {
                             if (isModelWalk) {
                                 sound = SOUND_RunWood;
                             } else {
-                                sound = walkSoundForTileset(pOutdoor->pTerrain.tilesetByPos(partyOldPosition), false);
+                                sound = walkSoundForPos(pOutdoor->pTerrain, partyOldPosition, false);
                             }
                         }
                     }

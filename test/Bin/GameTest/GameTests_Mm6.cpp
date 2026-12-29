@@ -16,7 +16,9 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
@@ -375,4 +377,26 @@ MM6_TEST(HdTextures) {
     EXPECT_EQ(resources->bitmap("wtrtyl").size(), Sizei(256, 256));
     EXPECT_EQ(resources->spriteSize("skeata0"), Sizei(284, 298));
     EXPECT_EQ(resources->sprite("skeata0").size(), Sizei(568, 596));
+}
+
+MM6_TEST(VolcanicGround) {
+    // Volcanic ground used to sound like dirt, and resting on it costs 4 food.
+    goToMap(game, "outb1.odm");
+    game.runGameRoutine([&] {
+        for (int y = 1; y < 126; y++) {
+            for (int x = 1; x < 126; x++) {
+                if (pOutdoor->pTerrain.tileDataByGrid({x, y}).textureName != "voltyl")
+                    continue;
+                pParty->pos = Vec3f((x - 64) * 512 + 256, (64 - y) * 512 - 256, 0);
+                pParty->pos.z = pOutdoor->pTerrain.heightByPos(pParty->pos);
+                return;
+            }
+        }
+    });
+    EXPECT_EQ(pOutdoor->getNumFoodRequiredToRestInCurrentPos(pParty->pos), 4);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(3);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_TRUE(pParty->currentWalkingSound == SOUND_RunCooledLava || pParty->currentWalkingSound == SOUND_WalkCooledLava)
+        << std::to_underlying(pParty->currentWalkingSound);
 }
