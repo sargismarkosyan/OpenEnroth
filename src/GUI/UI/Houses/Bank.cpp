@@ -136,6 +136,11 @@ std::vector<DialogueId> GUIWindow_Bank::listDialogueOptions() {
     }
 }
 
+void GUIWindow_Bank::updateDialogueOnEscape() {
+    keyboardInputHandler->EndTextInput(this); // The exit button works while the amount is being typed.
+    GUIWindow_House::updateDialogueOnEscape();
+}
+
 void GUIWindow_Bank::playHouseGoodbyeSpeech() {
     if (_transactionPerformed)
         playHouseSound(houseId(), HOUSE_SOUND_BANK_GOODBYE);

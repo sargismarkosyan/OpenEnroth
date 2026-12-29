@@ -13,6 +13,7 @@ class GUIWindow_Bank : public GUIWindow_House {
     virtual void houseDialogueOptionSelected(DialogueId option) override;
     virtual void houseSpecificDialogue() override;
     virtual std::vector<DialogueId> listDialogueOptions() override;
+    virtual void updateDialogueOnEscape() override;
     virtual void playHouseGoodbyeSpeech() override;
 
  protected:

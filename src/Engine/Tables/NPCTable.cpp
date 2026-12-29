@@ -128,6 +128,29 @@ void NPCStats::InitializeNPCNews(const Blob &npcNews) {
     }
 }
 
+void NPCStats::InitializeNPCNewsMm6(const Blob &npcNews) {
+    // npcnews.txt table structure in MM6: index | area | topic (localized) | text (localized).
+    newsMm6.assign(1, NPCNews());
+    for (std::string_view line : split(npcNews.str()).by("\r\n").drop(2).skip("")) {
+        std::array<std::string_view, 4> tokens = split(line).by('\t');
+        if (tokens[3].empty())
+            continue;
+        newsMm6.push_back({fromString<int>(trim(tokens[1])), unquote(tokens[3])});
+    }
+}
+
+int NPCStats::randomNewsMm6(MapId map) const {
+    std::vector<int> indices;
+    for (int area : {static_cast<int>(map) + 25, 1}) {
+        for (int i = 1; i < newsMm6.size(); i++)
+            if (newsMm6[i].area == area)
+                indices.push_back(i);
+        if (!indices.empty())
+            return grng->randomSample(indices);
+    }
+    return 0;
+}
+
 //----- (0047702F) --------------------------------------------------------
 void NPCStats::Initialize(ResourceManager *resourceManager) {
     pOriginalNPCData.fill(NPCData());

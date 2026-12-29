@@ -616,6 +616,9 @@ static void processMm6HouseMessage(UIMessageType msg, int param) {
     case UIMSG_SelectProprietorDialogueOption:
         selectProprietorDialogueOption(static_cast<DialogueId>(param));
         break;
+    case UIMSG_RentRoom:
+        rentRoom(static_cast<HouseId>(param));
+        break;
     default:
         break;
     }

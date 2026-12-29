@@ -545,9 +545,11 @@ struct Party_MM7 {
                                      // arena level being fought.
     std::array<uint8_t, 4> numArenaWins;
     std::array<bool, 29> isArtifactGenerated;
-    std::array<char, 39> field_7d7;
+    std::array<bool, 21> tavernDrinksMm6; // OE addition, unused in MM7.
+    std::array<char, 18> field_7ec;
     std::array<uint8_t, 26> autonoteBits;
-    std::array<char, 60> field_818;
+    std::array<uint16_t, 21> tavernNewsMm6; // OE addition, unused in MM7.
+    std::array<char, 18> field_842;
     std::array<char, 32> randomNumbersUnused; // Array of random numbers, was filled during party creation
                                               // and not used for anything. Probably a remnant of the old
                                               // party creation code that randomized stats?

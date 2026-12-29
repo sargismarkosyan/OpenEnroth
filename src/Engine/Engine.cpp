@@ -962,6 +962,7 @@ void Engine::SecondaryInitialization() {
     if (isMm6) {
         pNPCStats->InitializeNPCNames(engine->resources()->eventsText("npcnames.txt"));
         pNPCStats->InitializeNPCDataMm6(engine->resources()->eventsText("npcdata.txt"));
+        pNPCStats->InitializeNPCNewsMm6(engine->resources()->eventsText("npcnews.txt"));
         pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
     } else {
         pNPCStats->Initialize(engine->resources());

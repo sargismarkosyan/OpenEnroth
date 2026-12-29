@@ -748,7 +748,7 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    if (engine->resources()->isMm6()) { // TODO(sargism): Banks, taverns, guilds, travel.
+    if (engine->resources()->isMm6()) { // TODO(sargism): Guilds, travel, town halls.
         switch (houseTable[houseId].uType) {
           case HOUSE_TYPE_WEAPON_SHOP:
           case HOUSE_TYPE_ARMOR_SHOP:
@@ -761,6 +761,12 @@ void createHouseUI(HouseId houseId) {
             break;
           case HOUSE_TYPE_TRAINING_GROUND:
             window_SpeakInHouse = std::make_unique<GUIWindow_Training>(houseId);
+            break;
+          case HOUSE_TYPE_TAVERN:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Tavern>(houseId);
+            break;
+          case HOUSE_TYPE_BANK:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Bank>(houseId);
             break;
           default:
             window_SpeakInHouse = std::make_unique<GUIWindow_House>(houseId);

@@ -321,6 +321,8 @@ struct Party {
     unsigned char days_played_without_rest = 0;
     IndexedBitset<QBIT_FIRST, QBIT_LAST> _questBits;
     IndexedArray<bool, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> pArcomageWins;
+    IndexedArray<bool, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernDrinksMm6; // Taverns where the party had a drink.
+    IndexedArray<uint16_t, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernNewsMm6; // News told in each tavern, 0 if none.
     ArenaState arenaState = ARENA_STATE_INITIAL;
     ArenaLevel arenaLevel = ARENA_LEVEL_INVALID;
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;
