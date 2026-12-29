@@ -1,6 +1,7 @@
 #include "CastSpellInfo.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 #include <string>
 
@@ -20,6 +21,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/SpellFxRenderer.h"
@@ -28,6 +30,7 @@
 #include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 
@@ -40,6 +43,8 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Math/TrigLut.h"
+
+#include "CastSpellMm6.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -114,6 +119,8 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
 void CastSpellInfoHelpers::castSpell() {
     AIDirection target_direction;
 
+    bool isMm6 = engine->resources()->isMm6();
+
     static const int ONE_THIRD_PI = TrigLUT.uIntegerPi / 3;
 
     for (CastSpellInfo &spellInfo : pCastSpellInfo) { // cycle through spell queue
@@ -150,7 +157,9 @@ void CastSpellInfoHelpers::castSpell() {
         // Otherwise pick closest live actor
         if (!spell_targeted_at) {
             bool target_undead;
-            if (pCastSpell->uSpellID == SPELL_LIGHT_DESTROY_UNDEAD ||
+            if (isMm6) {
+                target_undead = pCastSpell->uSpellID == SPELL_MM6_TURN_UNDEAD || pCastSpell->uSpellID == SPELL_MM6_DESTROY_UNDEAD;
+            } else if (pCastSpell->uSpellID == SPELL_LIGHT_DESTROY_UNDEAD ||
                     pCastSpell->uSpellID == SPELL_SPIRIT_TURN_UNDEAD ||
                     pCastSpell->uSpellID == SPELL_DARK_CONTROL_UNDEAD) {
                 target_undead = true;
@@ -161,7 +170,7 @@ void CastSpellInfoHelpers::castSpell() {
             spell_targeted_at = stru_50C198.FindClosestActor(engine->config->gameplay.RangedAttackDepth.value(), 1, target_undead);
         }
 
-        pSpellSprite.spriteId = SpellSpriteMapping[pCastSpell->uSpellID];
+        pSpellSprite.spriteId = spriteForSpell(pCastSpell->uSpellID);
 
         if (pSpellSprite.spriteId != SPRITE_NULL) {
             if (spell_targeted_at.type() == OBJECT_Actor) {
@@ -186,7 +195,7 @@ void CastSpellInfoHelpers::castSpell() {
 
             if (engine->config->debug.AllMagic.value()) {
                 spell_level = 10;
-                spell_mastery = MASTERY_GRANDMASTER;
+                spell_mastery = isMm6 ? MASTERY_MASTER : MASTERY_GRANDMASTER;
             }
         }
 
@@ -267,6 +276,24 @@ void CastSpellInfoHelpers::castSpell() {
             pSpellSprite.Create(target_direction.uYawAngle, target_direction.uPitchAngle, spell_speed, pCastSpell->casterCharacterIndex + 1);
 
             setSpellRecovery(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
+        } else if (isMm6) {
+            SpellCastMm6 cast;
+            cast.info = pCastSpell;
+            cast.level = spell_level;
+            cast.mastery = spell_mastery;
+            cast.target = spell_targeted_at;
+            cast.direction = target_direction;
+            cast.recovery = recoveryTime;
+            cast.mana = uRequiredMana;
+            std::optional<LstrId> error = castSpellMm6(&cast);
+            if (!error || cast.spendsManaOnFailure)
+                pPlayer->SpendMana(cast.mana);
+            setSpellRecovery(pCastSpell, error && !cast.spendsManaOnFailure ? failureRecoveryTime : cast.recovery);
+            if (error) {
+                spellFailed(pCastSpell, *error);
+            } else {
+                pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
+            }
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {
             int success_chance_percent = 10 * spell_level;
             bool castSuccessful = true;
@@ -2905,7 +2932,14 @@ void pushSpellOrRangedAttack(SpellId spell,
     CombinedSkillValue checkSkill = skill_value;
     assert(casterIndex >= 0 && casterIndex < 4);
     Character *character = &pParty->pCharacters[casterIndex];
-    if (!(flags & ON_CAST_TargetIsParty)) {
+    if (engine->resources()->isMm6()) {
+        if (!(flags & ON_CAST_TargetIsParty) && isRegularSpell(spell)) {
+            if (!checkSkill)
+                checkSkill = character->getActualSkillValue(skillForSpell(spell));
+            Mastery mastery = engine->config->debug.AllMagic.value() ? MASTERY_MASTER : checkSkill.mastery();
+            flags |= spellTargetFlagsMm6(spell, mastery, !!(flags & (ON_CAST_CastViaQuickSpell | ON_CAST_CastViaWand)));
+        }
+    } else if (!(flags & ON_CAST_TargetIsParty)) {
         switch (spell) {
             case SPELL_SPIRIT_FATE:
             case SPELL_BODY_FIRST_AID:
@@ -3093,6 +3127,9 @@ void pushScrollSpell(SpellId spell, int casterIndex) {
 }
 
 bool isSpellFreeNow(Skill school) {
+    if (engine->resources()->isMm6())
+        return false;
+
     return school == SKILL_DARK && pParty->uCurrentHour == 0 && pParty->uCurrentMinute == 0 ||
            school == SKILL_LIGHT && pParty->uCurrentHour == 12 && pParty->uCurrentMinute == 0;
 }

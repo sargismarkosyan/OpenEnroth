@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <string>
+#include <utility>
 
 #include "Engine/Localization.h"
 
@@ -289,4 +290,15 @@ SpellId spellForScroll(ItemId scroll) {
 
 SpellId spellForWand(ItemId wand) {
     return spellByWand[wand];
+}
+
+SpellId spellForWandMm6(ItemId wand) {
+    static constexpr SpellId spells[] = {
+        SPELL_MM6_FLAME_ARROW, SPELL_MM6_STATIC_CHARGE, SPELL_MM6_COLD_BEAM, SPELL_MM6_STUN, SPELL_MM6_MAGIC_ARROW,
+        SPELL_MM6_FIRE_BOLT, SPELL_MM6_SPARKS, SPELL_MM6_POISON_SPRAY, SPELL_MM6_MIND_BLAST, SPELL_MM6_HARM,
+        SPELL_MM6_FIREBALL, SPELL_MM6_ICE_BOLT, SPELL_MM6_DEADLY_SWARM, SPELL_MM6_BLADES, SPELL_MM6_CHARM,
+        SPELL_MM6_FIRE_BLAST, SPELL_MM6_LIGHTNING_BOLT, SPELL_MM6_ROCK_BLAST, SPELL_MM6_PARALYZE, SPELL_MM6_TOXIC_CLOUD,
+        SPELL_MM6_IMPLOSION, SPELL_MM6_MASS_DISTORTION, SPELL_MM6_SHRAPMETAL, SPELL_MM6_SHRINKING_RAY, SPELL_MM6_FINGER_OF_DEATH
+    };
+    return spells[std::to_underlying(wand) - 135];
 }

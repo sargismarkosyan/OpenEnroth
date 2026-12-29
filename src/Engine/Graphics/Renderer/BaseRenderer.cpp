@@ -192,7 +192,7 @@ void BaseRenderer::MakeParticleBillboardAndPush(const Particle& p) {
     billboard->view_space_z = p.view_space_z;
     billboard->view_space_L2 = p.view_space_L2;
     billboard->sParentBillboardID = -1;
-    billboard->texture = p.type & ParticleType_Diffuse ? nullptr : p.texture;
+    billboard->texture = p.type & (ParticleType_Diffuse | ParticleType_Dot) ? nullptr : p.texture;
     billboard->paletteId = p.paletteID;
     billboard->uNumVertices = 4;
 

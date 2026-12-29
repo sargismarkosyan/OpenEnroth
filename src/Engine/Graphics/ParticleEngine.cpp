@@ -21,8 +21,7 @@ void TrailParticleGenerator::AddParticle(int x, int y, int z, Color color) {
     particles[num_particles].time_left = particles[num_particles].time_to_live;
     particles[num_particles].color = color;
 
-    num_particles++;
-    assert(num_particles < 100);
+    num_particles = (num_particles + 1) % 100;
 }
 
 //----- (00440E91) --------------------------------------------------------
@@ -198,7 +197,7 @@ bool ParticleEngine::ViewProject_TrueIfStillVisible_BLV(unsigned int uParticleID
     pParticle->uScreenSpaceX = projected.x;
     pParticle->uScreenSpaceY = projected.y;
     pParticle->fov_x = pCamera3D->ViewPlaneDistPixels;
-    pParticle->screenspace_scale = (pParticle->particle_size) * (pParticle->fov_x) / (viewSpace.x);
+    pParticle->screenspace_scale = pParticle->type & ParticleType_Dot ? 1.0f / 12 : pParticle->particle_size * pParticle->fov_x / viewSpace.x;
     pParticle->view_space_z = viewSpace.x;
     pParticle->view_space_L2 = viewSpace.length();
 
@@ -218,7 +217,7 @@ void ParticleEngine::DrawParticles_BLV() {
             p->uScreenSpaceX < pBLVRenderParams->uViewportZ &&
             p->uScreenSpaceY >= pBLVRenderParams->uViewportY &&
             p->uScreenSpaceY < pBLVRenderParams->uViewportW) { */
-            if (p->type & ParticleType_Bitmap || p->type & ParticleType_Sprite || p->type & ParticleType_Diffuse) {
+            if (p->type & ParticleType_Bitmap || p->type & ParticleType_Sprite || p->type & ParticleType_Diffuse || p->type & ParticleType_Dot) {
                 render->MakeParticleBillboardAndPush(*p);
             } else if (p->type & ParticleType_Line) { // Used only in MM6, for the trails of Mind Blast and Mass Fear.
                 if (pLines.uNumLines < 100) { // TODO(captainurist): #mm6 this overflows pLineVertices, it only fits 24 lines.

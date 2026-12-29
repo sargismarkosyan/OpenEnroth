@@ -5,13 +5,17 @@
 #include <map>
 #include <string>
 
+#include "Engine/Engine.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/ObjectTable.h"
+#include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/SpellFxRenderer.h"
+#include "Engine/Spells/CastSpellMm6.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 
 #include "Library/Serialization/Serialization.h"
@@ -461,10 +465,60 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     return true;
 }
 
+struct SpellDataMm6 {
+    int16_t recoveryNormal;
+    int16_t recoveryExpert;
+    int16_t recoveryMaster;
+    int8_t baseDamage;
+    int8_t bonusSkillDamage;
+};
+
+/** Spells of `MM6.exe` in the order of their ids, starting from 1. */
+static constexpr SpellDataMm6 spellDatasMm6[] = {
+    {  60,   60,   60,  0,  0}, { 100,   90,   80,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  0,  4},
+    { 120,  120,  120,  0,  0}, { 110,  100,   90,  0,  6}, { 110,  100,   90,  6,  1}, { 110,   90,   70,  4,  3},
+    { 120,  110,  100,  8,  1}, { 140,  120,  100, 12,  1}, { 150,  130,  110, 15, 15},
+
+    {  60,   60,   60,  0,  0}, { 100,   90,   90,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  2,  1},
+    { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  0,  8}, { 110,   90,   70,  0,  0},
+    { 120,  110,  100, 10, 10}, { 250,  250,  250,  0,  0}, { 150,  130,  110, 20,  1},
+
+    {  60,   60,   60,  0,  0}, {  90,   80,   80,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  2,  2},
+    { 150,  120,  120,  0,  0}, { 110,  100,   90,  0,  7}, { 140,  140,  140,  0,  0}, { 110,  100,   90,  0,  0},
+    { 200,  200,  200,  0,  0}, { 120,  100,   80, 12,  2}, { 250,  250,  250,  0,  0},
+
+    {  80,   80,   80,  0,  0}, { 100,   90,   80,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  5,  3},
+    { 120,  120,  120,  0,  0}, { 110,  100,   90,  0,  5}, { 140,  140,  140,  0,  0}, { 110,  100,   90,  0,  8},
+    { 130,  130,  130,  0,  0}, { 120,  110,  100, 20,  1}, { 140,  120,  100, 25,  2},
+
+    {  90,   80,   80,  0,  0}, { 100,  100,  100,  0,  0}, { 100,  100,  100,  0,  0}, { 120,  120,  120,  0,  0},
+    { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0}, { 140,  120,  100,  0,  0},
+    { 240,  240,  240,  0,  0}, { 150,  150,  150,  0,  0}, {1000, 1000, 1000,  0,  0},
+
+    { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  5,  2}, { 120,  120,  120,  0,  0},
+    { 120,  120,  120,  0,  0}, { 100,  100,  100,  0,  0}, { 100,   90,   80,  0,  0}, { 110,  100,   90,  0,  0},
+    { 120,  120,  120,  0,  0}, { 130,  120,  110, 12, 12}, { 250,  250,  250,  0,  0},
+
+    { 120,  120,  120,  0,  0}, {  80,   80,   80,  0,  0}, { 120,  120,  120,  0,  0}, { 110,  100,   90,  8,  2},
+    { 100,   90,   80,  0,  0}, { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0}, { 120,  120,  120,  0,  0},
+    { 120,  120,  120,  0,  0}, { 130,  120,  110, 30,  5}, { 150,  125,  100,  0,  0},
+
+    { 100,  100,  100,  0,  0}, { 100,  100,  100,  0,  0}, { 120,  110,  100,  0,  0}, { 120,  100,   80,  0,  0},
+    { 120,  110,  100, 16, 16}, { 500,  500,  500,  0,  0}, { 150,  135,  120, 25,  1}, { 250,  250,  250,  0,  0},
+    { 160,  140,  120,  0,  0}, { 180,  165,  150, 20, 20}, { 300,  300,  300,  0,  0},
+
+    { 100,  100,  100,  0,  0}, { 120,  110,  100, 25, 10}, { 120,  120,  120,  0,  0}, { 100,   90,   80,  6,  6},
+    { 120,  120,  120,  0,  0}, { 500,  500,  500,  0,  0}, { 130,  130,  130,  0,  0}, { 150,  140,  130,  0,  0},
+    { 160,  140,  120,  0, 25}, { 250,  250,  250, 50,  1}, { 300,  300,  300, 50,  1}
+};
+static_assert(std::size(spellDatasMm6) == 99);
+
 void SpellStats::Initialize(const Blob &spells, bool isMm6) {
     if (isMm6) {
         // index | index in school | name | resistance | short name | mana for normal, expert, master | description | normal | expert | master
-        // TODO(sargism): Resistances and the rest of `pSpellDatas` are still MM7's.
+        static const std::map<std::string_view, DamageType> damageTypes = {
+            {"Fire", DAMAGE_FIRE}, {"Elec", DAMAGE_AIR}, {"Cold", DAMAGE_WATER}, {"Pois", DAMAGE_BODY}, {"Magic", DAMAGE_MIND}
+        };
         for (std::string_view line : split(spells.str()).by("\r\n").drop(3).skip("")) {
             std::array<std::string_view, 12> tokens = split(line).by('\t');
             if (tokens[0].empty())
@@ -472,7 +526,15 @@ void SpellStats::Initialize(const Blob &spells, bool isMm6) {
 
             SpellId spell = static_cast<SpellId>(fromString<int>(tokens[0]));
             pInfos[spell].name = unquote(tokens[2]);
+            pInfos[spell].damageType = valueOr(damageTypes, tokens[3], DAMAGE_PHYSICAL);
             pInfos[spell].pShortName = unquote(tokens[4]);
+
+            const SpellDataMm6 &data = spellDatasMm6[std::to_underlying(spell) - 1];
+            pSpellDatas[spell].recovery_per_skill[MASTERY_NOVICE] = Duration::fromTicks(data.recoveryNormal);
+            pSpellDatas[spell].recovery_per_skill[MASTERY_EXPERT] = Duration::fromTicks(data.recoveryExpert);
+            pSpellDatas[spell].recovery_per_skill[MASTERY_MASTER] = Duration::fromTicks(data.recoveryMaster);
+            pSpellDatas[spell].baseDamage = data.baseDamage;
+            pSpellDatas[spell].bonusSkillDamage = data.bonusSkillDamage;
             for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
                 pSpellDatas[spell].mana_per_skill[mastery] = fromString<int>(tokens[4 + std::to_underlying(mastery)]);
             pInfos[spell].pDescription = unquote(tokens[8]);
@@ -548,6 +610,11 @@ void eventCastSpell(SpellId uSpellID, Mastery skillMastery, int skillLevel, Vec3
     // For bug catching
     assert(skillMastery >= MASTERY_NOVICE && skillMastery <= MASTERY_GRANDMASTER);
 
+    if (engine->resources()->isMm6()) {
+        castScriptSpellMm6(uSpellID, skillMastery, skillLevel, from, to);
+        return;
+    }
+
     Vec3f coord_delta;
     if (to.lengthSqr() > 1.0f) {
         coord_delta = to - from;
@@ -582,7 +649,7 @@ void eventCastSpell(SpellId uSpellID, Mastery skillMastery, int skillLevel, Vec3
         case SPELL_WATER_POISON_SPRAY:
         case SPELL_AIR_SPARKS:
         case SPELL_EARTH_DEATH_BLOSSOM:
-            spell_sprites.spriteId = SpellSpriteMapping[uSpellID];
+            spell_sprites.spriteId = spriteForSpell(uSpellID);
             spell_sprites.containing_item.Reset();
             spell_sprites.uSpellID = uSpellID;
             spell_sprites.spell_level = skillLevel;
@@ -806,7 +873,36 @@ bool IsSpellQuickCastableOnShiftClick(SpellId uSpellID) {
     return pSpellDatas[uSpellID].flags & SPELL_SHIFT_CLICK_CASTABLE;
 }
 
+static int calcSpellDamageMm6(SpellId spell, int level, Mastery mastery, int currentHp) {
+    const SpellData &data = pSpellDatas[spell];
+    switch (spell) {
+        case SPELL_MM6_FLAME_ARROW:
+            return grng->randomDice(1, 8);
+        case SPELL_MM6_STATIC_CHARGE:
+            return grng->randomInSegment(2, 6);
+        case SPELL_MM6_COLD_BEAM:
+            return grng->randomDice(2, 3);
+        case SPELL_MM6_ACID_BURST:
+            return 9 + level * grng->random(9);
+        case SPELL_MM6_MAGIC_ARROW:
+            return grng->randomInSegment(3, 8);
+        case SPELL_MM6_SPIRIT_ARROW:
+            return grng->randomDice(1, 6);
+        case SPELL_MM6_MASS_DISTORTION:
+            return currentHp * (data.baseDamage + data.bonusSkillDamage * level) / 100;
+        case SPELL_MM6_MOON_RAY:
+            return level * grng->randomInSegment(1, 4);
+        case SPELL_MM6_FINGER_OF_DEATH:
+            return grng->random(100) < level * (std::to_underlying(mastery) + 2) ? currentHp : 0;
+        default:
+            return data.bonusSkillDamage ? data.baseDamage + grng->randomDice(level, data.bonusSkillDamage) : 0;
+    }
+}
+
 int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int currentHp) {
+    if (engine->resources()->isMm6())
+        return calcSpellDamageMm6(uSpellID, spellLevel, skillMastery, currentHp);
+
     int result;
     unsigned int diceSides;
 

@@ -36,6 +36,8 @@ enum class ActorBuff {
     ACTOR_BUFF_MASS_DISTORTION = 10, // Fake debuff, was used in vanilla to animate the momentary shrinkage of a monster
                                      // when mass distortion is cast. Not used in OE, see Actor::massDistortionTime.
     ACTOR_BUFF_FATE = 11,
+    ACTOR_BUFF_MM6_FEEBLEMIND = ACTOR_BUFF_MASS_DISTORTION, // MM6 has neither of the MM7 buffs.
+    ACTOR_BUFF_MM6_CURSED = ACTOR_BUFF_FATE,
     ACTOR_BUFF_ENSLAVED = 12,
     ACTOR_BUFF_DAY_OF_PROTECTION = 13,
     ACTOR_BUFF_HOUR_OF_POWER = 14,

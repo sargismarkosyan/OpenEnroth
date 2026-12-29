@@ -171,6 +171,13 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EvtInstruction warriorMage = parseMm6({0, 14, 2, 14, 0, 0, 0, 0});
     EXPECT_EQ(warriorMage.data.variable_descr.value, std::to_underlying(CLASS_MASTER_ARCHER)); // MM6's second promotion of archers.
 
+    EvtInstruction spell = parseMm6({0, 21, 6, 2, 5, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    EXPECT_EQ(spell.opcode, EVENT_CastSpell);
+    EXPECT_EQ(std::to_underlying(spell.data.spell_descr.spell_id), 6);
+    EXPECT_EQ(spell.data.spell_descr.spell_mastery, MASTERY_MASTER);
+    EXPECT_EQ(spell.data.spell_descr.spell_level, 5);
+    EXPECT_EQ(spell.data.spell_descr.fromz, 3);
+
     EvtInstruction cold = parseMm6({0, 9, 5, 4, 50, 0, 0, 0});
     EXPECT_EQ(cold.data.damage_descr.damage_type, DAMAGE_WATER);
     EXPECT_EQ(cold.data.damage_descr.damage, 50);

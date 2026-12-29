@@ -13,6 +13,9 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/Spells/Spells.h"
 
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/ObjectTable.h"
@@ -109,7 +112,47 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
     return sprite_slot;
 }
 
-static void createSpriteTrailParticle(Vec3f pos, ObjectDescFlags flags) {
+static void addDotMm6(Vec3f pos, Color color) {
+    Particle_sw particle;
+    particle.type = ParticleType_Dot | ParticleType_Ascending;
+    particle.x = pos.x;
+    particle.y = pos.y;
+    particle.z = pos.z;
+    particle.uDiffuse = color;
+    particle.timeToLive = Duration::fromTicks(256 + vrng->random(64));
+    particle_engine->AddParticle(&particle);
+}
+
+static void addTrailDotMm6(const SpriteObject &object, const ObjectData &data) {
+    if (!(data.uFlags & OBJECT_DESC_TRAIL_PARTICLE))
+        return;
+
+    int angle = animTimer->time().ticks() & TrigLUT.uDoublePiMask;
+    Vec3f pos = object.vPosition;
+    if (data.uFlags & OBJECT_DESC_TRAIL_FIRE) { // A flat circle in MM6.
+        pos += Vec3f::fromPolar(data.uRadius, angle, 0);
+    } else if (data.uFlags & OBJECT_DESC_TRAIL_LINE) { // An upright circle in MM6.
+        pos += Vec3f(TrigLUT.cos(object.uFacing) * TrigLUT.cos(angle), TrigLUT.sin(object.uFacing) * TrigLUT.sin(angle), TrigLUT.cos(angle)) * data.uRadius;
+    }
+    addDotMm6(pos, data.uParticleTrailColor);
+}
+
+static void addExplosionDotsMm6(Vec3f pos, const ObjectData &data) {
+    if (!(data.uFlags & OBJECT_DESC_TRAIL_PARTICLE))
+        return;
+
+    for (int i = 0, count = 5 + vrng->random(6); i < count; i++)
+        addDotMm6(pos + Vec3f(vrng->random(33) - 16, vrng->random(33) - 16, vrng->random(33)), data.uParticleTrailColor);
+}
+
+static void createSpriteTrailParticle(const SpriteObject &object, const ObjectData &data) {
+    if (engine->resources()->isMm6()) {
+        addTrailDotMm6(object, data);
+        return;
+    }
+
+    Vec3f pos = object.vPosition;
+    ObjectDescFlags flags = data.uFlags;
     if (flags & OBJECT_DESC_TRAIL_FIRE) {
         spell_fx_renderer->addFireParticle(pos);
         return;
@@ -195,7 +238,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             if (pSpriteObjects[uLayingItemID].vVelocity.xy().lengthSqr() < 400) {
                 pSpriteObjects[uLayingItemID].vVelocity.x = 0;
                 pSpriteObjects[uLayingItemID].vVelocity.y = 0;
-                createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags);
+                createSpriteTrailParticle(pSpriteObjects[uLayingItemID], *object);
                 return;
             }
         }
@@ -261,7 +304,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
         if (collision_state.adjusted_move_distance >= collision_state.move_distance) {
             pSpriteObjects[uLayingItemID].vPosition = collision_state.new_position_lo - Vec3f(0, 0, collision_state.radius_lo);
             pSpriteObjects[uLayingItemID].uSectorID = collision_state.uSectorID;
-            createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags);
+            createSpriteTrailParticle(pSpriteObjects[uLayingItemID], *object);
             return;
         }
 
@@ -395,7 +438,7 @@ LABEL_25:
                 pSpriteObject->uSectorID = collision_state.uSectorID;
                 if (!(pObject->uFlags & OBJECT_DESC_TRAIL_PARTICLE))
                     return;
-                createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags);
+                createSpriteTrailParticle(*pSpriteObject, *pObject);
                 return;
             }
 
@@ -475,7 +518,7 @@ LABEL_25:
             pSpriteObject->vVelocity = Vec3f(0, 0, 0);
             if (!(pObject->uFlags & OBJECT_DESC_NO_SPRITE))
                 return;
-            createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags);
+            createSpriteTrailParticle(*pSpriteObject, *pObject);
             return;
         }
         // TODO(Nik-RE-dev): is this correct?
@@ -671,6 +714,162 @@ static void updateSpriteOnImpact(SpriteObject *object) {
     object->uObjectDescID = pObjectTable->ObjectIDByItemID(object->spriteId);
 }
 
+/**
+ * @param object                        Projectile that hit something.
+ * @param step                          What to turn it into, see `spriteForSpell`.
+ */
+static void changeSpellSprite(SpriteObject *object, int step) {
+    object->spriteId = spriteForSpell(object->uSpellID, step);
+    object->uObjectDescID = pObjectTable->ObjectIDByItemID(object->spriteId);
+}
+
+/**
+ * Puts a condition of an MM6 spell on the monster, if the monster doesn't resist.
+ *
+ * @param actor                         Monster that was hit.
+ * @param object                        Projectile of the spell.
+ * @return                              Whether anything happened to the monster.
+ */
+static bool applySpellBuffsMm6(Actor *actor, const SpriteObject &object) {
+    int masteryIndex = std::clamp(std::to_underlying(object.spell_skill), 1, 3) - 1;
+    int power = masteryIndex + 2;
+    auto apply = [&](ActorBuff buff, Duration duration, int buffPower) {
+        if (!actor->DoesDmgTypeDoDamage(pSpellStats->pInfos[object.uSpellID].damageType))
+            return false;
+        actor->buffs[buff].Apply(pParty->GetPlayingTime() + duration, object.spell_skill, buffPower, 0, -1);
+        if (buff == ACTOR_BUFF_STONED || buff == ACTOR_BUFF_PARALYZED) {
+            actor->aiState = Standing;
+            actor->UpdateAnimation();
+        }
+        return true;
+    };
+
+    Duration level = Duration::fromMinutes(object.spell_level);
+    switch (object.uSpellID) {
+        case SPELL_MM6_TURN_TO_STONE:
+            return apply(ACTOR_BUFF_STONED, level * (5 << masteryIndex), 0);
+        case SPELL_MM6_CHARM:
+            return apply(ACTOR_BUFF_CHARM, level * (3 << masteryIndex), 0);
+        case SPELL_MM6_FEEBLEMIND:
+            return apply(ACTOR_BUFF_MM6_FEEBLEMIND, level * 5, 0);
+        case SPELL_MM6_SLOW:
+            return apply(ACTOR_BUFF_SLOWED, level * 3, power);
+        case SPELL_MM6_PARALYZE:
+            return apply(ACTOR_BUFF_PARALYZED, level * 3, 0);
+        case SPELL_MM6_SHRINKING_RAY:
+            return apply(ACTOR_BUFF_SHRINK, level * 5, power);
+        case SPELL_MM6_DARK_CONTAINMENT:
+            for (ActorBuff buff : {ACTOR_BUFF_CHARM, ACTOR_BUFF_MM6_CURSED, ACTOR_BUFF_SHRINK, ACTOR_BUFF_AFRAID, ACTOR_BUFF_STONED,
+                                   ACTOR_BUFF_PARALYZED, ACTOR_BUFF_SLOWED, ACTOR_BUFF_MM6_FEEBLEMIND})
+                apply(buff, Duration::fromTicks(128 * (grng->random(30) + 1)), grng->random(3) + 2);
+            return true;
+        default:
+            assert(false);
+            return false;
+    }
+}
+
+/**
+ * `processSpellImpact` for regular spells of MM6.
+ *
+ * @param objectId                      Index of the projectile in `pSpriteObjects`.
+ * @param pid                           What it hit.
+ * @return                              Whether the projectile keeps flying.
+ */
+static bool processSpellImpactMm6(int objectId, Pid pid) {
+    SpriteObject *object = &pSpriteObjects[objectId];
+    SpellId spell = object->uSpellID;
+    bool isIceShard = spell == SPELL_MM6_ICE_BLAST && object->spriteId == spriteForSpell(spell, 2);
+    if (!isIceShard && object->spriteId != spriteForSpell(spell))
+        return false;
+
+    bool isCreature = pid.type() == OBJECT_Actor || pid.type() == OBJECT_Character;
+    Pid objectPid(OBJECT_Sprite, objectId);
+    bool explodes = false;
+
+    switch (spell) {
+        case SPELL_MM6_SPARKS:
+        case SPELL_MM6_TOXIC_CLOUD:
+            if (!isCreature && pid.type() != OBJECT_Sprite)
+                return true;
+            applySpellSpriteDamage(objectId, pid);
+            break;
+
+        case SPELL_MM6_ROCK_BLAST:
+            if (!isCreature && pid.type() != OBJECT_Sprite)
+                return true;
+            explodes = true;
+            break;
+
+        case SPELL_MM6_METEOR_SHOWER:
+        case SPELL_MM6_STARBURST:
+            if (pid.type() == OBJECT_Actor)
+                return true;
+            explodes = true;
+            break;
+
+        case SPELL_MM6_FIREBALL:
+        case SPELL_MM6_DEATH_BLOSSOM:
+        case SPELL_MM6_DRAGON_BREATH:
+            explodes = true;
+            break;
+
+        case SPELL_MM6_ICE_BLAST: {
+            if (isIceShard) {
+                applySpellSpriteDamage(objectId, pid);
+                break;
+            }
+            changeSpellSprite(object, 2);
+            object->vVelocity = Vec3f();
+            SpriteObject shard = *object;
+            for (int i = 1; i <= 7; i++)
+                shard.Create(shard.uFacing + i * TrigLUT.uIntegerQuarterPi, 0, 1000, 0);
+            SpriteObject::Remove(objectId);
+            pAudioPlayer->playSpellSound(spell, true, SOUND_MODE_PID, objectPid);
+            return false;
+        }
+
+        case SPELL_MM6_FLAME_ARROW:
+        case SPELL_MM6_MAGIC_ARROW:
+        case SPELL_MM6_SPIRIT_ARROW:
+            applySpellSpriteDamage(objectId, pid);
+            SpriteObject::Remove(objectId);
+            pAudioPlayer->playSpellSound(spell, true, SOUND_MODE_PID, objectPid);
+            return false;
+
+        case SPELL_MM6_DESTROY_UNDEAD:
+            if (pid.type() == OBJECT_Actor && supertypeForMonsterId(pActors[pid.id()].monsterInfo.id) == MONSTER_SUPERTYPE_UNDEAD)
+                applySpellSpriteDamage(objectId, pid);
+            break;
+
+        case SPELL_MM6_TURN_TO_STONE:
+        case SPELL_MM6_CHARM:
+        case SPELL_MM6_FEEBLEMIND:
+        case SPELL_MM6_SLOW:
+        case SPELL_MM6_PARALYZE:
+        case SPELL_MM6_SHRINKING_RAY:
+        case SPELL_MM6_DARK_CONTAINMENT:
+            if (pid.type() != OBJECT_Actor || !applySpellBuffsMm6(&pActors[pid.id()], *object)) {
+                SpriteObject::Remove(objectId);
+                return false;
+            }
+            break;
+
+        default:
+            applySpellSpriteDamage(objectId, pid);
+            break;
+    }
+
+    if (explodes)
+        addExplosionDotsMm6(object->vPosition, pObjectTable->pObjects[object->uObjectDescID]);
+    changeSpellSprite(object, 1);
+    object->spellSpriteStop();
+    if (explodes)
+        pushAoeAttack(objectPid, engine->config->gameplay.AoeDamageDistance.value(), object->vPosition, object->spellCasterAbility);
+    pAudioPlayer->playSpellSound(spell, true, SOUND_MODE_PID, objectPid);
+    return false;
+}
+
 bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
     SpriteObject *object = &pSpriteObjects[uLayingItemID];
     ObjectData *objectData = &pObjectTable->pObjects[object->uObjectDescID];
@@ -686,6 +885,9 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
     object->uAttributes &= ~SPRITE_HALT_TURN_BASED;
     if (pid.type() == OBJECT_Face && object->spell_caster_pid.type() != OBJECT_Character && object->spell_caster_pid.id() < pActors.size()) // bugfix  v2->spell_caster_pid.id()==1000
         pActors[object->spell_caster_pid.id()].attributes |= ACTOR_LAST_SPELL_MISSED;
+
+    if (engine->resources()->isMm6() && isRegularSpell(object->uSpellID))
+        return processSpellImpactMm6(uLayingItemID, pid);
 
     switch (object->spriteId) {
         case SPRITE_SPELL_FIRE_FIRE_SPIKE:
@@ -738,6 +940,14 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
                 applySpellSpriteDamage(uLayingItemID, pid);
                 SpriteObject::Remove(uLayingItemID);
                 pAudioPlayer->playSpellSound(object->uSpellID, true, SOUND_MODE_PID, Pid(OBJECT_Sprite, uLayingItemID));
+                return 0;
+            }
+            if (engine->resources()->isMm6()) {
+                object->spriteId = SPRITE_SPELL_FIRE_FIREBALL_IMPACT;
+                object->uObjectDescID = pObjectTable->ObjectIDByItemID(object->spriteId);
+                object->spellSpriteStop();
+                pushAoeAttack(Pid(OBJECT_Sprite, uLayingItemID), engine->config->gameplay.AoeDamageDistance.value(), object->vPosition, ABILITY_ATTACK1);
+                pAudioPlayer->playSound(SOUND_fireBall, SOUND_MODE_PID, Pid(OBJECT_Sprite, uLayingItemID));
                 return 0;
             }
             object->spriteId = SPRITE_OBJECT_EXPLODE;

@@ -1187,7 +1187,12 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
         ItemEnchantment enchType =
             weapon->specialEnchantment; // check against enchantments
 
-        if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_UNDEAD &&
+        if (engine->resources()->isMm6()) {
+            MonsterSupertype supertype = supertypeForMonsterId(uTargetActorID);
+            if ((supertype == MONSTER_SUPERTYPE_KREEGAN && (enchType == ITEM_ENCHANTMENT_DEMON_SLAYING || itemId == ITEM_MM6_ARTIFACT_CONAN)) ||
+                (supertype == MONSTER_SUPERTYPE_DRAGON && (enchType == ITEM_ENCHANTMENT_DRAGON_SLAYING || itemId == ITEM_MM6_ARTIFACT_CONAN)))
+                totalDmg *= 2;
+        } else if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_UNDEAD &&
             (enchType == ITEM_ENCHANTMENT_UNDEAD_SLAYING || itemId == ITEM_ARTIFACT_GHOULSBANE ||
              itemId == ITEM_ARTIFACT_GIBBET || itemId == ITEM_RELIC_JUSTICE)) {
             totalDmg *= 2; // double damage vs undead
@@ -1210,8 +1215,9 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
     // Vanilla bug: chance was fixed at 10%. Per GrayFace's documentation it
     // should scale at 1% per skill point (see issue #1721).
     CombinedSkillValue daggerSkill = getActualSkillValue(SKILL_DAGGER);
+    int tripleDamageChance = engine->resources()->isMm6() ? 10 : daggerSkill.level();
     if (daggerSkill.mastery() >= MASTERY_MASTER &&
-        weapon->skill() == SKILL_DAGGER && grng->random(100) < daggerSkill.level())
+        weapon->skill() == SKILL_DAGGER && grng->random(100) < tripleDamageChance)
         totalDmg *= 3;
 
     return totalDmg;
@@ -1400,6 +1406,9 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
     InventoryConstEntry armor = inventory.functionalEntry(ITEM_SLOT_ARMOUR);
     if (dmg_type == DAMAGE_PHYSICAL && armor) { // physical damage and wearing armour
         Skill armor_skill = armor->skill();
+
+        if (engine->resources()->isMm6()) // Armor skills only change armor class and recovery.
+            return dmg;
 
         // master and above half incoming damage
         if (armor_skill == SKILL_PLATE && getActualSkillValue(SKILL_PLATE).mastery() >= MASTERY_MASTER)
@@ -1903,6 +1912,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
 
 //----- (0048E1B5) --------------------------------------------------------
 Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
+    bool isMm6 = engine->resources()->isMm6();
     InventoryConstEntry weapon;
     Duration weapon_recovery = base_recovery_times_per_weapon_type[SKILL_STAFF];
     if (attackUsesBow) {
@@ -1915,7 +1925,8 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         weapon = inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
         if (weapon) {
             if (weapon->isWand()) {
-                weapon_recovery = pSpellDatas[spellForWand(weapon->itemId)].recovery_per_skill[MASTERY_EXPERT];
+                SpellId spell = engine->resources()->isMm6() ? spellForWandMm6(weapon->itemId) : spellForWand(weapon->itemId);
+                weapon_recovery = pSpellDatas[spell].recovery_per_skill[MASTERY_EXPERT];
             } else {
                 weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()];
             }
@@ -1930,7 +1941,7 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         if (offHandItem->isShield()) {
             Skill skill_type = offHandItem->skill();
             Duration shield_base_recovery = base_recovery_times_per_weapon_type[skill_type];
-            float multiplier = GetArmorRecoveryMultiplierFromSkillLevel(skill_type, 1.0f, 0, 0, 0);
+            float multiplier = GetArmorRecoveryMultiplierFromSkillLevel(skill_type, 1.0f, isMm6 ? 0.5f : 0, 0, 0);
             shield_recovery = shield_base_recovery * multiplier;
         } else {
             if (base_recovery_times_per_weapon_type[offHandItem->skill()] > weapon_recovery) {
@@ -1946,7 +1957,9 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         Duration base_armour_recovery = base_recovery_times_per_weapon_type[armour_skill_type];
         float multiplier;
 
-        if (armour_skill_type == SKILL_LEATHER) {
+        if (isMm6) {
+            multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0, 0);
+        } else if (armour_skill_type == SKILL_LEATHER) {
             multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0, 0, 0);
         } else if (armour_skill_type == SKILL_CHAIN) {
             multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0, 0);
@@ -1994,7 +2007,8 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         hasteRecoveryReduction = 25_ticks;
 
     Duration weapon_enchantment_recovery_reduction;
-    if (weapon && (weapon->specialEnchantment == ITEM_ENCHANTMENT_SWIFT || weapon->specialEnchantment == ITEM_ENCHANTMENT_OF_DARKNESS || weapon->itemId == ITEM_ARTIFACT_PUCK))
+    if (weapon && (weapon->specialEnchantment == ITEM_ENCHANTMENT_SWIFT || weapon->specialEnchantment == ITEM_ENCHANTMENT_OF_DARKNESS || weapon->itemId == ITEM_ARTIFACT_PUCK ||
+                   (isMm6 && (weapon->itemId == ITEM_MM6_ARTIFACT_MERLIN || weapon->itemId == ITEM_MM6_ARTIFACT_PERCIVAL))))
         weapon_enchantment_recovery_reduction = 20_ticks;
 
     Duration recovery = weapon_recovery + armour_recovery + shield_recovery -
@@ -4580,7 +4594,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        pushSpellOrRangedAttack(engine->resources()->isMm6() ? spellForWandMm6(wand_item_id) : spellForWand(wand_item_id), pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
 
         // reduce wand charges
         if (!--main_hand->numCharges && engine->config->gameplay.DestroyDischargedWands.value())
@@ -5018,7 +5032,8 @@ void Character::cleanupBeacons() {
 }
 
 bool Character::setBeacon(int index, Duration duration) {
-    if (engine->_currentLoadedMapId == MAP_INVALID)
+    MapId mapId = engine->resources()->isMm6() ? engine->_mm6MapId : engine->_currentLoadedMapId;
+    if (mapId == MAP_INVALID)
         return false;
 
     LloydBeacon beacon;
@@ -5028,7 +5043,7 @@ bool Character::setBeacon(int index, Duration duration) {
     beacon._partyPos = pParty->pos;
     beacon._partyViewYaw = pParty->_viewYaw;
     beacon._partyViewPitch = pParty->_viewPitch;
-    beacon.mapId = engine->_currentLoadedMapId;
+    beacon.mapId = mapId;
 
     vBeacons[index] = std::move(beacon);
 

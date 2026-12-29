@@ -13,6 +13,7 @@ set(ENGINE_OBJECTS_SOURCES
         NPC.cpp
         Character.cpp
         CharacterEnumFunctions.cpp
+        SpriteEnumFunctions.cpp
         SpriteObject.cpp
         TalkAnimation.cpp
         Inventory.cpp)

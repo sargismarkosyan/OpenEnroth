@@ -174,6 +174,23 @@ void Localization::initializeSpellNames() {
     this->_characterBuffNames[CHARACTER_BUFF_RESIST_WATER]     = this->_localizationStrings[LSTR_WATER_RES];
     this->_characterBuffNames[CHARACTER_BUFF_WATER_WALK]       = this->_localizationStrings[LSTR_WATER_BREATHING];
 
+    if (engine->resources()->isMm6()) {
+        this->_partyBuffNames[PARTY_BUFF_RESIST_FIRE]          = this->_localizationStrings[LSTR_PROT_FIRE];
+        this->_partyBuffNames[PARTY_BUFF_RESIST_AIR]           = this->_localizationStrings[LSTR_PROT_ELEC];
+        this->_partyBuffNames[PARTY_BUFF_RESIST_WATER]         = this->_localizationStrings[LSTR_PROT_COLD];
+        this->_partyBuffNames[PARTY_BUFF_RESIST_BODY]          = this->_localizationStrings[LSTR_PROT_POISON];
+        this->_partyBuffNames[PARTY_BUFF_RESIST_MIND]          = this->_localizationStrings[LSTR_PROT_MAGIC];
+        this->_partyBuffNames[PARTY_BUFF_MM6_GUARDIAN_ANGEL]   = this->_localizationStrings[LSTR_GUARDIAN];
+
+        this->_characterBuffNames[CHARACTER_BUFF_ACCURACY]     = this->_localizationStrings[LSTR_PRECISION];
+        this->_characterBuffNames[CHARACTER_BUFF_ENDURANCE]    = this->_localizationStrings[LSTR_ENDURANCE];
+        this->_characterBuffNames[CHARACTER_BUFF_INTELLIGENCE] = this->_localizationStrings[LSTR_INTELLECT];
+        this->_characterBuffNames[CHARACTER_BUFF_LUCK]         = this->_localizationStrings[LSTR_LUCKY_DAY];
+        this->_characterBuffNames[CHARACTER_BUFF_STRENGTH]     = this->_localizationStrings[LSTR_POWER];
+        this->_characterBuffNames[CHARACTER_BUFF_PERSONALITY]  = this->_localizationStrings[LSTR_PERSONALITY];
+        this->_characterBuffNames[CHARACTER_BUFF_SPEED]        = this->_localizationStrings[LSTR_SPEED];
+    }
+
     this->_actorBuffNames[ACTOR_BUFF_CHARM]                    = this->_localizationStrings[LSTR_CHARMED];
     this->_actorBuffNames[ACTOR_BUFF_SUMMONED]                 = this->_localizationStrings[LSTR_SUMMONED];
     this->_actorBuffNames[ACTOR_BUFF_SHRINK]                   = this->_localizationStrings[LSTR_SHRUNK];

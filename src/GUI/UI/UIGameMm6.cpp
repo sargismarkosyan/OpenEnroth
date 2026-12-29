@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -11,10 +12,12 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/TurnBasedOverlay.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
 
@@ -33,6 +36,22 @@ static constexpr std::array<int, 4> SELECTION_X = {51, 164, 277, 390}; // Center
 static constexpr std::array<InputAction, 4> SELECT_ACTIONS = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2, INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4};
 static constexpr int PORTRAIT_Y = 383;
 static constexpr int SELECTION_BOTTOM = 468;
+
+struct BuffMarker {
+    PartyBuff buff;
+    std::string_view sprite;
+    Pointi bottomCenter;
+};
+
+static constexpr std::array<BuffMarker, 7> BUFF_MARKERS = {{
+    {PARTY_BUFF_FEATHER_FALL, "i1_fall", {500, 254}},
+    {PARTY_BUFF_RESIST_FIRE, "i2_fire", {521, 254}},
+    {PARTY_BUFF_RESIST_AIR, "i3_ltng", {543, 254}},
+    {PARTY_BUFF_RESIST_WATER, "i4_cold", {567, 254}},
+    {PARTY_BUFF_RESIST_BODY, "i5_poisn", {588, 254}},
+    {PARTY_BUFF_RESIST_MIND, "i6_magic", {610, 254}},
+    {PARTY_BUFF_WIZARD_EYE, "wizeye", {556, 30}},
+}};
 
 /**
  * Draws a health or a mana bar.
@@ -62,9 +81,7 @@ void createMm6CharacterButtons(GUIWindow *window) {
 }
 
 void drawMm6SelectionRing(int centerX, int bottom) {
-    const SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time());
-    if (const std::shared_ptr<GraphicsImage> &ring = frame->sprites[0])
-        render->DrawImage(ring, Recti({centerX - ring->width() / 2, bottom - ring->height()}, ring->size()), frame->paletteId);
+    drawSprite2D(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time(), {centerX, bottom});
 }
 
 GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, render->GetRenderDimensions()) {
@@ -87,6 +104,12 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     game_ui_bar_yellow = assets->getIcon("hitshalf");
     game_ui_bar_red = assets->getIcon("hitsqtr");
     game_ui_bar_blue = assets->getIcon("manafull");
+    game_ui_monster_hp_background = assets->getIcon("mhp_bg");
+    game_ui_monster_hp_border_left = assets->getIcon("mhp_capl");
+    game_ui_monster_hp_border_right = assets->getIcon("mhp_capr");
+    game_ui_monster_hp_green = assets->getIcon("mhp_grn");
+    game_ui_monster_hp_red = assets->getIcon("mhp_red");
+    game_ui_monster_hp_yellow = assets->getIcon("mhp_yel");
     game_ui_player_alert_green = assets->getIcon("buttgem");
     game_ui_player_alert_yellow = assets->getIcon("buttyel");
     game_ui_player_alert_red = assets->getIcon("buttred");
@@ -127,12 +150,18 @@ void GUIWindow_Mm6Game::Update() {
     render->ResetUIClipRect();
     drawFrame();
     drawHirelings();
+    for (const BuffMarker &marker : BUFF_MARKERS)
+        if (pParty->pPartyBuffs[marker.buff].Active())
+            drawSprite2D(pSpriteFrameTable->FastFindSprite(marker.sprite), animTimer->time(), marker.bottomCenter);
     engine->_statusBar->draw();
     for (int i = 0; i < 4; i++)
         drawCharacter(i);
 
     if (pParty->hasActiveCharacter())
         drawMm6SelectionRing(SELECTION_X[pParty->activeCharacterIndex()], SELECTION_BOTTOM);
+
+    engine->spell_fx_renedrer->DrawPlayerBuffAnims();
+    turnBasedOverlay.draw();
 }
 
 void GUIWindow_Mm6Game::drawFrame() {

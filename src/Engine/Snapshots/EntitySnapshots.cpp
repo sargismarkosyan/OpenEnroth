@@ -12,6 +12,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -25,6 +26,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Data/IconFrameData.h"
 #include "Engine/Data/OverlayData.h"
@@ -622,6 +624,7 @@ void snapshot(const Party &src, Party_MM7 *dst) {
     snapshot(src.tavernDrinksMm6, &dst->tavernDrinksMm6);
     dst->numBribesMm6 = src.numBribesMm6;
     dst->nextPilgrimageMonthMm6 = src.nextPilgrimageMonthMm6;
+    dst->lastTownMm6 = std::to_underlying(src.lastTownMm6);
 
     // We can't save in arena, but doing proper serialization here anyway.
     if (src.arenaState == ARENA_STATE_INITIAL) {
@@ -739,6 +742,7 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
     reconstruct(src.tavernDrinksMm6, &dst->tavernDrinksMm6);
     dst->numBribesMm6 = src.numBribesMm6;
     dst->nextPilgrimageMonthMm6 = src.nextPilgrimageMonthMm6;
+    dst->lastTownMm6 = static_cast<MapId>(src.lastTownMm6);
 
     // We can't save in arena, but doing proper deserialization here anyway.
     if (src.field_7B5_in_arena_quest == 0) {
@@ -933,7 +937,7 @@ void snapshot(const Character &src, Character_MM7 *dst) {
         dst->installedBeacons[i].partyPosZ = src.vBeacons[i]->_partyPos.z;
         dst->installedBeacons[i].partyViewYaw = src.vBeacons[i]->_partyViewYaw;
         dst->installedBeacons[i].partyViewPitch = src.vBeacons[i]->_partyViewPitch;
-        dst->installedBeacons[i].mapIndexInGamesLod = valueOr(gamesLodIndexByMapId, src.vBeacons[i]->mapId, -1);
+        dst->installedBeacons[i].mapIndexInGamesLod = engine->resources()->isMm6() ? std::to_underlying(src.vBeacons[i]->mapId) : valueOr(gamesLodIndexByMapId, src.vBeacons[i]->mapId, -1);
     }
 
     dst->numDivineInterventionCasts = src.uNumDivineInterventionCastsThisDay;
@@ -1171,7 +1175,8 @@ void reconstruct(const Character_MM7 &src, Character *dst, ContextTag<int> chara
             beacon._partyPos.z = src.installedBeacons[i].partyPosZ;
             beacon._partyViewYaw = src.installedBeacons[i].partyViewYaw;
             beacon._partyViewPitch = src.installedBeacons[i].partyViewPitch;
-            beacon.mapId = valueOr(mapIdByGamesLodIndex, src.installedBeacons[i].mapIndexInGamesLod, MAP_INVALID);
+            int map = src.installedBeacons[i].mapIndexInGamesLod;
+            beacon.mapId = engine->resources()->isMm6() ? static_cast<MapId>(map) : valueOr(mapIdByGamesLodIndex, map, MAP_INVALID);
             dst->vBeacons[i] = std::move(beacon);
         }
     }
@@ -1930,7 +1935,7 @@ void reconstruct(const BLVMapOutline_MM7 &src, BLVMapOutline *dst) {
 }
 
 void reconstruct(const ObjectData_MM6 &src, ObjectData *dst) {
-    dst->uObjectID = static_cast<SpriteId>(src.uObjectID);
+    dst->uObjectID = spriteForMm6Object(src.uObjectID);
     dst->uRadius = src.uRadius;
     dst->uHeight = src.uHeight;
     dst->uFlags = ObjectDescFlags(src.uFlags);

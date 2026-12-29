@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Tables/MonsterTable.h"
 
 #include "Library/Logger/Logger.h"
@@ -90,8 +91,38 @@ CombinedSkillValue ParseSkillValue(std::string_view skillString, std::string_vie
     return CombinedSkillValue(skill, mastery);
 }
 
+/**
+ * @param name                          Name of a spell in MM6's `monsters.txt`. Only the first word counts, some of the
+ *                                      others are misspelled.
+ * @return                              MM6 id of the spell.
+ */
+static SpellId parseSpellTypeMm6(std::string_view name) {
+    static const std::map<std::string, SpellId, ascii::NoCaseLess> spellMap = {
+        {"Cold",       SPELL_MM6_COLD_BEAM},
+        {"Deadly",     SPELL_MM6_DEADLY_SWARM},
+        {"Dispell",    SPELL_MM6_DISPEL_MAGIC},
+        {"Finger",     SPELL_MM6_FINGER_OF_DEATH},
+        {"Fire",       SPELL_MM6_FIRE_BOLT},
+        {"Fireball",   SPELL_MM6_FIREBALL},
+        {"Flame",      SPELL_MM6_FLAME_ARROW},
+        {"Flying",     SPELL_MM6_FLYING_FIST},
+        {"Harm",       SPELL_MM6_HARM},
+        {"Ice",        SPELL_MM6_ICE_BOLT},
+        {"Incinerate", SPELL_MM6_INCINERATE},
+        {"Lightning",  SPELL_MM6_LIGHTNING_BOLT},
+        {"Mass",       SPELL_MM6_MASS_CURSE},
+        {"Meteor",     SPELL_MM6_METEOR_SHOWER},
+        {"Mind",       SPELL_MM6_MIND_BLAST},
+        {"Paralyze",   SPELL_MM6_PARALYZE},
+        {"Poison",     SPELL_MM6_POISON_SPRAY},
+        {"Psychic",    SPELL_MM6_PSYCHIC_SHOCK},
+        {"Toxic",      SPELL_MM6_TOXIC_CLOUD},
+    };
+    return valueOr(spellMap, name.substr(0, name.find(' ')), SPELL_NONE);
+}
+
 //----- (00454CB4) --------------------------------------------------------
-static DamageType ParseAttackType(std::string_view damage_type_str) {
+static DamageType ParseAttackType(std::string_view damage_type_str, bool isMm6) {
     // Match the abbreviated names used in monsters.txt (e.g. "Phys", "Ener").
     static const std::map<std::string, DamageType, ascii::NoCaseLess> damageTypeMap = {
         {"Fire",   DAMAGE_FIRE},
@@ -109,7 +140,15 @@ static DamageType ParseAttackType(std::string_view damage_type_str) {
         // still pass; fix-and-retrace separately.
         {"Ener",   DAMAGE_EARTH},
     };
-    return valueOr(damageTypeMap, damage_type_str, DAMAGE_PHYSICAL);
+    static const std::map<std::string, DamageType, ascii::NoCaseLess> mm6DamageTypeMap = {
+        {"Fire",   DAMAGE_FIRE},
+        {"Elec",   DAMAGE_AIR},
+        {"Cold",   DAMAGE_WATER},
+        {"Pois",   DAMAGE_BODY},
+        {"Magic",  DAMAGE_MIND},
+        {"Ener",   DAMAGE_ENERGY},
+    };
+    return valueOr(isMm6 ? mm6DamageTypeMap : damageTypeMap, damage_type_str, DAMAGE_PHYSICAL);
 }
 
 //----- (00454D7D) --------------------------------------------------------
@@ -176,6 +215,30 @@ MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str) {
     }
 }
 
+/**
+ * @param name                          Name of a missile in MM6's `monsters.txt`.
+ * @param type                          Type of the monster, starting from one.
+ * @return                              Missile. MM6 doesn't know the names "Dagger" and "Pois" for the second attack,
+ *                                      but the first attack does have the latter.
+ */
+static MonsterProjectile parseMissileMm6(std::string_view name, int type) {
+    if (ascii::noCaseEquals(name, "FIREAR"))
+        return MONSTER_PROJECTILE_FLAMING_ARROW;
+    if (ascii::noCaseEquals(name, "ELEC"))
+        return MONSTER_PROJECTILE_AIR_BOLT;
+    if (ascii::noCaseEquals(name, "COLD"))
+        return MONSTER_PROJECTILE_WATER_BOLT;
+    if (ascii::noCaseEquals(name, "POIS"))
+        return MONSTER_PROJECTILE_BODY_BOLT;
+    if (ascii::noCaseEquals(name, "MAGIC"))
+        return MONSTER_PROJECTILE_MIND_BOLT;
+    if (ascii::noCaseEquals(name, "ROCK"))
+        return MONSTER_PROJECTILE_EARTH_BOLT;
+    if (ascii::noCaseEquals(name, "ENER"))
+        return type == 50 ? MONSTER_PROJECTILE_ENERGY_BOLT : MONSTER_PROJECTILE_SPIRIT_BOLT; // Robots shoot lasers.
+    return ParseMissleAttackType(name);
+}
+
 MonsterSpecialAttack ParseSpecialAttack(std::string_view spec_att_str) {
     std::string tmp = ascii::toLower(spec_att_str);
 
@@ -185,7 +248,7 @@ MonsterSpecialAttack ParseSpecialAttack(std::string_view spec_att_str) {
         return SPECIAL_ATTACK_WEAK;
     } else if (tmp.starts_with("asleep")) {
         return SPECIAL_ATTACK_SLEEP;
-    } else if (tmp.starts_with("afraid")) {
+    } else if (tmp.starts_with("afraid") || tmp.starts_with("affraid")) {
         return SPECIAL_ATTACK_FEAR;
     } else if (tmp.starts_with("drunk")) {
         return SPECIAL_ATTACK_DRUNK;
@@ -247,19 +310,50 @@ void MonsterStats::InitializePlacements(const Blob &placements) {
 /**
  * @param tokens                        Cells of a row of MM6's `monsters.txt`.
  * @return                              The same row with the columns of MM7's `monsters.txt`. MM6 has no second spell
- *                                      and fewer resistances, the magic one stands in for mind, spirit, body, light
- *                                      and dark.
+ *                                      and fewer resistances. The magic one stands in for earth, mind, spirit, light and
+ *                                      dark, the poison one for body.
  */
 static std::array<std::string_view, 39> mm6ToMm7Columns(const std::array<std::string_view, 33> &tokens) {
     std::array<std::string_view, 39> result;
     std::ranges::copy(tokens | std::views::take(26), result.begin());
     std::swap(result[1], result[2]); // MM6 has the internal name first.
     result[26] = result[27] = "0";
-    std::ranges::copy(tokens | std::views::drop(26) | std::views::take(4), result.begin() + 28); // Fire, electricity, cold, poison.
-    std::fill_n(result.begin() + 32, 5, tokens[31]);
+    std::ranges::copy(tokens | std::views::drop(26) | std::views::take(3), result.begin() + 28); // Fire, electricity, cold.
+    std::fill_n(result.begin() + 31, 6, tokens[31]);
+    result[34] = tokens[29];
     result[37] = tokens[30];
     result[38] = tokens[32];
     return result;
+}
+
+/**
+ * @param type                          Type of an MM6 monster, starting from one.
+ * @return                              Its supertype.
+ */
+static MonsterSupertype supertypeMm6(int type) {
+    switch (type) {
+    case 9:
+    case 10: // Demons.
+        return MONSTER_SUPERTYPE_KREEGAN;
+    case 11:
+    case 12:
+    case 13:
+    case 14: // Dragons.
+        return MONSTER_SUPERTYPE_DRAGON;
+    case 20: // Water elementals.
+    case 51: // Sea serpents.
+        return MONSTER_SUPERTYPE_WATER_ELEMENTAL;
+    case 25: // Ghosts.
+    case 32: // Liches.
+    case 52: // Skeletons.
+        return MONSTER_SUPERTYPE_UNDEAD;
+    default:
+        return MONSTER_SUPERTYPE_NONE;
+    }
+}
+
+MonsterSupertype supertypeForMonsterId(MonsterId monsterId) {
+    return monsterId == MONSTER_INVALID ? MONSTER_SUPERTYPE_NONE : pMonsterStats->infos[monsterId].supertype;
 }
 
 // TODO(captainurist): move to Engine/Tables?
@@ -383,7 +477,7 @@ void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
 
     // Spell cells. Format: "<spell name>,<mastery>[,]<skill>".
     // Spell names may contain spaces. Efreet's spell cell is "Lightning Bolt,M10", so the second comma is optional.
-    auto parseSpellEntry = [](std::string_view cell, SpellId &outSpellId, CombinedSkillValue &outMastery) {
+    auto parseSpellEntry = [isMm6](std::string_view cell, SpellId &outSpellId, CombinedSkillValue &outMastery) {
         outSpellId = SPELL_NONE;
         outMastery = CombinedSkillValue::none();
         if (cell.size() < 2)
@@ -392,7 +486,7 @@ void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
         std::array<std::string_view, 3> parts = split(unquoted).by(',');
         if (parts[0].empty())
             return;
-        outSpellId = ParseSpellType(parts[0]);
+        outSpellId = isMm6 ? parseSpellTypeMm6(parts[0]) : ParseSpellType(parts[0]);
         std::string_view mastery = parts[1];
         std::string_view skill = parts[2];
         if (skill.empty() && mastery.size() > 1) {
@@ -450,7 +544,7 @@ void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
                 &info.specialAbilityDamageDiceRolls,
                 &info.specialAbilityDamageDiceSides,
                 &info.specialAbilityDamageDiceBonus);
-            info.field_3C_some_special_attack = std::to_underlying(ParseAttackType(props[0])); // TODO(captainurist): makes no sense.
+            info.field_3C_some_special_attack = std::to_underlying(ParseAttackType(props[0], false)); // TODO(captainurist): makes no sense.
         }
     };
 
@@ -532,6 +626,8 @@ void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
         MonsterId id = static_cast<MonsterId>(fromString<int>(tokens[0]));
         MonsterInfo &info = infos[id];
         info.id = id;
+        int type = std::to_underlying(monsterTypeForMonsterId(id));
+        info.supertype = isMm6 ? supertypeMm6(type) : supertypeForMonsterType(monsterTypeForMonsterId(id));
         info.name = unquote(tokens[1]);
         info.internalName = unquote(tokens[2]);
         info.level = fromString<int>(tokens[3]);
@@ -550,13 +646,13 @@ void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
         parseAttackPrefs(tokens[15], info);
         parseSpecialAttack(tokens[16], info);
 
-        info.attack1Type = ParseAttackType(tokens[17]);
+        info.attack1Type = ParseAttackType(tokens[17], isMm6);
         ParseDamage(tokens[18], &info.attack1DamageDiceRolls, &info.attack1DamageDiceSides, &info.attack1DamageBonus);
-        info.attack1MissileType = ParseMissleAttackType(tokens[19]);
+        info.attack1MissileType = isMm6 ? parseMissileMm6(tokens[19], type) : ParseMissleAttackType(tokens[19]);
         info.attack2Chance = fromString<int>(tokens[20]);
-        info.attack2Type = ParseAttackType(tokens[21]);
+        info.attack2Type = ParseAttackType(tokens[21], isMm6);
         ParseDamage(tokens[22], &info.attack2DamageDiceRolls, &info.attack2DamageDiceSides, &info.attack2DamageBonus);
-        info.attack2MissileType = ParseMissleAttackType(tokens[23]);
+        info.attack2MissileType = isMm6 ? parseMissileMm6(tokens[23], type) : ParseMissleAttackType(tokens[23]);
         info.spell1UseChance = fromString<int>(tokens[24]);
         parseSpellEntry(tokens[25], info.spell1Id, info.spell1SkillMastery);
         info.spell2UseChance = fromString<int>(tokens[26]);

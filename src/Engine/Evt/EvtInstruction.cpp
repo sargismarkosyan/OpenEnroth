@@ -392,6 +392,7 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_MoveNPC:
     case EVENT_GiveItem:
     case EVENT_ChangeEvent:
+    case EVENT_CastSpell:
         if (record.size() <= 3) // Some of the unused maps have commands without parameters.
             return invalidStep(record[0]);
         if (static_cast<EvtOpcode>(record[1]) == EVENT_ReceiveDamage)
@@ -399,7 +400,7 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
         if (static_cast<EvtOpcode>(record[1]) == EVENT_SummonMonsters)
             record.append(8, '\0'); // No group and no name in MM6.
         break;
-    default: // TODO(sargism): Spells.
+    default:
         return invalidStep(record[0]);
     }
 

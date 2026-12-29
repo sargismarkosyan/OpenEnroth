@@ -52,7 +52,23 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
     if (itemId == ITEM_NULL) return 0;
 
     UpdateTempBonus(pParty->GetPlayingTime());
-    if (itemId == ITEM_ARTIFACT_IRON_FEATHER) {
+    if (engine->resources()->isMm6()) {
+        switch (itemId) {
+        case ITEM_MM6_ARTIFACT_MORDRED:
+            *draintargetHP = true;
+            return 0;
+        case ITEM_MM6_ARTIFACT_HADES:
+            *damage_type = DAMAGE_BODY;
+            return 20;
+        case ITEM_MM6_ARTIFACT_ARES:
+            return 30;
+        case ITEM_MM6_ARTIFACT_ARTEMIS:
+            *damage_type = DAMAGE_AIR;
+            return 20;
+        default:
+            break;
+        }
+    } else if (itemId == ITEM_ARTIFACT_IRON_FEATHER) {
         *damage_type = DAMAGE_AIR;
         return grng->random(10) + 6;
     }
