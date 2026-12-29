@@ -27,6 +27,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
+#include "Engine/Objects/ItemUseMm6.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Party.h"
@@ -3326,6 +3327,20 @@ bool Character::DiscardConditionIfLastsLongerThan(Condition uCondition,
     }
 }
 
+void finishUsingItem(Character *activeCharacter, int targetCharacter, SoundId sound) {
+    pAudioPlayer->playUISound(sound);
+    if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+    if (pParty->bTurnBasedModeOn) {
+        pParty->pTurnBasedCharacterRecoveryTimes[targetCharacter] = 100_ticks;
+        activeCharacter->SetRecoveryTime(100_ticks);
+        pTurnEngine->ApplyPlayerAction();
+    } else {
+        activeCharacter->SetRecoveryTime(debug_non_combat_recovery_mul * flt_debugrecmod3 * 100_ticks);
+    }
+    pParty->takeHoldingItem();
+}
+
 static void useReagent(Character *activeCharacter, int targetCharacter) {
     assert(pParty->pPickedItem.isReagent());
 
@@ -3347,20 +3362,7 @@ static void useReagent(Character *activeCharacter, int targetCharacter) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
     }
-    pAudioPlayer->playUISound(SOUND_eat);
-
-    if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
-        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-    //if (v73) {
-        if (pParty->bTurnBasedModeOn) {
-            pParty->pTurnBasedCharacterRecoveryTimes[targetCharacter] = 100_ticks;
-            activeCharacter->SetRecoveryTime(100_ticks);
-            pTurnEngine->ApplyPlayerAction();
-        } else {
-            activeCharacter->SetRecoveryTime(debug_non_combat_recovery_mul * flt_debugrecmod3 * 100_ticks);
-        }
-    //}
-    pParty->takeHoldingItem();
+    finishUsingItem(activeCharacter, targetCharacter, SOUND_eat);
 }
 
 static void usePotion(Character *activeCharacter, int targetCharacter) {
@@ -3591,17 +3593,7 @@ static void usePotion(Character *activeCharacter, int targetCharacter) {
     }
     if (pParty->pPickedItem.itemId != ITEM_POTION_CATALYST)
         playerAffected->playReaction(SPEECH_DRINK_POTION);
-    pAudioPlayer->playUISound(SOUND_drink);
-    if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
-        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-    if (pParty->bTurnBasedModeOn) {
-        pParty->pTurnBasedCharacterRecoveryTimes[targetCharacter] = 100_ticks;
-        activeCharacter->SetRecoveryTime(100_ticks);
-        pTurnEngine->ApplyPlayerAction();
-    } else {
-        activeCharacter->SetRecoveryTime(debug_non_combat_recovery_mul * flt_debugrecmod3 * 100_ticks);
-    }
-    pParty->takeHoldingItem();
+    finishUsingItem(activeCharacter, targetCharacter, SOUND_drink);
 }
 
 static void useSpellScroll(int targetCharacter) {
@@ -3862,8 +3854,8 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
     if (pParty->bTurnBasedModeOn && (pTurnEngine->turn_stage == TE_WAIT || pTurnEngine->turn_stage == TE_MOVEMENT))
         return;
 
-    if (engine->resources()->isMm6()) { // TODO(sargism): Use MM6 items, their ids and spells are different.
-        pAudioPlayer->playUISound(SOUND_error);
+    if (engine->resources()->isMm6()) {
+        useItemMm6(this, targetCharacter);
         return;
     }
 

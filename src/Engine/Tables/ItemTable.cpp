@@ -251,7 +251,9 @@ void ItemTable::Initialize(ResourceManager *resourceManager) {
         spawnableItems = {ITEM_FIRST_SPAWNABLE, ITEM_LAST_MM6_SPAWNABLE};
         spawnableArtifacts = {ITEM_FIRST_MM6_ARTIFACT, ITEM_LAST_MM6_ARTIFACT};
     }
-    if (!isMm6) { // TODO(sargism): MM6 has its potion recipes in useitems.txt.
+    if (isMm6) {
+        LoadPotionsMm6(resourceManager->eventsText("useitems.txt"));
+    } else {
         LoadPotions(resourceManager->eventsText("potion.txt"));
         LoadPotionNotes(resourceManager->eventsText("potnotes.txt"));
     }
@@ -314,6 +316,27 @@ void ItemTable::LoadPotionNotes(const Blob &notes) {
             int flatPotionId = std::to_underlying(column) - std::to_underlying(ITEM_FIRST_REAL_POTION);
             std::string_view cell = tokens[flatPotionId + 7];
             potionNotes[row][column] = cell == "no" ? 0 : fromString<int>(cell);
+        }
+    }
+}
+
+void ItemTable::LoadPotionsMm6(const Blob &useItems) {
+    // useitems.txt table structure: item index | icon | name | unidentified name | effect | change item | mixing matrix...
+    // Matrix values: item ID of result, "no" for nothing, "E{n}" for damage level n.
+    for (std::string_view line : split(useItems.str()).by("\r\n").skip("")) {
+        std::array<std::string_view, 6 + 29> tokens = split(line).by('\t');
+        int index = 0;
+        if (!tryDeserialize(tokens[0], &index))
+            continue; // Skip headers and remarks.
+
+        for (size_t column = 0; column < 29; column++) {
+            std::string_view cell = tokens[6 + column];
+            if (cell.starts_with('E'))
+                cell.remove_prefix(1);
+            int result = 0;
+            if (!tryDeserialize(cell, &result))
+                result = 0;
+            potionCombinationMm6[static_cast<ItemId>(index)][static_cast<ItemId>(std::to_underlying(ITEM_FIRST_MM6_POTION) + column)] = static_cast<ItemId>(result);
         }
     }
 }

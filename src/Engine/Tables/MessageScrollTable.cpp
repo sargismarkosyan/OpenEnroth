@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string>
+#include <unordered_map>
 
 #include "Library/Serialization/Serialization.h"
 
@@ -9,7 +10,7 @@
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
 
-IndexedArray<std::string, ITEM_FIRST_MESSAGE_SCROLL, ITEM_LAST_MESSAGE_SCROLL> pMessageScrolls;
+std::unordered_map<ItemId, std::string> pMessageScrolls;
 
 void initializeMessageScrolls(const Blob &scrolls) {
     // scroll.txt table structure: item index | message text (localized) | scroll title (localized, not used) | (empty).

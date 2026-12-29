@@ -102,6 +102,7 @@ enum class SoundId {
     SOUND_drink = 210,
     SOUND_eat = 211,
     SOUND_gong = 215,
+    SOUND_flute = 216,
     SOUND_hurp = 217,
     SOUND_church = 218,
     SOUND_chimes = 219,
