@@ -65,10 +65,63 @@
 
 Mm6MapViewer::Mm6MapViewer(std::string_view mapName) : _mapName(mapName) {}
 
+void Mm6MapViewer::load() {
+    // GrayFace's patch keeps its map fixes in files like "00 patch.games.lod", later files win.
+    std::vector<std::string> lodNames;
+    for (const DirectoryEntry &entry : dfs->ls("data"))
+        if (entry.name.ends_with(".games.lod"))
+            lodNames.push_back(entry.name);
+    std::ranges::sort(lodNames, std::greater());
+    lodNames.push_back("games.lod");
+    for (const std::string &name : lodNames)
+        _lods.emplace_back(dfs->read(fmt::format("data/{}", name)));
+
+    pParty->uCurrentHour = 9;
+    loadMap({});
+}
+
+void Mm6MapViewer::update() {
+    gameTimer->tick();
+    animTimer->tick();
+    Actor::UpdateActorAI();
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        BLV_UpdateUserInputAndOther();
+    } else {
+        ODM_ProcessPartyActions();
+        UpdateActors_ODM();
+    }
+    checkDecorationEvents();
+    onTimer();
+    if (uGameState == GAME_STATE_CHANGE_LOCATION) {
+        MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
+        _mapName = pMapTable->pInfos[destination.map()].fileName;
+        _mapName.resize(_mapName.rfind('.'));
+        loadMap(destination);
+        uGameState = GAME_STATE_PLAYING;
+    }
+    pAudioPlayer->UpdateSounds();
+}
+
+void Mm6MapViewer::interact() {
+    Pid pid = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid;
+
+    int eventId = 0;
+    if (pid.type() == OBJECT_Face) {
+        const BLVFace &face = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[pid.id()] : pOutdoor->faces[pid.id()];
+        if (face.Clickable() && !(face.attributes & FACE_EVENT_IS_HINT))
+            eventId = face.eventId;
+    } else if (pid.type() == OBJECT_Decoration) {
+        eventId = pLevelDecorations[pid.id()].uEventID;
+    }
+
+    if (eventId)
+        runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
+}
+
 void Mm6MapViewer::run(bool exitAfterStart) {
     window->activate();
     loadTables();
-    loadMap({});
+    load();
 
     current_screen_type = SCREEN_GAME;
     uGameState = GAME_STATE_PLAYING;
@@ -90,25 +143,7 @@ void Mm6MapViewer::run(bool exitAfterStart) {
                 interact();
         }
 
-        gameTimer->tick();
-        animTimer->tick();
-        Actor::UpdateActorAI();
-        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-            BLV_UpdateUserInputAndOther();
-        } else {
-            ODM_ProcessPartyActions();
-            UpdateActors_ODM();
-        }
-        checkDecorationEvents();
-        onTimer();
-        if (uGameState == GAME_STATE_CHANGE_LOCATION) {
-            MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
-            _mapName = pMapTable->pInfos[destination.map()].fileName;
-            _mapName.resize(_mapName.rfind('.'));
-            loadMap(destination);
-            uGameState = GAME_STATE_PLAYING;
-        }
-        pAudioPlayer->UpdateSounds();
+        update();
 
         engine->drawWorld();
         render->flushAndScale();
@@ -125,16 +160,6 @@ void Mm6MapViewer::run(bool exitAfterStart) {
 }
 
 void Mm6MapViewer::loadTables() {
-    // GrayFace's patch keeps its map fixes in files like "00 patch.games.lod", later files win.
-    std::vector<std::string> lodNames;
-    for (const DirectoryEntry &entry : dfs->ls("data"))
-        if (entry.name.ends_with(".games.lod"))
-            lodNames.push_back(entry.name);
-    std::ranges::sort(lodNames, std::greater());
-    lodNames.push_back("games.lod");
-    for (const std::string &name : lodNames)
-        _lods.emplace_back(dfs->read(fmt::format("data/{}", name)));
-
     pMapTable = new MapTable();
     pMapTable->Initialize(engine->resources()->eventsText("mapstats.txt"), *pMonsterTable, true);
     pMonsterStats = new MonsterStats();
@@ -145,7 +170,6 @@ void Mm6MapViewer::loadTables() {
     pItemTable->Initialize(engine->resources());
 
     pParty->Zero();
-    pParty->uCurrentHour = 9;
 }
 
 void Mm6MapViewer::loadMap(const MapDestination &destination) {
@@ -285,20 +309,4 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
     ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
     ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
     Actor::InitializeActors();
-}
-
-void Mm6MapViewer::interact() {
-    Pid pid = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid;
-
-    int eventId = 0;
-    if (pid.type() == OBJECT_Face) {
-        const BLVFace &face = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[pid.id()] : pOutdoor->faces[pid.id()];
-        if (face.Clickable() && !(face.attributes & FACE_EVENT_IS_HINT))
-            eventId = face.eventId;
-    } else if (pid.type() == OBJECT_Decoration) {
-        eventId = pLevelDecorations[pid.id()].uEventID;
-    }
-
-    if (eventId)
-        runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
 }

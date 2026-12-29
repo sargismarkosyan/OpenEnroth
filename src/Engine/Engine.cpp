@@ -930,8 +930,7 @@ void Engine::SecondaryInitialization() {
         pHistoryTable->Initialize(engine->resources()->eventsText("history.txt"));
 
     pItemTable = new ItemTable();
-    if (!isMm6)
-        pItemTable->Initialize(engine->resources());
+    pItemTable->Initialize(engine->resources());
 
     if (!isMm6)
         initializeHouses(engine->resources()->eventsText("2dEvents.txt"));

@@ -15,8 +15,8 @@ class MapDestination;
 struct SpawnPoint;
 
 /**
- * Lets the player walk around in an MM6 map. People and monsters are there, but nobody fights. There
- * is no game UI, and events that need it, like entering a house, do nothing.
+ * Lets the player walk around in MM6 maps. People and monsters are there, but nobody fights. Events that need a game
+ * UI, like entering a house, do nothing.
  */
 class Mm6MapViewer {
  public:
@@ -26,7 +26,25 @@ class Mm6MapViewer {
     explicit Mm6MapViewer(std::string_view mapName);
 
     /**
-     * Shows the map until the player presses Esc or closes the window.
+     * Loads the map and puts the party at its start point. Needs the tables that `Engine::SecondaryInitialization`
+     * loads.
+     *
+     * @throws Exception                If there is no such map, or it has no place to start at.
+     */
+    void load();
+
+    /**
+     * Advances the world by one frame, and moves the party to another map if it's leaving this one.
+     */
+    void update();
+
+    /**
+     * Runs the event of the door, lever or another object in front of the party, if there is one.
+     */
+    void interact();
+
+    /**
+     * Loads the tables and shows the map without menus until the player presses Esc or closes the window.
      *
      * @param exitAfterStart            Whether to save a screenshot and return as soon as the map is on the screen.
      */
@@ -39,7 +57,6 @@ class Mm6MapViewer {
     void loadIndoor(const Blob &blob);
     void loadOutdoor(const Blob &blob);
     void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
-    void interact();
 
  private:
     std::string _mapName;

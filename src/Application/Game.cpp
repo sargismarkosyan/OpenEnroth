@@ -51,11 +51,7 @@
 #include "Engine/Resources/LOD.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
-#include "Engine/Graphics/Weather.h"
-#include "Engine/Tables/ItemTable.h"
-#include "Library/LodFormats/LodFormats.h"
 #include "Library/Snapshots/SnapshotSerialization.h"
-#include "Utility/Streams/BlobInputStream.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
@@ -104,6 +100,7 @@
 
 #include "GameWindowHandler.h"
 #include "GameMenu.h"
+#include "Mm6MapViewer.h"
 
 /**
  * Sets the minimap zoom and stores it in the config entry for the current level type.
@@ -283,33 +280,15 @@ void Game::mm6GameLoop() {
     if (!pGames_LOD->exists(mapFileName))
         mapFileName = "oute3.odm";
 
-    if (pGames_LOD->exists(mapFileName) && mapFileName.ends_with(".odm")) {
-        auto location = std::make_unique<OutdoorLocation_MM7>();
-        BlobInputStream stream(lod::decodeMaybeCompressed(pGames_LOD->read(mapFileName)));
-        deserializeMm6(stream, location.get());
-
-        uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
-        reconstruct(*location, pOutdoor, tags::context<std::string_view>(mapFileName));
-        if (pOutdoor->sky_texture_filename.empty())
-            pOutdoor->sky_texture_filename = "plansky1";
-        pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
-
-        for (ItemData &item : pItemTable->items)
-            item.type = ITEM_TYPE_REAGENT;
-        pParty->uCurrentHour = 9;
-        if (std::optional<PartyPlacement> placement = placementForStartPoint(MAP_START_POINT_PARTY))
-            placeParty(*placement);
-
-        pWeather->Initialize();
-        pOutdoor->UpdateSunlightVectors();
-    }
+    Mm6MapViewer viewer(mapFileName.substr(0, mapFileName.rfind('.')));
+    viewer.load();
 
     SetCurrentMenuID(MENU_NONE);
     current_screen_type = SCREEN_GAME;
     gameTimer->setPaused(false);
     pGUIWindow_CurrentMenu = nullptr;
 
-    while (uGameState == GAME_STATE_PLAYING) {
+    while (uGameState == GAME_STATE_PLAYING || uGameState == GAME_STATE_CHANGE_LOCATION) {
         MessageLoopWithWait();
         keyboardInputHandler->GenerateInputActions();
 
@@ -325,15 +304,15 @@ void Game::mm6GameLoop() {
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
                     break;
                 }
+                if (msg == UIMSG_Game_Action)
+                    viewer.interact();
             }
-            if (current_screen_type == SCREEN_GAME) {
-                gameTimer->tick();
-                animTimer->tick();
-                ODM_ProcessPartyActions();
-                pAudioPlayer->UpdateSounds();
-            }
+            if (current_screen_type == SCREEN_GAME)
+                viewer.update();
         } else {
             _menu->EventLoop();
+            if (current_screen_type == SCREEN_GAME)
+                pGUIWindow_CurrentMenu = nullptr;
         }
 
         engine->drawWorld();
