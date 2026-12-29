@@ -1,5 +1,6 @@
 #include "GUIFont.h"
 
+#include <climits>
 #include <sstream>
 #include <memory>
 #include <algorithm>
@@ -29,6 +30,39 @@ static Color parseColorTag(std::string_view digits, const Color &defaultColor) {
     }
 }
 
+/**
+ * @param font                          Font to check.
+ * @return                              Number of pixels by which the Russian letters of the font are too far apart. The
+ *                                      fonts of the Russian add-on for MM6 have wide margins in the pictures of the
+ *                                      letters, and no spacing that makes up for it.
+ */
+static int excessSpacing(const LodFont &font) {
+    int gap = INT_MAX;
+    int letterWidth = 0;
+    for (int c = 0xE0; c <= 0xFF; c++) { // Lowercase Russian letters in cp1251.
+        const LodFontMetrics &metrics = font.metrics(static_cast<char>(c));
+        if (metrics.leftSpacing != 0 || metrics.rightSpacing != 0)
+            return 0;
+
+        GrayscaleImageView image = font.image(static_cast<char>(c));
+        int left = image.width();
+        int right = -1;
+        for (int y = 0; y < image.height(); y++) {
+            for (int x = 0; x < image.width(); x++) {
+                if (image[y][x] > 1) { // Not background or shadow.
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                }
+            }
+        }
+        if (right == -1)
+            return 0;
+        gap = std::min(gap, left + image.width() - 1 - right);
+        letterWidth = std::max(letterWidth, right - left + 1);
+    }
+    return std::max(gap - (letterWidth > 8 ? 2 : 1), 0); // Small letters need less space between them.
+}
+
 GUIFont::GUIFont() = default;
 
 GUIFont::~GUIFont() {
@@ -39,6 +73,8 @@ std::unique_ptr<GUIFont> GUIFont::LoadFont(std::string_view pFontFile) {
     std::unique_ptr<GUIFont> result = std::make_unique<GUIFont>();
 
     result->_font = engine->resources()->font(pFontFile);
+    if (engine->resources()->isMm6())
+        result->_font.adjustSpacing(-excessSpacing(result->_font));
     result->CreateFontTex();
 
     return result;

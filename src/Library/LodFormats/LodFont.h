@@ -109,6 +109,18 @@ class LodFont {
             _header.fontHeight);
     }
 
+    /**
+     * Moves the characters closer together, or further apart. The space keeps its width.
+     *
+     * @param delta                     Number of pixels to add to the right spacing of each character, can be negative.
+     */
+    void adjustSpacing(int delta) {
+        for (int c = _header.firstChar; c <= _header.lastChar; c++)
+            if (c != ' ')
+                _atlas.metrics[c].rightSpacing += delta;
+        assert(isValid(_header, _atlas, _pixels));
+    }
+
     friend Blob lod::encodeFontMm6(const LodFont &font);
     friend Blob lod::encodeFontMm6Compact(const LodFont &font);
 
