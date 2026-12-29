@@ -25,6 +25,9 @@ class GraphicsImage {
     int height();
     Sizei size();
 
+    /**
+     * @return                          Pixels of the image. HD images have a multiple of `size()`.
+     */
     RgbaImage &rgba();
 
     const std::string &name();
@@ -38,7 +41,7 @@ class GraphicsImage {
  private:
     std::string _name;
     std::unique_ptr<ImageLoader> _loader;
-    std::optional<Sizei> _size; // From the loader's loadSize() or from the loaded image, whichever comes first.
+    std::optional<Sizei> _size; // From the loader's loadSize(), or from the image if there is no loader.
     std::optional<RgbaImage> _rgba; // Empty image if the loader failed.
     TextureRenderId _renderId;
 };

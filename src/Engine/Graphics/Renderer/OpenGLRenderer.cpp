@@ -235,12 +235,42 @@ static int findTextureArray(Sizei size, std::span<const unsigned> widths, std::s
  *
  * @param texture                       Texture to upload.
  * @param layer                         Layer of the array.
- * @param layerSize                     Size of the layer, a multiple of the texture size.
+ * @param layerSize                     Size of the layer in texels, a multiple of the texture size.
  */
 static void uploadTextureLayer(GraphicsImage *texture, int layer, Sizei layerSize) {
-    for (int y = 0; y < layerSize.h; y += texture->height())
-        for (int x = 0; x < layerSize.w; x += texture->width())
-            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, x, y, layer, texture->width(), texture->height(), 1, GL_RGBA, GL_UNSIGNED_BYTE, texture->rgba().pixels().data());
+    int scale = engine->resources()->bitmapScale();
+    const RgbaImage &image = texture->rgba();
+    assert(image.size() == texture->size() * scale);
+    for (int y = 0; y < layerSize.h * scale; y += image.height())
+        for (int x = 0; x < layerSize.w * scale; x += image.width())
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, x, y, layer, image.width(), image.height(), 1, GL_RGBA, GL_UNSIGNED_BYTE, image.pixels().data());
+}
+
+/**
+ * Allocates the bound texture array.
+ *
+ * @param layerSize                     Size of the layers in texels.
+ * @param count                         Number of layers.
+ */
+static void allocateTextureArray(Sizei layerSize, int count) {
+    Sizei size = layerSize * engine->resources()->bitmapScale();
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size.w, size.h, count, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+}
+
+/**
+ * Finishes the bound texture array after all of its layers were uploaded.
+ *
+ * @param wrap                          Wrap mode of the texture coordinates.
+ */
+static void finishTextureArray(GLint wrap) {
+    bool isHd = engine->resources()->bitmapScale() > 1;
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, isHd ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    if (isHd)
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 1); // Far away textures look as sharp as the normal ones.
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, wrap);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, wrap);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
 }
 
 OpenGLRenderer::OpenGLRenderer(
@@ -1161,7 +1191,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             glBindTexture(GL_TEXTURE_2D_ARRAY, terraintextures[unit]);
 
             // create blank memory for later texture submission
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, terraintexturesizes[unit], terraintexturesizes[unit], numterraintexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            allocateTextureArray({static_cast<int>(terraintexturesizes[unit]), static_cast<int>(terraintexturesizes[unit])}, numterraintexloaded[unit]);
 
             // loop through texture map
             std::map<std::string, int>::iterator it = terraintexmap.begin();
@@ -1174,24 +1204,14 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                     // get texture
                     std::shared_ptr<GraphicsImage> texture = assets->getBitmap(it->first, it->first.starts_with("generated")); // TODO(captainurist): terrible, terrible hack, redo this.
                     // send texture data to gpu
-                    glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                        0,
-                        0, 0, tlayer,
-                        terraintexturesizes[unit], terraintexturesizes[unit], 1,
-                        GL_RGBA,
-                        GL_UNSIGNED_BYTE,
-                        texture->rgba().pixels().data());
+                    uploadTextureLayer(texture.get(), tlayer, texture->size());
                 }
 
                 it++;
             }
 
             // last texture setups
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            finishTextureArray(GL_CLAMP_TO_EDGE);
         }
     }
 
@@ -2418,7 +2438,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
 
             // create blank memory for later texture submission
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            allocateTextureArray({static_cast<int>(outbuildtexturewidths[unit]), static_cast<int>(outbuildtextureheights[unit])}, numoutbuildtexloaded[unit]);
             std::map<std::string, int>::iterator it = outbuildtexmap.begin();
             while (it != outbuildtexmap.end()) {
                 // skip if wtrtyl
@@ -2450,12 +2470,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             //bool border = tile->IsWaterBorderTile();
 
 
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            finishTextureArray(GL_REPEAT);
         }
     }
 
@@ -2578,6 +2593,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
     uniforms.gamma = gamma;
     uniforms.waterframe = waterAnimationFrame();
     uniforms.waterwave = waterWave();
+    uniforms.texturescale = engine->resources()->bitmapScale();
     uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
     uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
 
@@ -2868,7 +2884,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 glGenTextures(1, &bsptextures[unit]);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D_ARRAY, bsptextures[unit]);
-                glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, bsptexturewidths[unit], bsptextureheights[unit], bsptexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+                allocateTextureArray({static_cast<int>(bsptexturewidths[unit]), static_cast<int>(bsptextureheights[unit])}, bsptexloaded[unit]);
 
                 std::map<std::string, int>::iterator it = bsptexmap.begin();
                 while (it != bsptexmap.end()) {
@@ -2891,12 +2907,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
 
 
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-                glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+                finishTextureArray(GL_REPEAT);
             }
         }
 
@@ -3048,6 +3059,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
         uniforms.gamma = gamma;
         uniforms.waterframe = waterAnimationFrame();
         uniforms.waterwave = waterWave();
+        uniforms.texturescale = engine->resources()->bitmapScale();
         uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
         uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
 

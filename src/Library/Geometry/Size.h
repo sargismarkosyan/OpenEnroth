@@ -10,6 +10,10 @@ struct Size {
     constexpr Size() = default;
     constexpr Size(T w, T h): w(w), h(h) {}
 
+    [[nodiscard]] constexpr friend Size operator*(Size l, T r) {
+        return {l.w * r, l.h * r};
+    }
+
     [[nodiscard]] constexpr friend Size operator/(Size l, T r) {
         return {l.w / r, l.h / r};
     }

@@ -170,6 +170,7 @@ struct OutBuildUniforms {
     float gamma = 0;
     int waterframe = 0;
     Vec2f waterwave; // Amplitude in tiles, and phase in radians.
+    int texturescale = 1; // Pixels per texel of the texture coordinates.
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;
@@ -189,6 +190,7 @@ struct BSPUniforms {
     float gamma = 0;
     int waterframe = 0;
     Vec2f waterwave; // Amplitude in tiles, and phase in radians.
+    int texturescale = 1; // Pixels per texel of the texture coordinates.
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;

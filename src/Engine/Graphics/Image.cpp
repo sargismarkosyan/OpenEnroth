@@ -56,8 +56,7 @@ Sizei GraphicsImage::size() {
 RgbaImage &GraphicsImage::rgba() {
     if (!_rgba) {
         _rgba = _loader->loadRgba();
-        assert(!_size || _rgba->size() == *_size);
-        _size = _rgba->size();
+        assert(_rgba->size() == size() * (size().w ? static_cast<int>(_rgba->width()) / size().w : 1));
     }
     return *_rgba;
 }

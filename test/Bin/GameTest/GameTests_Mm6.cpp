@@ -365,3 +365,14 @@ MM6_TEST(EscapeWithAnotherKey) {
     game.tick(1);
     EXPECT_EQ(current_screen_type, SCREEN_MENU);
 }
+
+MM6_TEST(HdTextures) {
+    // HD images have more pixels, but the size they are drawn with stays the same.
+    ResourceManager *resources = engine->resources();
+    if (resources->bitmapScale() == 1)
+        GTEST_SKIP() << "Needs the HD textures of GrayFace's patch.";
+    EXPECT_EQ(resources->bitmapSize("wtrtyl"), Sizei(128, 128));
+    EXPECT_EQ(resources->bitmap("wtrtyl").size(), Sizei(256, 256));
+    EXPECT_EQ(resources->spriteSize("skeata0"), Sizei(284, 298));
+    EXPECT_EQ(resources->sprite("skeata0").size(), Sizei(568, 596));
+}
