@@ -47,7 +47,7 @@ class GameWindowHandler : public PlatformEventFilter, private PlatformApplicatio
     void OnDeactivated();
     void OnToggleWindowMode();
 
-    void handleKeyPress(PlatformKey key, PlatformModifiers mods, bool isAutoRepeat);
+    void handleKeyPress(PlatformKey key, PlatformModifiers mods, bool isAutoRepeat, char32_t character = 0);
     void handleKeyRelease(PlatformKey key);
 
     virtual bool keyPressEvent(const PlatformKeyEvent *event) override;

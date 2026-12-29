@@ -154,6 +154,10 @@ void SdlEventLoop::dispatchKeyEvent(PlatformEventHandler *eventHandler, const SD
     // by default.
     e.key = translateSdlKey(event->key);
 
+    SDL_Keycode character = SDL_GetKeyFromScancode(event->scancode, event->mod, false);
+    if (character <= 0x10FFFF) // Keys that don't type anything have larger codes.
+        e.character = character;
+
     if (e.key != PlatformKey::KEY_NONE)
         dispatchEvent(eventHandler, &e);
 }

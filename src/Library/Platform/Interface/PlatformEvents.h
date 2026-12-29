@@ -28,6 +28,7 @@ class PlatformKeyEvent: public PlatformWindowEvent {
     PlatformKey key = PlatformKey::KEY_NONE;
     PlatformModifiers mods;
     bool isAutoRepeat = false;
+    char32_t character = 0; // What the key types in the current keyboard layout, 0 if nothing or not known.
 };
 
 class PlatformMouseEvent: public PlatformWindowEvent {

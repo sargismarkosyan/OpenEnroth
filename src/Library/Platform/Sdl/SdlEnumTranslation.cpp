@@ -82,7 +82,10 @@ PlatformKey translateSdlKey(SDL_Keycode key) {
     case SDLK_GRAVE:            return PlatformKey::KEY_TILDE;
 
     case SDLK_KP_MINUS:         return PlatformKey::KEY_SUBTRACT;
+    case SDLK_MINUS:            return PlatformKey::KEY_SUBTRACT;
     case SDLK_KP_PLUS:          return PlatformKey::KEY_ADD;
+    case SDLK_PLUS:             return PlatformKey::KEY_ADD;
+    case SDLK_EQUALS:           return PlatformKey::KEY_ADD; // Plus is Shift and this key on most layouts.
     case SDLK_COMMA:            return PlatformKey::KEY_COMMA;
     case SDLK_LEFTBRACKET:      return PlatformKey::KEY_LEFTBRACKET;
     case SDLK_RIGHTBRACKET:     return PlatformKey::KEY_RIGHTBRACKET;

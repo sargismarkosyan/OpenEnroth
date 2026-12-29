@@ -1,9 +1,11 @@
 #include "GameWindowHandler.h"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 #include <tuple>
 #include <string>
+#include <string_view>
 
 #include "Arcomage/Arcomage.h"
 
@@ -20,6 +22,7 @@
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/EngineIocContainer.h"
+#include "Engine/Localization.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
@@ -38,6 +41,7 @@
 #include "Library/Platform/Interface/PlatformGamepad.h"
 
 #include "Utility/Streams/FileOutputStream.h"
+#include "Utility/String/Encoding.h"
 
 static char PlatformKeyToChar(PlatformKey key, PlatformModifiers mods) {
     if (key >= PlatformKey::KEY_DIGIT_0 && key <= PlatformKey::KEY_DIGIT_9) {
@@ -55,6 +59,30 @@ static char PlatformKeyToChar(PlatformKey key, PlatformModifiers mods) {
     return 0;
 }
 
+/**
+ * @param character                     Typed character.
+ * @return                              The character in the encoding of the game's texts and fonts, or 0 if it's an
+ *                                      ASCII one, or if the game has no such letter.
+ */
+static char nationalCharacter(char32_t character) {
+    if (character < 0x80 || !localization)
+        return 0;
+
+    // TODO(sargism): Only Russian for now, the other translations use other encodings.
+    if (static_cast<unsigned char>(localization->str(LSTR_CLASS)[0]) < 0xC0)
+        return 0;
+
+    if (engine->resources()->isMm6()) { // The fonts of its Russian version have a picture of "й" in place of "ё".
+        if (character == U'ё') {
+            character = U'е';
+        } else if (character == U'Ё') {
+            character = U'Е';
+        }
+    }
+
+    std::string result = txt::utf32ToEncoded(std::u32string_view(&character, 1), ENCODING_WINDOWS_1251);
+    return result.size() == 1 && static_cast<unsigned char>(result[0]) >= 0x80 ? result[0] : 0;
+}
 
 GameWindowHandler::GameWindowHandler() : PlatformEventFilter(EVENTS_ALL) {
     this->mouse = EngineIocContainer::ResolveMouse();
@@ -429,18 +457,24 @@ void GameWindowHandler::OnToggleWindowMode() {
     render->Reinitialize();
 }
 
-void GameWindowHandler::handleKeyPress(PlatformKey key, PlatformModifiers mods, bool isAutoRepeat) {
+void GameWindowHandler::handleKeyPress(PlatformKey key, PlatformModifiers mods, bool isAutoRepeat, char32_t character) {
     bool hotkeyHandled = OnChar(key, -1);
 
-    if (!isAutoRepeat) // Do not use autorepeat for game actions, only for text input.
+    // Do not use autorepeat for game actions, only for text input and for moving through menus.
+    bool isMenuMove = keyboardActionMapping && current_screen_type != SCREEN_GAME && std::ranges::any_of(
+        std::array{INPUT_ACTION_DIALOG_LEFT, INPUT_ACTION_DIALOG_RIGHT, INPUT_ACTION_DIALOG_UP, INPUT_ACTION_DIALOG_DOWN},
+        [&](InputAction action) { return keyboardActionMapping->isBound(action, key); });
+    if (!isAutoRepeat || isMenuMove)
         OnKey(key);
 
-    char c = PlatformKeyToChar(key, mods);
+    char c = nationalCharacter(character);
+    if (c == 0)
+        c = PlatformKeyToChar(key, mods);
 
     // Skip the char call when a button hotkey already consumed the key, both calls fall through to
     // GUI_HandleHotkey and the button message would be posted twice.
     if (c != 0 && !hotkeyHandled)
-        OnChar(key, c);
+        OnChar(key, static_cast<unsigned char>(c)); // Russian letters are negative as a char.
 }
 
 void GameWindowHandler::handleKeyRelease(PlatformKey key) {
@@ -448,7 +482,7 @@ void GameWindowHandler::handleKeyRelease(PlatformKey key) {
 }
 
 bool GameWindowHandler::keyPressEvent(const PlatformKeyEvent *event) {
-    handleKeyPress(event->key, event->mods, event->isAutoRepeat);
+    handleKeyPress(event->key, event->mods, event->isAutoRepeat, event->character);
     return false;
 }
 
