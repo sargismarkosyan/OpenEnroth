@@ -10,6 +10,7 @@
 #include "Application/Game.h"
 #include "Application/GameWindowHandler.h"
 #include "Application/GameTraceHandler.h"
+#include "Application/Mm6MapViewer.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -57,6 +58,10 @@
 
 constexpr std::string_view configName = "openenroth.ini";
 
+static bool validatePath(const GameStarterOptions &options, PathView dataPath, std::string *missingFile) {
+    return options.mm6Map.empty() ? validateMm7Path(dataPath, missingFile) : validateMm6Path(dataPath, missingFile);
+}
+
 GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo();
@@ -99,6 +104,16 @@ void GameStarter::initialize() {
         _config->graphics.Lightness.setValue(1.0f);
     }
 
+    if (!_options.mm6Map.empty()) {
+        _config->graphics.GenerateTiles.setValue(false); // Transitions are generated from MM7 tiles.
+
+        // There is no game UI around the viewport.
+        _config->graphics.ViewPortX1.setValue(0);
+        _config->graphics.ViewPortY1.setValue(0);
+        _config->graphics.ViewPortX2.setValue(0);
+        _config->graphics.ViewPortY2.setValue(0);
+    }
+
     // Finish logger init now that we have user fs and know the desired log level.
     _logStarter.initialize(ufs, _options.logLevel ? *_options.logLevel : _config->debug.LogLevel.value());
 
@@ -109,7 +124,7 @@ void GameStarter::initialize() {
     MM_INFO("Using data path '{}'.", _options.dataPath); // Can't use dfs->displayPath("") b/c it'll show "embedded://"...
 
     // Migrate saves if needed. We don't migrate anything else.
-    if (!_options.ramFsUserData && _options.dataPath.normalized() != _options.userPath.normalized())
+    if (_options.mm6Map.empty() && !_options.ramFsUserData && _options.dataPath.normalized() != _options.userPath.normalized())
         migrateSaves();
 
     // Create platform.
@@ -125,7 +140,7 @@ void GameStarter::initialize() {
         _environment->setenv("ALSOFT_DRIVERS", "null");
 
     // Can validate the resolved data path now.
-    failOnInvalidPath(_options.dataPath, _platform.get());
+    failOnInvalidPath(_options, _platform.get());
 
     // Create application.
     _application = std::make_unique<PlatformApplication>(_platform.get());
@@ -234,7 +249,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
     if (!options->dataPath.isEmpty()) {
         candidates.push_back(options->dataPath);
     } else {
-        candidates = resolveMm7Paths(environment);
+        candidates = options->mm6Map.empty() ? resolveMm7Paths(environment) : resolveMm6Paths(environment);
     }
 
     // TODO(captainurist): show this in a message box once we have proper user-facing error reporting.
@@ -245,7 +260,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
         std::string missingFile;
         if (!fs::exists(candidates[i])) {
             MM_INFO("Data path #{} ('{}') doesn't exist.", i + 1, candidates[i]);
-        } else if (!validateMm7Path(candidates[i], &missingFile)) {
+        } else if (!validatePath(*options, candidates[i], &missingFile)) {
             MM_INFO("Data path #{} ('{}') is missing file '{}'.", i + 1, candidates[i], missingFile);
         } else {
             MM_INFO("Data path #{} ('{}') is OK!", i + 1, candidates[i]);
@@ -259,20 +274,21 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
         options->dataPath = candidates.back();
 }
 
-void GameStarter::failOnInvalidPath(PathView dataPath, Platform *platform) {
+void GameStarter::failOnInvalidPath(const GameStarterOptions &options, Platform *platform) {
     std::string missingFile;
-    if (validateMm7Path(dataPath, &missingFile))
+    if (validatePath(options, options.dataPath, &missingFile))
         return;
 
     std::string message = fmt::format(
         "Required file '{}' not found.\n"
         "\n"
-        "You should acquire licensed copy of M&M VII and copy its resources to {}.",
+        "You should acquire licensed copy of M&M {} and copy its resources to {}.",
         missingFile,
-        dataPath
+        options.mm6Map.empty() ? "VII" : "VI",
+        options.dataPath
     );
     platform->showMessageBox("CRITICAL ERROR: missing resources", message);
-    throw Exception("Data folder '{}' validation failed, missing '{}'", dataPath, missingFile);
+    throw Exception("Data folder '{}' validation failed, missing '{}'", options.dataPath, missingFile);
 }
 
 void GameStarter::migrateSaves() {
@@ -294,6 +310,11 @@ void GameStarter::migrateSaves() {
 }
 
 void GameStarter::run() {
+    if (!_options.mm6Map.empty()) {
+        Mm6MapViewer(_options.mm6Map).run(_options.exitAfterStart);
+        return;
+    }
+
     if (_options.exitAfterStart) {
         _application->component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
             game->exitGame();

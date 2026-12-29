@@ -106,11 +106,18 @@ struct OutdoorLocation_MM7 {
     std::vector<uint16_t> decorationPidList;
     std::array<uint32_t, 128 * 128> decorationMap;
     std::vector<SpawnPoint_MM7> spawnPoints;
+    bool useStoredTileIds = false; // Not in the file. True for MM6 maps, their road tilesets are missing from Tileset.
 };
 
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorTerrain *dst);
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, ContextTag<std::string_view> mapFileName);
 void deserialize(InputStream &src, OutdoorLocation_MM7 *dst);
+
+/**
+ * Reads an MM6 outdoor map into the MM7 structure. MM6 maps have no terrain normals, and their decorations and spawn
+ * points are shorter. Fields that MM6 doesn't have are zeroed.
+ */
+void deserializeMm6(InputStream &src, OutdoorLocation_MM7 *dst);
 
 struct OutdoorDelta_MM7 {
     LocationHeader_MM7 header;
@@ -167,4 +174,4 @@ struct SpriteFrameTable_MM7 {
 };
 
 void reconstruct(const SpriteFrameTable_MM7 &src, SpriteFrameTable *dst);
-void deserialize(InputStream &src, SpriteFrameTable_MM7 *dst);
+void deserialize(const Blob &src, SpriteFrameTable_MM7 *dst);

@@ -141,23 +141,35 @@ struct SpriteFrame_MM6 {
     std::array<char, 12> textureName; // Texture name in sprites.lod w/o rotational suffixes.
     std::array<int16_t, 8> hwSpriteIds;
     int32_t scale;
-    int32_t flags; // TODO(captainurist): 2 bytes in MM6?
+    uint16_t flags;
     int16_t glowRadius;
-    int16_t paletteId; // Palette id, a number in [0, 999] referencing palXXX in bitmaps.lod.
-    int16_t paletteIndex; // Not used in OE, this was an index in a palette array that had non-existing palettes removed.
+    int16_t paletteId;
+    int16_t paletteIndex;
     int16_t frameLength;
+    int16_t animationLength;
 };
 static_assert(sizeof(SpriteFrame_MM6) == 56);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteFrame_MM6)
 
 
-struct SpriteFrame_MM7 : SpriteFrame_MM6 {
+struct SpriteFrame_MM7 {
+    std::array<char, 12> spriteName; // E.g. "spell11", only used to look up sprites by name. Only set for the 1st
+                                     // frame in an animated sequence.
+    std::array<char, 12> textureName; // Texture name in sprites.lod w/o rotational suffixes.
+    std::array<int16_t, 8> hwSpriteIds;
+    int32_t scale;
+    int32_t flags;
+    int16_t glowRadius;
+    int16_t paletteId; // Palette id, a number in [0, 999] referencing palXXX in bitmaps.lod.
+    int16_t paletteIndex; // Not used in OE, this was an index in a palette array that had non-existing palettes removed.
+    int16_t frameLength;
     int16_t animationLength;
     int16_t _pad;
 };
 static_assert(sizeof(SpriteFrame_MM7) == 60);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteFrame_MM7)
 
+void reconstruct(const SpriteFrame_MM6 &src, SpriteFrame_MM7 *dst);
 void reconstruct(const SpriteFrame_MM7 &src, SpriteFrame *dst);
 
 
@@ -1097,6 +1109,19 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(PortraitFrameData_MM7)
 
 void reconstruct(const PortraitFrameData_MM7 &src, PortraitFrameData *dst);
 
+
+struct LevelDecoration_MM6 {
+    uint16_t uDecorationDescID;
+    uint16_t uFlags;
+    Vec3i vPosition;
+    int32_t _yawAngle;
+    uint16_t uCog;
+    uint16_t uEventID;
+    uint16_t uTriggerRange;
+    int16_t field_1A;
+};
+static_assert(sizeof(LevelDecoration_MM6) == 28);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(LevelDecoration_MM6)
 
 struct LevelDecoration_MM7 {
     uint16_t uDecorationDescID;

@@ -136,7 +136,7 @@ Engine *engine;
 GameState uGameState;
 
 void Engine::drawWorld() {
-    engine->SetSaturateFaces(pParty->checkPartyPerceptionAgainstCurrentMap());
+    engine->SetSaturateFaces(_currentLoadedMapId != MAP_INVALID && pParty->checkPartyPerceptionAgainstCurrentMap());
 
     pCamera3D->_viewPitch = pParty->_viewPitch;
     pCamera3D->_viewYaw = pParty->_viewYaw;
@@ -883,7 +883,8 @@ void Engine::MM7_Initialize() {
     deserialize(engine->resources()->eventsData("dobjlist.bin"), pObjectTable);
 
     pMonsterTable = new MonsterTable;
-    deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterTable);
+    if (!engine->resources()->isMm6()) // TODO(sargism): MM6 has other monsters, and they don't fit into MonsterId.
+        deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterTable);
 
     pOverlayTable = std::make_unique<OverlayTable>();
     deserialize(engine->resources()->eventsData("doverlay.bin"), pOverlayTable.get());

@@ -21,6 +21,7 @@
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Tables/AwardTable.h"
@@ -407,7 +408,8 @@ bool GUIWindow::Contains(unsigned int x, unsigned int y) {
 }
 
 void GUIWindow::InitializeGUI() {
-    SetUserInterface(PartyAlignment::PartyAlignment_Neutral);
+    if (!engine->resources()->isMm6()) // TODO(sargism): MM6 has other UI images.
+        SetUserInterface(PartyAlignment::PartyAlignment_Neutral);
     MainMenuUI_LoadFontsAndSomeStuff();
 }
 

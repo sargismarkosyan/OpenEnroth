@@ -35,6 +35,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/MemSet.h"
+#include "Utility/Streams/BlobInputStream.h"
 #include "Utility/Streams/BlobOutputStream.h"
 
 #include "Engine/Graphics/Image.h"
@@ -555,7 +556,7 @@ void reconstruct(const OutdoorLocation_MM7 &src, OutdoorTerrain *dst) {
     std::array<int, 4> baseTileIds;
     for (int i = 0; i < 4; i++) {
         reconstruct(src.tileTypes[i].tileset, &dst->_tilesets[i]);
-        baseTileIds[i] = pTileTable->tileId(dst->_tilesets[i], isRoad(dst->_tilesets[i]) ? TILE_VARIANT_ROAD_N_S_E_W : TILE_VARIANT_BASE1);
+        baseTileIds[i] = src.useStoredTileIds ? src.tileTypes[i].tileId : pTileTable->tileId(dst->_tilesets[i], isRoad(dst->_tilesets[i]) ? TILE_VARIANT_ROAD_N_S_E_W : TILE_VARIANT_BASE1);
     }
 
     for (int y = 0; y < 128; y++)
@@ -610,6 +611,20 @@ void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, ContextTa
     reconstruct(src.spawnPoints, &dst->pSpawnPoints, mapFileName);
 }
 
+static void deserializeModels(InputStream &src, OutdoorLocation_MM7 *dst) {
+    deserialize(src, &dst->models);
+
+    dst->modelExtras.clear();
+    for (const BSPModelData_MM7 &model : dst->models) {
+        BSPModelExtras_MM7 &extra = dst->modelExtras.emplace_back();
+        deserialize(src, &extra.vertices, tags::presized(model.numVertices));
+        deserialize(src, &extra.faces, tags::presized(model.numFaces));
+        deserialize(src, &extra.facesOrdering, tags::presized(model.numFaces));
+        deserialize(src, &extra.bspNodes, tags::presized(model.numNodes));
+        deserialize(src, &extra.faceTextures, tags::presized(model.numFaces));
+    }
+}
+
 void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->name);
     deserialize(src, &dst->fileName);
@@ -624,23 +639,62 @@ void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->someOtherMap);
     deserialize(src, &dst->normalMap);
     deserialize(src, &dst->normals, tags::presized(dst->normalCount));
-    deserialize(src, &dst->models);
-
-    dst->modelExtras.clear();
-    for (const BSPModelData_MM7 &model : dst->models) {
-        BSPModelExtras_MM7 &extra = dst->modelExtras.emplace_back();
-        deserialize(src, &extra.vertices, tags::presized(model.numVertices));
-        deserialize(src, &extra.faces, tags::presized(model.numFaces));
-        deserialize(src, &extra.facesOrdering, tags::presized(model.numFaces));
-        deserialize(src, &extra.bspNodes, tags::presized(model.numNodes));
-        deserialize(src, &extra.faceTextures, tags::presized(model.numFaces));
-    }
+    deserializeModels(src, dst);
 
     deserialize(src, &dst->decorations);
     deserialize(src, &dst->decorationNames, tags::presized(dst->decorations.size()));
     deserialize(src, &dst->decorationPidList);
     deserialize(src, &dst->decorationMap);
     deserialize(src, &dst->spawnPoints);
+}
+
+void deserializeMm6(InputStream &src, OutdoorLocation_MM7 *dst) {
+    deserialize(src, &dst->name);
+    deserialize(src, &dst->fileName);
+    deserialize(src, &dst->description);
+    deserialize(src, &dst->skyTexture);
+    deserialize(src, &dst->groundTilesetUnused);
+    deserialize(src, &dst->tileTypes);
+    deserialize(src, &dst->heightMap);
+    deserialize(src, &dst->tileMap);
+    deserialize(src, &dst->attributeMap);
+
+    dst->useStoredTileIds = true;
+
+    // Normals are recalculated on load anyway.
+    dst->normalCount = 0;
+    dst->someOtherMap.fill(0);
+    dst->normalMap.fill(0);
+    dst->normals.clear();
+
+    deserializeModels(src, dst);
+
+    std::vector<LevelDecoration_MM6> decorations;
+    deserialize(src, &decorations);
+    dst->decorations.clear();
+    for (const LevelDecoration_MM6 &decoration : decorations) {
+        LevelDecoration_MM7 &converted = dst->decorations.emplace_back();
+        converted.uDecorationDescID = decoration.uDecorationDescID;
+        converted.uFlags = decoration.uFlags;
+        converted.vPosition = decoration.vPosition;
+        converted._yawAngle = decoration._yawAngle;
+        converted.uCog = decoration.uCog;
+        converted.uEventID = decoration.uEventID;
+        converted.uTriggerRange = decoration.uTriggerRange;
+        converted.field_1A = decoration.field_1A;
+        converted.eventVarId = 75; // Becomes 0 in reconstruct.
+        converted.field_1E = 0;
+    }
+    deserialize(src, &dst->decorationNames, tags::presized(dst->decorations.size()));
+    deserialize(src, &dst->decorationPidList);
+    deserialize(src, &dst->decorationMap);
+
+    std::vector<SpawnPoint_MM6> spawnPoints;
+    deserialize(src, &spawnPoints);
+    dst->spawnPoints.clear();
+    for (const SpawnPoint_MM6 &point : spawnPoints)
+        dst->spawnPoints.push_back({point.position, point.radius, point.type, point.treasureLevelOrMonsterIndex,
+                                    point.attributes, 0});
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {
@@ -865,9 +919,18 @@ void reconstruct(const SpriteFrameTable_MM7 &src, SpriteFrameTable *dst) {
     reconstruct(src.eframes, &dst->pSpriteEFrames);
 }
 
-void deserialize(InputStream &src, SpriteFrameTable_MM7 *dst) {
-    deserialize(src, &dst->frameCount);
-    deserialize(src, &dst->eframeCount);
-    deserialize(src, &dst->frames, tags::presized(dst->frameCount));
-    deserialize(src, &dst->eframes, tags::presized(dst->eframeCount));
+void deserialize(const Blob &src, SpriteFrameTable_MM7 *dst) {
+    BlobInputStream stream(src);
+    deserialize(stream, &dst->frameCount);
+    deserialize(stream, &dst->eframeCount);
+
+    size_t eframesSize = dst->eframeCount * sizeof(uint16_t);
+    if (src.size() == 2 * sizeof(uint32_t) + dst->frameCount * sizeof(SpriteFrame_MM6) + eframesSize) {
+        std::vector<SpriteFrame_MM6> frames;
+        deserialize(stream, &frames, tags::presized(dst->frameCount));
+        reconstruct(frames, &dst->frames);
+    } else {
+        deserialize(stream, &dst->frames, tags::presized(dst->frameCount));
+    }
+    deserialize(stream, &dst->eframes, tags::presized(dst->eframeCount));
 }

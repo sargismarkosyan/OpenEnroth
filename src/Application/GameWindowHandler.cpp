@@ -11,6 +11,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Components/Control/EngineControlComponent.h"
 #include "Engine/Components/Control/EngineController.h"
@@ -539,6 +540,10 @@ bool GameWindowHandler::closeEvent(const PlatformWindowEvent *event) {
     // TODO(captainurist): That's a very convoluted way to exit the game, redo this properly once we have a unified
     //                     event loop.
     engineFlags &= ~ENGINE_APP_INACTIVE;
+    if (engine->resources()->isMm6()) { // There is no main menu to exit through.
+        uGameState = GAME_FINISHED;
+        return false;
+    }
     component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
         game->exitGame();
     });

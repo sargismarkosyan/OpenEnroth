@@ -261,6 +261,21 @@ void reconstruct(const Planei_MM7 &src, Planef *dst) {
     dst->dist = src.dist / 65536.0f;
 }
 
+void reconstruct(const SpriteFrame_MM6 &src, SpriteFrame_MM7 *dst) {
+    memzero(dst);
+
+    dst->spriteName = src.spriteName;
+    dst->textureName = src.textureName;
+    dst->hwSpriteIds = src.hwSpriteIds;
+    dst->scale = src.scale;
+    dst->flags = src.flags;
+    dst->glowRadius = src.glowRadius;
+    dst->paletteId = src.paletteId;
+    dst->paletteIndex = src.paletteIndex;
+    dst->frameLength = src.frameLength;
+    dst->animationLength = src.animationLength;
+}
+
 void reconstruct(const SpriteFrame_MM7 &src, SpriteFrame *dst) {
     reconstruct(src.spriteName, &dst->spriteName);
     dst->spriteName = ascii::toLower(dst->spriteName);

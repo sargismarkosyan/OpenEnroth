@@ -6,3 +6,4 @@ if(OE_BUILD_TOOLS)
 endif()
 
 add_subdirectory(OpenEnroth)
+add_subdirectory(Mm6MapCheck)

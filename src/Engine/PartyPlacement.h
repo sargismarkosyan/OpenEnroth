@@ -55,6 +55,12 @@ class MapDestination {
 };
 
 /**
+ * @param point                         Start point to look for in the currently loaded map.
+ * @return                              Where the start point is, or empty if the map has no such start point.
+ */
+[[nodiscard]] std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point);
+
+/**
  * Moves the party, or leaves it where it is and logs an error if the target is unusable - indoors that means a
  * position outside every sector, outdoors one past the map bounds. An outdoor position below the floor is only
  * warned about, the next update drops the party down onto it.
