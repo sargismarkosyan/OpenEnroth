@@ -907,26 +907,34 @@ void Engine::MM7_Initialize() {
 void Engine::SecondaryInitialization() {
     mouse->Initialize();
 
+    bool isMm6 = engine->resources()->isMm6();
+
     pMapTable = new MapTable();
-    pMapTable->Initialize(engine->resources()->eventsText("MapStats.txt"), *pMonsterTable);
+    pMapTable->Initialize(engine->resources()->eventsText("MapStats.txt"), *pMonsterTable, isMm6);
 
     pMonsterStats = new MonsterStats();
-    pMonsterStats->Initialize(engine->resources()->eventsText("monsters.txt"));
-    pMonsterStats->InitializePlacements(engine->resources()->eventsText("placemon.txt"));
+    pMonsterStats->Initialize(engine->resources()->eventsText("monsters.txt"), isMm6);
+    if (engine->resources()->hasEventsFile("placemon.txt"))
+        pMonsterStats->InitializePlacements(engine->resources()->eventsText("placemon.txt"));
 
     pSpellStats = new SpellStats();
-    pSpellStats->Initialize(engine->resources()->eventsText("spells.txt"));
+    if (!isMm6)
+        pSpellStats->Initialize(engine->resources()->eventsText("spells.txt"));
 
     pHostilityTable = new HostilityTable();
-    pHostilityTable->Initialize(engine->resources()->eventsText("hostile.txt"));
+    if (engine->resources()->hasEventsFile("hostile.txt"))
+        pHostilityTable->Initialize(engine->resources()->eventsText("hostile.txt"));
 
     pHistoryTable = new HistoryTable();
-    pHistoryTable->Initialize(engine->resources()->eventsText("history.txt"));
+    if (engine->resources()->hasEventsFile("history.txt"))
+        pHistoryTable->Initialize(engine->resources()->eventsText("history.txt"));
 
     pItemTable = new ItemTable();
-    pItemTable->Initialize(engine->resources());
+    if (!isMm6)
+        pItemTable->Initialize(engine->resources());
 
-    initializeHouses(engine->resources()->eventsText("2dEvents.txt"));
+    if (!isMm6)
+        initializeHouses(engine->resources()->eventsText("2dEvents.txt"));
 
     // TODO(captainurist): try resurrecting the food / gold animations using resource files from MM6?
     //for (unsigned i = 0; i < 4; ++i) {
@@ -945,17 +953,23 @@ void Engine::SecondaryInitialization() {
     spell_fx_renedrer->loadEffectBitmaps();
 
     pNPCStats = new NPCStats();
-    pNPCStats->Initialize(engine->resources());
+    if (isMm6) {
+        pNPCStats->InitializeNPCNames(engine->resources()->eventsText("npcnames.txt"));
+    } else {
+        pNPCStats->Initialize(engine->resources());
+    }
 
-    initializeQuests(engine->resources()->eventsText("quests.txt"));
-    initializeAutonotes(engine->resources()->eventsText("autonote.txt"));
-    initializeAwards(engine->resources()->eventsText("awards.txt"));
-    initializeTransitions(engine->resources()->eventsText("trans.txt"));
-    initializeMerchants(engine->resources()->eventsText("merchant.txt"));
-    initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
-    initializeChests();
+    if (!isMm6) {
+        initializeQuests(engine->resources()->eventsText("quests.txt"));
+        initializeAutonotes(engine->resources()->eventsText("autonote.txt"));
+        initializeAwards(engine->resources()->eventsText("awards.txt"));
+        initializeTransitions(engine->resources()->eventsText("trans.txt"));
+        initializeMerchants(engine->resources()->eventsText("merchant.txt"));
+        initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
+        initializeChests();
 
-    engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"));
+        engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"));
+    }
 
     Initialize_GamesLOD_NewLOD();
 }
@@ -1072,7 +1086,8 @@ void Engine::_461103_load_level_sub() {
 void InitializeTurnBasedAnimations(void *_this) {
     uSpriteID_Spell11 = pSpriteFrameTable->FastFindSprite("spell11");
 
-    turnBasedOverlay.loadIcons();
+    if (!engine->resources()->isMm6())
+        turnBasedOverlay.loadIcons();
 }
 
 //----- (0046BDA8) --------------------------------------------------------

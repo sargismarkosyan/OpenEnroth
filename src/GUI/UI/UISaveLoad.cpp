@@ -15,6 +15,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -42,6 +43,11 @@ std::shared_ptr<GraphicsImage> saveload_ui_x_d;
 
 static std::shared_ptr<GraphicsImage> scrollstop;
 
+static bool isAutosaveFile(std::string_view fileName) {
+    return ascii::noCaseEquals(fileName, autosaveFileName) ||
+           ascii::noCaseEquals(fileName, "autosave.mm6");
+}
+
 /**
  * @return                          Slots to show in the load menu - all saves from the saves folder, sorted by
  *                                  display name with file name as a tie-breaker.
@@ -52,8 +58,10 @@ static std::vector<SavegameSlot> loadMenuSlots() {
     if (!ufs->exists("saves"))
         return result;
 
+    std::string_view ext = engine->resources()->isMm6() ? ".mm6" : ".mm7";
+
     for (const auto &entry : ufs->ls("saves")) {
-        if (entry.type != FILE_REGULAR || !entry.name.ends_with(".mm7"))
+        if (entry.type != FILE_REGULAR || !ascii::toLower(entry.name).ends_with(ext))
             continue;
 
         SavegameSlot slot;
@@ -70,7 +78,7 @@ static std::vector<SavegameSlot> loadMenuSlots() {
 
         // Show autosave & quicksave titles in the current language - the stored titles are in whatever language
         // was active when the save was made.
-        if (ascii::noCaseEquals(slot.fileName, autosaveFileName)) {
+        if (isAutosaveFile(slot.fileName)) {
             slot.header.name = localization->str(LSTR_AUTOSAVE);
         } else if (ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix)) {
             slot.header.name = localization->str(LSTR_QUICKSAVE);
@@ -108,7 +116,7 @@ static std::vector<SavegameSlot> loadMenuSlots() {
 static std::vector<SavegameSlot> saveMenuSlots() {
     std::vector<SavegameSlot> result = loadMenuSlots();
     std::erase_if(result, [](const SavegameSlot &slot) {
-        return ascii::noCaseEquals(slot.fileName, autosaveFileName) ||
+        return isAutosaveFile(slot.fileName) ||
                ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix);
     });
     result.insert(result.begin(), SavegameSlot()); // New save slot goes first.
@@ -162,8 +170,12 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
         const SavegameSlot &slot = selectedSlot();
         Recti titleRect(frameRect.x + 240, (frameRect.y - assets->pFontSmallnum->GetHeight()) + 157,
                         220, assets->pFontSmallnum->GetHeight());
-        if (slot.thumbnail)
-            render->DrawQuad2D(slot.thumbnail, {frameRect.x + 276, frameRect.y + 171});
+        if (slot.thumbnail) {
+            Pointi thumbPos = engine->resources()->isMm6()
+                ? Pointi(frameRect.x + 274, frameRect.y + 160)
+                : Pointi(frameRect.x + 276, frameRect.y + 171);
+            render->DrawQuad2D(slot.thumbnail, thumbPos);
+        }
 
         // Draw map name
         GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
@@ -233,10 +245,12 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
 }
 
 GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, render->GetRenderDimensions()) {
+    bool isMm6 = engine->resources()->isMm6();
+
     saveload_ui_loadsave = assets->getIcon("loadsave");
     saveload_ui_save_up = assets->getIcon("save_up");
-    saveload_ui_saveu = assets->getIcon("LS_saveU");
-    saveload_ui_x_u = assets->getIcon("x_u");
+    saveload_ui_saveu = isMm6 ? nullptr : assets->getIcon("LS_saveU");
+    saveload_ui_x_u = isMm6 ? nullptr : assets->getIcon("x_u");
 
     _slots = saveMenuSlots(); // New save slot is shown first.
 
@@ -245,7 +259,7 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
     preselectSlot(engine->_lastLoadedSaveFileName);
 
     saveload_ui_x_d = assets->getIcon("x_d");
-    saveload_ui_ls_saved = assets->getIcon("LS_saveD");
+    saveload_ui_ls_saved = assets->getIcon(isMm6 ? "check_p" : "LS_saveD");
     ui_ar_up_dn = assets->getIcon("ar_up_dn");
     ui_ar_dn_dn = assets->getIcon("ar_dn_dn");
 
@@ -259,8 +273,13 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
     CreateButton("SaveMenu_Slot5", {21, 298}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 5);
     CreateButton("SaveMenu_Slot6", {21, 318}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
 
-    pBtnLoadSlot = CreateButton("SaveMenu_Save", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
-    pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    if (isMm6) {
+        pBtnLoadSlot = CreateButton("SaveMenu_Save", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnCancel = CreateButton({375, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    } else {
+        pBtnLoadSlot = CreateButton("SaveMenu_Save", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    }
     pBtnArrowUp = CreateButton({215, 199}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
     pBtnDownArrow = CreateButton({215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
 
@@ -270,9 +289,11 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
 void GUIWindow_Save::Update() {
     if (GetCurrentMenuID() != MENU_SAVELOAD && GetCurrentMenuID() != MENU_LoadingProcInMainMenu) {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
-        render->DrawQuad2D(saveload_ui_saveu, {241, 302});
+        if (saveload_ui_saveu)
+            render->DrawQuad2D(saveload_ui_saveu, {241, 302});
         render->DrawQuad2D(saveload_ui_save_up, {18, 139});
-        render->DrawQuad2D(saveload_ui_x_u, {351, 302});
+        if (saveload_ui_x_u)
+            render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
     drawSaveLoad();
 }
@@ -293,11 +314,12 @@ void GUIWindow_Save::slotClicked(int slotIndex, bool isDoubleClick) {
 
 GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0, 0}, {0, 0}) {
     current_screen_type = SCREEN_LOADGAME;
+    bool isMm6 = engine->resources()->isMm6();
 
     saveload_ui_loadsave = assets->getIcon("loadsave");
     saveload_ui_load_up = assets->getIcon("load_up");
-    saveload_ui_loadu = assets->getIcon("LS_loadU");
-    saveload_ui_x_u = assets->getIcon("x_u");
+    saveload_ui_loadu = isMm6 ? nullptr : assets->getIcon("LS_loadU");
+    saveload_ui_x_u = isMm6 ? nullptr : assets->getIcon("x_u");
 
     main_menu_background = nullptr;
     if (!ingame) {
@@ -305,9 +327,11 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
         render->DrawQuad2D(main_menu_background, {0, 0});
     } else {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
-        render->DrawQuad2D(saveload_ui_loadu, {241, 302});
+        if (saveload_ui_loadu)
+            render->DrawQuad2D(saveload_ui_loadu, {241, 302});
         render->DrawQuad2D(saveload_ui_load_up, {18, 139});
-        render->DrawQuad2D(saveload_ui_x_u, {351, 302});
+        if (saveload_ui_x_u)
+            render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
 
     this->frameRect = Recti(saveload_dlg_xs[ingame ? 1 : 0], saveload_dlg_ys[ingame ? 1 : 0],
@@ -322,7 +346,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     preselectSlot(engine->_lastLoadedSaveFileName);
 
     saveload_ui_x_d = assets->getIcon("x_d");
-    saveload_ui_ls_saved = assets->getIcon("LS_loadD");
+    saveload_ui_ls_saved = assets->getIcon(isMm6 ? "check_p" : "LS_loadD");
     ui_ar_up_dn = assets->getIcon("AR_UP_DN");
     ui_ar_dn_dn = assets->getIcon("AR_DN_DN");
 
@@ -336,8 +360,13 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     CreateButton("LoadMenu_Slot5", {21, 303}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 5);
     CreateButton("LoadMenu_Slot6", {21, 324}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
 
-    pBtnLoadSlot = CreateButton("LoadMenu_Load", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
-    pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    if (isMm6) {
+        pBtnLoadSlot = CreateButton("LoadMenu_Load", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnCancel = CreateButton({375, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    } else {
+        pBtnLoadSlot = CreateButton("LoadMenu_Load", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    }
     pBtnArrowUp = CreateButton({215, 199}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
     pBtnDownArrow = CreateButton({215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
 
@@ -349,9 +378,11 @@ void GUIWindow_Load::Update() {
         render->DrawQuad2D(main_menu_background, {0, 0});
     if (GetCurrentMenuID() != MENU_SAVELOAD && GetCurrentMenuID() != MENU_LoadingProcInMainMenu) {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
-        render->DrawQuad2D(saveload_ui_loadu, {241, 302});
+        if (saveload_ui_loadu)
+            render->DrawQuad2D(saveload_ui_loadu, {241, 302});
         render->DrawQuad2D(saveload_ui_load_up, {18, 139});
-        render->DrawQuad2D(saveload_ui_x_u, {351, 302});
+        if (saveload_ui_x_u)
+            render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
     drawSaveLoad();
 }
@@ -368,7 +399,11 @@ void GUIWindow_Load::slotClicked(int slotIndex, bool isDoubleClick) {
 }
 
 void GUIWindow_Load::loadButtonPressed() {
-    new OnSaveLoad({ frameRect.x + 241, frameRect.y + 302 }, { 61, 28 }, pBtnLoadSlot);
+    if (engine->resources()->isMm6()) {
+        new OnSaveLoad({ frameRect.x + 275, frameRect.y + 305 }, { 64, 32 }, pBtnLoadSlot);
+    } else {
+        new OnSaveLoad({ frameRect.x + 241, frameRect.y + 302 }, { 61, 28 }, pBtnLoadSlot);
+    }
 }
 
 void GUIWindow_Load::downArrowPressed() {
@@ -382,7 +417,11 @@ void GUIWindow_Load::upArrowPressed() {
 }
 
 void GUIWindow_Load::cancelButtonPressed() {
-    new OnCancel3({ frameRect.x + 350, frameRect.y + 302 }, { 61, 28 }, pBtnCancel);
+    if (engine->resources()->isMm6()) {
+        new OnCancel3({ frameRect.x + 375, frameRect.y + 305 }, { 64, 32 }, pBtnCancel);
+    } else {
+        new OnCancel3({ frameRect.x + 350, frameRect.y + 302 }, { 61, 28 }, pBtnCancel);
+    }
 }
 
 void GUIWindow_Load::quickLoad() {

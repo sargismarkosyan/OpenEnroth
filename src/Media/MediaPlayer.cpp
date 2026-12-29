@@ -80,6 +80,34 @@ class AVStreamWrapper {
 
     virtual bool open(AVFormatContext *format_ctx) = 0;
 
+    bool openStreamIndex(AVFormatContext *format_ctx, int index) {
+        if (index < 0 || static_cast<unsigned>(index) >= format_ctx->nb_streams) {
+            close();
+            return false;
+        }
+        stream_idx = index;
+        stream = format_ctx->streams[stream_idx];
+        dec = avcodec_find_decoder(stream->codecpar->codec_id);
+        if (dec == nullptr) {
+            close();
+            return false;
+        }
+        dec_ctx = avcodec_alloc_context3(dec);
+        if (dec_ctx == nullptr) {
+            close();
+            return false;
+        }
+        if (avcodec_parameters_to_context(dec_ctx, stream->codecpar) < 0) {
+            close();
+            return false;
+        }
+        if (avcodec_open2(dec_ctx, dec, nullptr) < 0) {
+            close();
+            return false;
+        }
+        return true;
+    }
+
     virtual bool open(AVFormatContext *format_ctx, AVMediaType type_) {
         stream_idx = av_find_best_stream(format_ctx, type_, -1, -1, &dec, 0);
         if (stream_idx < 0) {
@@ -132,7 +160,16 @@ class AVAudioStream : public AVStreamWrapper {
     virtual bool open(AVFormatContext *format_ctx) override {
         if (!AVStreamWrapper::open(format_ctx, AVMEDIA_TYPE_AUDIO))
             return false;
+        return initConverter();
+    }
 
+    bool openIndex(AVFormatContext *format_ctx, int index) {
+        if (!AVStreamWrapper::openStreamIndex(format_ctx, index))
+            return false;
+        return initConverter();
+    }
+
+    bool initConverter() {
         AVChannelLayout stereoLayout = {};
         av_channel_layout_default(&stereoLayout, 2);
 
@@ -343,10 +380,18 @@ class Movie : public IMovie {
 
         if (audio_data_in_device)
             provider->DeleteStreamingTrack(&audio_data_in_device);
+        for (auto *&track : extra_audio_tracks) {
+            if (track)
+                provider->DeleteStreamingTrack(&track);
+        }
+        extra_audio_tracks.clear();
     }
 
     inline void ReleaseAVCodec() {
         audio.close();
+        for (auto &stream : extra_audio)
+            stream->close();
+        extra_audio.clear();
         video.close();
 
         if (format_ctx) {
@@ -386,8 +431,24 @@ class Movie : public IMovie {
         width = video.width;
         height = video.height;
 
-        if (audio.stream_idx >= 0)
+        if (audio.stream_idx >= 0) {
             audio_data_in_device = provider->CreateStreamingTrack16(2, audio.dec_ctx->sample_rate, 2);
+
+            // MM6 Smacker videos (such as MM6Intro) store music and voices in separate audio streams.
+            // Open any additional audio streams so OpenAL mixes them simultaneously.
+            for (unsigned i = 0; i < format_ctx->nb_streams; ++i) {
+                if (static_cast<int>(i) == audio.stream_idx)
+                    continue;
+                if (format_ctx->streams[i]->codecpar->codec_type != AVMEDIA_TYPE_AUDIO)
+                    continue;
+                auto extra = std::make_unique<AVAudioStream>();
+                if (extra->openIndex(format_ctx, static_cast<int>(i))) {
+                    auto *track = provider->CreateStreamingTrack16(2, extra->dec_ctx->sample_rate, 2);
+                    extra_audio.push_back(std::move(extra));
+                    extra_audio_tracks.push_back(track);
+                }
+            }
+        }
 
         return true;
     }
@@ -442,6 +503,15 @@ class Movie : public IMovie {
               // Decode video frame
               // video packet - decode & maybe show
               video.decode_frame(avpacket);
+            } else {
+                for (size_t i = 0; i < extra_audio.size(); ++i) {
+                    if (avpacket->stream_index == extra_audio[i]->stream_idx) {
+                        Blob buffer = extra_audio[i]->decode_frame(avpacket);
+                        if (buffer)
+                            provider->Stream16(extra_audio_tracks[i], buffer.size() / 2, buffer.data());
+                        break;
+                    }
+                }
             }
         } while (avpacket->stream_index != video.stream_idx ||
                  avpacket->pts <= desired_frame_number);
@@ -684,6 +754,8 @@ class Movie : public IMovie {
 
     AVAudioStream audio;
     OpenALSoundProvider::StreamingTrackBuffer *audio_data_in_device;
+    std::vector<std::unique_ptr<AVAudioStream>> extra_audio;
+    std::vector<OpenALSoundProvider::StreamingTrackBuffer *> extra_audio_tracks;
 
     AVVideoStream video;
     int last_resampled_frame_num;
@@ -707,8 +779,13 @@ class Movie : public IMovie {
 };
 
 void MPlayer::Initialize() {
-    if (engine->resources()->isMm6())
-        return; // TODO(sargism): MM6 movies are in anims1.vid and anims2.vid.
+    if (engine->resources()->isMm6()) {
+        if (dfs->exists("anims/anims1.vid"))
+            might_list.open(dfs->read("anims/anims1.vid"));
+        if (dfs->exists("anims/anims2.vid"))
+            magic_list.open(dfs->read("anims/anims2.vid"));
+        return;
+    }
 
     might_list.open(dfs->read("anims/might7.vid"));
     magic_list.open(dfs->read("anims/magic7.vid"));
@@ -880,6 +957,8 @@ Blob MPlayer::LoadMovie(std::string_view video_name) {
     std::string pVideoNameSmk = fmt::format("{}.smk", video_name);
 
     if (might_list.isOpen()) {
+        if (might_list.exists(video_name))
+            return might_list.read(video_name);
         if (might_list.exists(pVideoNameBik))
             return might_list.read(pVideoNameBik);
         if (might_list.exists(pVideoNameSmk))
@@ -887,6 +966,8 @@ Blob MPlayer::LoadMovie(std::string_view video_name) {
     }
 
     if (magic_list.isOpen()) {
+        if (magic_list.exists(video_name))
+            return magic_list.read(video_name);
         if (magic_list.exists(pVideoNameBik))
             return magic_list.read(pVideoNameBik);
         if (magic_list.exists(pVideoNameSmk))

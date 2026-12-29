@@ -128,5 +128,7 @@ struct OptionsMenuSkin {
     std::shared_ptr<GraphicsImage> uTextureID_AlwaysRun;       // 507CB0
     std::shared_ptr<GraphicsImage> uTextureID_WalkSound;       // 507CB4
     std::shared_ptr<GraphicsImage> uTextureID_ShowDamage;      // 507CB8
+    std::shared_ptr<GraphicsImage> uTextureID_Detail[3];       // MM6: con_low, con_med, con_high
+    std::shared_ptr<GraphicsImage> uTextureID_Checkmark;       // MM6: con_x
 };
 extern OptionsMenuSkin options_menu_skin; // 507C60

@@ -25,6 +25,7 @@ class Game {
     bool loop();
     void processQueuedMessages();
     void gameLoop();
+    void mm6GameLoop();
     void onPressSpace();
 
  private:

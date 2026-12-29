@@ -46,6 +46,9 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
     app->add_flag_callback(
         "-v,--verbose", [&] { result.logLevel = LOG_TRACE; },
         "Set log level to 'trace'.");
+    app->add_flag(
+        "--mm6", result.mm6,
+        fmt::format("Run in MM6 mode using MM6 data. Default data path is taken from '{}' environment variable.", mm6PathOverrideKey));
     app->add_option(
         "--mm6-map", result.mm6Map,
         fmt::format("Walk around in an MM6 map, e.g. 'oute3' for New Sorpigal or 'd01' for Goblinwatch. Game data is then MM6 data, "
@@ -88,8 +91,8 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
     if (result.exitAfterStart && result.subcommand != SUBCOMMAND_GAME)
         throw Exception("--exit-after-start can't be used with a subcommand.");
 
-    if (!result.mm6Map.empty() && result.subcommand != SUBCOMMAND_GAME)
-        throw Exception("--mm6-map can't be used with a subcommand.");
+    if ((result.mm6 || !result.mm6Map.empty()) && result.subcommand != SUBCOMMAND_GAME)
+        throw Exception("--mm6 / --mm6-map can't be used with a subcommand.");
 
     if (result.subcommand == SUBCOMMAND_RETRACE) {
         result.ramFsUserData = true; // No config & no user data if retracing.

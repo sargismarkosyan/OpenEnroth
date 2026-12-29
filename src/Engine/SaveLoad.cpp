@@ -13,6 +13,7 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -228,8 +229,16 @@ SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path,
     return header;
 }
 
+static std::string_view saveFileExtension() {
+    return engine->resources()->isMm6() ? "mm6" : "mm7";
+}
+
+static std::string_view currentAutosaveFileName() {
+    return engine->resources()->isMm6() ? "autosave.mm6" : autosaveFileName;
+}
+
 void autoSave() {
-    saveGame(true, false, fmt::format("saves/{}", autosaveFileName), localization->str(LSTR_AUTOSAVE));
+    saveGame(true, false, fmt::format("saves/{}", currentAutosaveFileName()), localization->str(LSTR_AUTOSAVE));
 }
 
 void doSavegame(std::string fileName, std::string_view title) {
@@ -237,7 +246,7 @@ void doSavegame(std::string fileName, std::string_view title) {
 
     if (fileName.empty()) {
         for (int i = 0;; i++) { // New save, pick the first free numbered name.
-            fileName = fmt::format("save{:03}.mm7", i);
+            fileName = fmt::format("save{:03}.{}", i, saveFileExtension());
             if (!ufs->exists(fmt::format("saves/{}", fileName)))
                 break;
         }
@@ -265,7 +274,7 @@ void saveNewGame() {
     pParty->_viewPitch = 0;
     pParty->_viewYaw = 512;
 
-    saveGame(true, true, fmt::format("saves/{}", autosaveFileName), localization->str(LSTR_AUTOSAVE));
+    saveGame(true, true, fmt::format("saves/{}", currentAutosaveFileName()), localization->str(LSTR_AUTOSAVE));
 }
 
 void quickSaveGame() {
@@ -291,5 +300,5 @@ void quickLoadGame() {
 }
 
 std::string getCurrentQuickSave() {
-    return fmt::format("{}{}.mm7", quickSaveFileNamePrefix, engine->config->gameplay.QuickSavesCount.value());
+    return fmt::format("{}{}.{}", quickSaveFileNamePrefix, engine->config->gameplay.QuickSavesCount.value(), saveFileExtension());
 }

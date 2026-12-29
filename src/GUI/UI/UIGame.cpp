@@ -12,6 +12,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Tables/DecorationTable.h"
@@ -177,26 +178,45 @@ extern std::unordered_map<InputAction, PlatformKey> curr_key_map;
 
 GUIWindow_GameMenu::GUIWindow_GameMenu()
     : GUIWindow(WINDOW_GAME_MENU, {0, 0}, render->GetRenderDimensions()) {
+    bool isMm6 = engine->resources()->isMm6();
     game_ui_menu_options = assets->getIcon("options");
     game_ui_menu_new = assets->getIcon("new1");
     game_ui_menu_load = assets->getIcon("load1");
     game_ui_menu_save = assets->getIcon("save1");
-    game_ui_menu_controls = assets->getIcon("controls1");
+    game_ui_menu_controls = assets->getIcon(isMm6 ? "control1" : "controls1");
     game_ui_menu_resume = assets->getIcon("resume1");
     game_ui_menu_quit = assets->getIcon("quit1");
 
-    pBtn_NewGame = CreateButton("GameMenu_NewGame", {0x13u, 0x9Bu}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_StartNewGame, 0, INPUT_ACTION_NEW_GAME, localization->str(LSTR_NEW_GAME), {game_ui_menu_new});
-    pBtn_SaveGame = CreateButton("GameMenu_SaveGame", {0x13u, 0xD1u}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Game_OpenSaveGameDialog, 0, INPUT_ACTION_SAVE_GAME, localization->str(LSTR_SAVE_GAME), {game_ui_menu_save});
-    pBtn_LoadGame = CreateButton("GameMenu_LoadGame", {19, 263}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Game_OpenLoadGameDialog, 0, INPUT_ACTION_LOAD_GAME, localization->str(LSTR_LOAD_GAME), {game_ui_menu_load});
-    pBtn_GameControls = CreateButton("GameMenu_Controls", {241, 155}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Game_OpenOptionsDialog, 0, INPUT_ACTION_OPEN_OPTIONS, localization->str(LSTR_SOUND_KEYBOARD_GAME_OPTIONS), {game_ui_menu_controls});
-    pBtn_QuitGame = CreateButton("GameMenu_Quit", {241, 209}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Quit, 0, INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT), {game_ui_menu_quit});
-    pBtn_Resume = CreateButton("GameMenu_Resume", {241, 263}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_GameMenu_ReturnToGame, 0, INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME), {game_ui_menu_resume});
+    if (isMm6) {
+        // MM6 Options layout:
+        // Left column:  Resume Game (top), New Game (mid), Save Game (bottom)
+        // Right column: Controls (top),    Load Game (mid), Quit (bottom)
+        pBtn_Resume = CreateButton("GameMenu_Resume", {19, 155}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_GameMenu_ReturnToGame, 0, INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME), {game_ui_menu_resume});
+        pBtn_NewGame = CreateButton("GameMenu_NewGame", {19, 209}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_StartNewGame, 0, INPUT_ACTION_NEW_GAME, localization->str(LSTR_NEW_GAME), {game_ui_menu_new});
+        pBtn_SaveGame = CreateButton("GameMenu_SaveGame", {19, 263}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenSaveGameDialog, 0, INPUT_ACTION_SAVE_GAME, localization->str(LSTR_SAVE_GAME), {game_ui_menu_save});
+        pBtn_GameControls = CreateButton("GameMenu_Controls", {241, 155}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenOptionsDialog, 0, INPUT_ACTION_OPEN_OPTIONS, localization->str(LSTR_SOUND_KEYBOARD_GAME_OPTIONS), {game_ui_menu_controls});
+        pBtn_LoadGame = CreateButton("GameMenu_LoadGame", {241, 209}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenLoadGameDialog, 0, INPUT_ACTION_LOAD_GAME, localization->str(LSTR_LOAD_GAME), {game_ui_menu_load});
+        pBtn_QuitGame = CreateButton("GameMenu_Quit", {241, 263}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Quit, 0, INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT), {game_ui_menu_quit});
+    } else {
+        pBtn_NewGame = CreateButton("GameMenu_NewGame", {0x13u, 0x9Bu}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_StartNewGame, 0, INPUT_ACTION_NEW_GAME, localization->str(LSTR_NEW_GAME), {game_ui_menu_new});
+        pBtn_SaveGame = CreateButton("GameMenu_SaveGame", {0x13u, 0xD1u}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenSaveGameDialog, 0, INPUT_ACTION_SAVE_GAME, localization->str(LSTR_SAVE_GAME), {game_ui_menu_save});
+        pBtn_LoadGame = CreateButton("GameMenu_LoadGame", {19, 263}, {0xD6u, 0x28u}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenLoadGameDialog, 0, INPUT_ACTION_LOAD_GAME, localization->str(LSTR_LOAD_GAME), {game_ui_menu_load});
+        pBtn_GameControls = CreateButton("GameMenu_Controls", {241, 155}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Game_OpenOptionsDialog, 0, INPUT_ACTION_OPEN_OPTIONS, localization->str(LSTR_SOUND_KEYBOARD_GAME_OPTIONS), {game_ui_menu_controls});
+        pBtn_QuitGame = CreateButton("GameMenu_Quit", {241, 209}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Quit, 0, INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT), {game_ui_menu_quit});
+        pBtn_Resume = CreateButton("GameMenu_Resume", {241, 263}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_GameMenu_ReturnToGame, 0, INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME), {game_ui_menu_resume});
+    }
 
     setKeyboardControlGroup(6, false, 0, 0);
 }
@@ -440,6 +460,8 @@ OptionsMenuSkin options_menu_skin; // 507C60
 
 GUIWindow_GameOptions::GUIWindow_GameOptions()
     : GUIWindow(WINDOW_GAME_OPTIONS, {0, 0}, render->GetRenderDimensions()) {
+    bool isMm6 = engine->resources()->isMm6();
+
     options_menu_skin.uTextureID_Background = assets->getIcon("ControlBG");
     options_menu_skin.uTextureID_TurnSpeed[2] = assets->getIcon("con_16x");
     options_menu_skin.uTextureID_TurnSpeed[1] = assets->getIcon("con_32x");
@@ -456,6 +478,49 @@ GUIWindow_GameOptions::GUIWindow_GameOptions()
     options_menu_skin.uTextureID_SoundLevels[7] = assets->getIcon("convol80");
     options_menu_skin.uTextureID_SoundLevels[8] = assets->getIcon("convol90");
     options_menu_skin.uTextureID_SoundLevels[9] = assets->getIcon("convol00");
+
+    if (isMm6) {
+        options_menu_skin.uTextureID_Detail[0] = assets->getIcon("con_low");
+        options_menu_skin.uTextureID_Detail[1] = assets->getIcon("con_med");
+        options_menu_skin.uTextureID_Detail[2] = assets->getIcon("con_high");
+        options_menu_skin.uTextureID_Checkmark = assets->getIcon("con_x");
+
+        // Turn Rate row (y=262)
+        CreateButton({22, 262}, options_menu_skin.uTextureID_TurnSpeed[2]->size(), BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_SetTurnSpeed, 0x80);
+        CreateButton({93, 262}, options_menu_skin.uTextureID_TurnSpeed[1]->size(), BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_SetTurnSpeed, 0x40u);
+        CreateButton({164, 262}, options_menu_skin.uTextureID_TurnSpeed[0]->size(), BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_SetTurnSpeed, 0);
+
+        // Walksound & Show Damage checkboxes
+        CreateButton({21, 293}, {214, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_ToggleWalkSound, 0);
+        CreateButton({21, 312}, {214, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_ToggleShowDamage, 0);
+
+        // Sound / Music / Voice volume sliders
+        pBtn_SliderLeft = CreateButton({243, 161}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeSoundVolume, 4, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowLeft});
+        pBtn_SliderRight = CreateButton({435, 161}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeSoundVolume, 5, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowRight});
+        CreateButton({263, 161}, {172, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeSoundVolume, 0);
+
+        pBtn_SliderLeft = CreateButton({243, 212}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeMusicVolume, 4, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowLeft});
+        pBtn_SliderRight = CreateButton({435, 212}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeMusicVolume, 5, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowRight});
+        CreateButton({263, 212}, {172, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeMusicVolume, 0);
+
+        pBtn_SliderLeft = CreateButton({243, 262}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeVoiceVolume, 4, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowLeft});
+        pBtn_SliderRight = CreateButton({435, 262}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeVoiceVolume, 5, INPUT_ACTION_INVALID, "",
+            {options_menu_skin.uTextureID_ArrowRight});
+        CreateButton({263, 262}, {172, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeVoiceVolume, 0);
+
+        // Resume Game button
+        CreateButton({258, 290}, {200, 43}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_RETURN_TO_GAME));
+        return;
+    }
+
     options_menu_skin.uTextureID_FlipOnExit = assets->getIcon("option04");
     options_menu_skin.uTextureID_AlwaysRun = assets->getIcon("option03");
     options_menu_skin.uTextureID_ShowDamage = assets->getIcon("option02");
@@ -503,6 +568,36 @@ GUIWindow_GameOptions::GUIWindow_GameOptions()
 void GUIWindow_GameOptions::Update() {
     render->DrawQuad2D(game_ui_menu_options, {8, 8});
     render->DrawQuad2D(options_menu_skin.uTextureID_Background, {8, 132});
+
+    if (engine->resources()->isMm6()) {
+        // Graphics detail highlight (default High)
+        render->DrawQuad2D(options_menu_skin.uTextureID_Detail[2], {170, 211});
+
+        switch ((int) engine->config->settings.TurnSpeed.value()) {
+            case 64:
+                render->DrawQuad2D(options_menu_skin.uTextureID_TurnSpeed[1], {96, 262});
+                break;
+            case 128:
+                render->DrawQuad2D(options_menu_skin.uTextureID_TurnSpeed[2], {22, 262});
+                break;
+            default:
+                render->DrawQuad2D(options_menu_skin.uTextureID_TurnSpeed[0], {170, 262});
+                break;
+        }
+
+        if (engine->config->settings.WalkSound.value())
+            render->DrawQuad2D(options_menu_skin.uTextureID_Checkmark, {21, 293});
+        if (engine->config->settings.ShowHits.value())
+            render->DrawQuad2D(options_menu_skin.uTextureID_Checkmark, {21, 312});
+
+        render->DrawQuad2D(options_menu_skin.uTextureID_SoundLevels[engine->config->settings.SoundLevel.value()],
+            {265 + 17 * engine->config->settings.SoundLevel.value(), 161});
+        render->DrawQuad2D(options_menu_skin.uTextureID_SoundLevels[engine->config->settings.MusicLevel.value()],
+            {265 + 17 * engine->config->settings.MusicLevel.value(), 212});
+        render->DrawQuad2D(options_menu_skin.uTextureID_SoundLevels[engine->config->settings.VoiceLevel.value()],
+            {265 + 17 * engine->config->settings.VoiceLevel.value(), 262});
+        return;
+    }
 
     switch ((int) engine->config->settings.TurnSpeed.value()) {
         case 64:

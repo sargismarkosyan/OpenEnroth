@@ -6,8 +6,16 @@
 
 class GraphicsImage;
 
+enum class Mm6NewGameSegueChoice {
+    SEGUE_BACK,
+    SEGUE_CREATE_PARTY,
+    SEGUE_QUICK_START,
+};
+
 bool PlayerCreation_Choose4Skills();
 bool PartyCreationUI_Loop();
+void initMm6DefaultParty();
+Mm6NewGameSegueChoice Mm6NewGameSegueLoop();
 
 class GUIWindow_PartyCreation : public GUIWindow {
  public:

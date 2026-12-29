@@ -409,8 +409,27 @@ bool GUIWindow::Contains(unsigned int x, unsigned int y) {
 }
 
 void GUIWindow::InitializeGUI() {
-    if (!engine->resources()->isMm6()) // TODO(sargism): MM6 has other UI images.
+    if (engine->resources()->isMm6()) {
+        extern void set_default_ui_skin_colors();
+        set_default_ui_skin_colors();
+        uGameUIFontMain = colorTable.White;
+        uGameUIFontShadow = colorTable.Black;
+
+        parchment = assets->getIcon("parchment");
+        messagebox_corner_y = assets->getIcon("cornr_LL");
+        messagebox_corner_w = assets->getIcon("cornr_LR");
+        messagebox_corner_x = assets->getIcon("cornr_UL");
+        messagebox_corner_z = assets->getIcon("cornr_UR");
+        messagebox_border_bottom = assets->getIcon("edge_btm");
+        messagebox_border_left = assets->getIcon("edge_lf");
+        messagebox_border_right = assets->getIcon("edge_rt");
+        messagebox_border_top = assets->getIcon("edge_top");
+        _591428_endcap = assets->getIcon("endcap");
+
+        pPrimaryWindow = std::make_unique<GUIWindow>(WINDOW_GAME_UI, Pointi{0, 0}, render->GetRenderDimensions());
+    } else {
         SetUserInterface(PartyAlignment::PartyAlignment_Neutral);
+    }
     MainMenuUI_LoadFontsAndSomeStuff();
 }
 
@@ -564,6 +583,9 @@ void GUI_UpdateWindows() {
 
 //----- (004226EF) --------------------------------------------------------
 void SetUserInterface(PartyAlignment align) {
+    if (engine->resources()->isMm6())
+        return;
+
     // TODO(captainurist): function-local static, the applied alignment should live next to the UI skin it caches.
     static std::optional<PartyAlignment> intAlign;
     if (intAlign == align) return;
