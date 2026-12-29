@@ -22,6 +22,8 @@
     "hwtrdrxsw": "zero"
   },
   "icons": {
+    "border5": "zero",
+    "border6": "zero",
     "arrowl1": "#000000",
     "arrowl10": "#000000",
     "arrowl11": "#000000",

@@ -110,6 +110,9 @@ void GameStarter::initialize() {
 
     if (isMm6Options(_options)) {
         _config->graphics.GenerateTiles.setValue(false); // Transitions are generated from MM7 tiles.
+        // MM6 renders textures and sprite palettes at native saturation/lightness rather than MM7's 0.65/1.10 wash.
+        _config->graphics.Saturation.setValue(1.0f);
+        _config->graphics.Lightness.setValue(1.0f);
     }
 
     // Finish logger init now that we have user fs and know the desired log level.

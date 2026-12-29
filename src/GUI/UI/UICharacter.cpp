@@ -354,13 +354,24 @@ void GUIWindow_CharacterRecord::ShowAwardsTab() {
 
 void GUIWindow_CharacterRecord::ToggleRingsOverlay() {
     bRingsShownInCharScreen ^= 1;
-    if (engine->resources()->isMm6()) // The button stays where it is.
-        return;
 
     int x, y, w, h;
     pCharacterScreen_DetalizBtn->Release();
     pCharacterScreen_DollBtn->Release();
-    if (bRingsShownInCharScreen) {
+    if (engine->resources()->isMm6()) {
+        if (bRingsShownInCharScreen) {
+            // guy_up is 64x32; keep it inside the paperdoll right pillar (x=481..626).
+            x = 558;
+            y = 300;
+            w = 64;
+            h = 32;
+        } else {
+            x = 600;
+            y = 300;
+            w = 30;
+            h = 30;
+        }
+    } else if (bRingsShownInCharScreen) {
         h = ui_exit_cancel_button_background->height();
         w = ui_exit_cancel_button_background->width();
         y = 445;

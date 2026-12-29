@@ -3,8 +3,10 @@
 #include <string>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/mm7_data.h"
 
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -25,13 +27,15 @@ void StatusBar::draw() {
     render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
     const std::string &status = get();
+    int textY = engine->resources()->isMm6() ? 355 : 357;
     if (status.length() > 0)
-        GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, status) + 11, 357}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
+        GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, status) + 11, textY}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
 }
 
 void StatusBar::drawForced(std::string_view str, Color color) {
     render->DrawQuad2D(game_ui_statusbar, {0, 352});
-    GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, str) + 11, 357}, color, str, pPrimaryWindow->frameRect);
+    int textY = engine->resources()->isMm6() ? 355 : 357;
+    GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, str) + 11, textY}, color, str, pPrimaryWindow->frameRect);
 }
 
 void StatusBar::update() {
