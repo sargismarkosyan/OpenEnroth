@@ -513,18 +513,17 @@ bool enterHouse(HouseId uHouseID) {
     if (houseNpcs.size() == 1)
         currentHouseNpc = 0;
     pMediaPlayer->OpenHouseMovie(houseRoom(uCurrentHouse_Animation).video_name);
-    if (isMm6) {
-        // TODO(sargism): Members only in guilds, no greeting if there is nowhere to travel.
-    } else if (isMagicGuild(uHouseID)) {
+    HouseType type = houseTable[uHouseID].uType;
+    if (isMm6 ? type >= HOUSE_TYPE_FIRE_GUILD && type <= HOUSE_TYPE_MERCENARY_GUILD || type == HOUSE_TYPE_SHADOW_GUILD : isMagicGuild(uHouseID)) {
         // TODO(pskelton): check this behaviour
         if (!pParty->hasActiveCharacter()) // avoid nzi
             pParty->setActiveToFirstCanAct();
 
-        if (!pParty->activeCharacter()._achievedAwardsBits[membershipAwardForGuild(uHouseID)]) {
+        if (!isGuildMember(pParty->activeCharacter(), uHouseID)) {
             playHouseSound(uHouseID, HOUSE_SOUND_MAGIC_GUILD_MEMBERS_ONLY);
             return true;
         }
-    } else if ((isStable(uHouseID) || isBoat(uHouseID)) && !isTravelAvailable(uHouseID)) {
+    } else if ((type == HOUSE_TYPE_STABLE || type == HOUSE_TYPE_BOAT) && !isTravelAvailable(uHouseID)) {
         return true;
     }
     playHouseSound(uHouseID, HOUSE_SOUND_GENERAL_GREETING);
@@ -748,7 +747,7 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    if (engine->resources()->isMm6()) { // TODO(sargism): Guilds, travel, town halls.
+    if (engine->resources()->isMm6()) { // TODO(sargism): Jail.
         switch (houseTable[houseId].uType) {
           case HOUSE_TYPE_WEAPON_SHOP:
           case HOUSE_TYPE_ARMOR_SHOP:
@@ -767,6 +766,25 @@ void createHouseUI(HouseId houseId) {
             break;
           case HOUSE_TYPE_BANK:
             window_SpeakInHouse = std::make_unique<GUIWindow_Bank>(houseId);
+            break;
+          case HOUSE_TYPE_STABLE:
+          case HOUSE_TYPE_BOAT:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Transport>(houseId);
+            break;
+          case HOUSE_TYPE_FIRE_GUILD:
+          case HOUSE_TYPE_AIR_GUILD:
+          case HOUSE_TYPE_WATER_GUILD:
+          case HOUSE_TYPE_EARTH_GUILD:
+          case HOUSE_TYPE_SPIRIT_GUILD:
+          case HOUSE_TYPE_MIND_GUILD:
+          case HOUSE_TYPE_BODY_GUILD:
+          case HOUSE_TYPE_LIGHT_GUILD:
+          case HOUSE_TYPE_DARK_GUILD:
+          case HOUSE_TYPE_ELEMENTAL_GUILD:
+          case HOUSE_TYPE_SELF_GUILD:
+          case HOUSE_TYPE_MERCENARY_GUILD:
+          case HOUSE_TYPE_SHADOW_GUILD:
+            window_SpeakInHouse = std::make_unique<GUIWindow_MagicGuild>(houseId);
             break;
           default:
             window_SpeakInHouse = std::make_unique<GUIWindow_House>(houseId);
@@ -1186,6 +1204,7 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
         return;
 
     bool haveLearnableSkills = false;
+    int optionsOffset = 18;
     std::vector<std::string> optionsText;
     int cost = PriceCalculator::skillLearningCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
     int buttonsLimit = pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton;
@@ -1214,9 +1233,11 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
     } else {
         std::string skill_price_label = localization->format(LSTR_SKILL_COST_LU, cost);
         DrawTitleText(assets->pFontArrus.get(), 0, 146, colorTable.White, skill_price_label, 3, dialogue);
+        if (engine->resources()->isMm6()) // The price takes two lines in Russian.
+            optionsOffset = 146 + assets->pFontArrus->CalcTextHeight(skill_price_label, dialogue.w, 0) - SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
     }
 
-    drawOptions(optionsText, selectColor, 18);
+    drawOptions(optionsText, selectColor, optionsOffset);
 }
 
 void GUIWindow_House::learnSelectedSkill(Skill skill) {

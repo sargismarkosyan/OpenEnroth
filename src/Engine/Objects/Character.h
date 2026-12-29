@@ -458,6 +458,11 @@ bool isBodyTypeInParty(BodyType bodyType);
 int CharacterCreation_GetUnspentAttributePointCount();
 
 /**
+ * Replaces the skill masteries of MM7 classes in `skillMaxMasteryPerClass` with what MM6 classes can learn.
+ */
+void initializeSkillMasteriesMm6();
+
+/**
  * @offset 0x49387A
  */
 int cycleCharacter(bool backwards);

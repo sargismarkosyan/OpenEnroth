@@ -2,6 +2,8 @@
 
 #include <string>
 #include <array>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "GUI/UI/UIStatusBar.h"
@@ -17,7 +19,9 @@
 #include "Engine/PriceCalculator.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Objects/NPC.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -33,6 +37,7 @@ struct TransportInfo {
     Vec3f arrivalPos;
     int arrival_view_yaw;
     QuestBit uQuestBit; // quest bit required to set for this travel option to be enabled; otherwise 0
+    std::optional<LstrId> destinationNameMm6;
 };
 
 // 004F09B0
@@ -98,6 +103,94 @@ static constexpr IndexedArray<std::array<int, 4>, HOUSE_FIRST_TRANSPORT, HOUSE_L
     {HOUSE_73,                      { 255, 255, 255, 255 }}
 };
 
+static constexpr std::array<TransportInfo, 36> transportScheduleMm6 = {{ // MM6.exe 0x4C3F20.
+    { static_cast<MapId>(12), {1, 0, 1, 0, 1, 0, 0}, 2, {14317, 2696, 96}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(545) },
+    { static_cast<MapId>(15), {1, 0, 1, 0, 1, 0, 0}, 2, {-10464, -9386, 161}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(546) },
+    { static_cast<MapId>(8), {0, 1, 0, 0, 0, 1, 0}, 4, {5010, 13225, 161}, 1536, static_cast<QuestBit>(178), static_cast<LstrId>(547) },
+    { static_cast<MapId>(52), {0, 0, 0, 0, 0, 0, 1}, 1, {3833, 2913, 193}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(548) },
+    { static_cast<MapId>(5), {1, 0, 0, 1, 0, 0, 0}, 3, {-14595, 14450, 97}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(549) },
+    { static_cast<MapId>(4), {0, 1, 0, 0, 1, 0, 0}, 3, {5627, -18515, 256}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(550) },
+    { static_cast<MapId>(7), {0, 0, 1, 0, 0, 1, 0}, 3, {-4444, 14865, 97}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(551) },
+    { static_cast<MapId>(10), {1, 0, 0, 1, 0, 0, 0}, 4, {7293, -6558, 225}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(552) },
+    { static_cast<MapId>(12), {0, 1, 0, 0, 1, 0, 0}, 4, {14317, 2696, 96}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(545) },
+    { static_cast<MapId>(9), {0, 0, 1, 0, 0, 1, 0}, 5, {-18439, 8569, 256}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(553) },
+    { static_cast<MapId>(8), {1, 0, 0, 0, 1, 0, 0}, 5, {5010, 13225, 161}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(8), {1, 0, 0, 0, 1, 0, 0}, 4, {5010, 13225, 161}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(8), {1, 0, 0, 1, 0, 0, 0}, 3, {5010, 13225, 161}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(8), {0, 0, 1, 0, 0, 1, 0}, 3, {5010, 13225, 161}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(8), {0, 1, 0, 0, 1, 0, 0}, 3, {5010, 13225, 161}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(14), {0, 1, 0, 1, 0, 1, 0}, 3, {-4225, -14604, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(554) },
+    { static_cast<MapId>(15), {0, 1, 0, 1, 0, 1, 0}, 2, {1536, -10212, 161}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(546) },
+    { static_cast<MapId>(14), {1, 0, 1, 0, 1, 0, 0}, 2, {-4225, -14604, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(554) },
+    { static_cast<MapId>(11), {0, 1, 0, 0, 1, 0, 0}, 3, {6923, 11118, 161}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(158) },
+    { static_cast<MapId>(15), {0, 0, 0, 0, 0, 0, 1}, 2, {19889, -17320, 1}, 768, static_cast<QuestBit>(168), static_cast<LstrId>(556) },
+    { static_cast<MapId>(15), {0, 0, 0, 0, 0, 0, 1}, 14, {15953, 13520, 1}, 1544, static_cast<QuestBit>(168), static_cast<LstrId>(556) },
+    { static_cast<MapId>(3), {1, 1, 1, 1, 1, 1, 1}, 21, {-18486, -20342, 1}, 256, static_cast<QuestBit>(168), static_cast<LstrId>(557) },
+    { static_cast<MapId>(12), {1, 0, 1, 0, 1, 0, 0}, 2, {21141, 8191, 192}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(545) },
+    { static_cast<MapId>(10), {1, 0, 0, 1, 0, 0, 0}, 3, {4515, -11489, 177}, 0, static_cast<QuestBit>(179), static_cast<LstrId>(552) },
+    { static_cast<MapId>(11), {0, 1, 0, 1, 0, 1, 0}, 2, {6923, 11118, 161}, 512, static_cast<QuestBit>(0), static_cast<LstrId>(158) },
+    { static_cast<MapId>(14), {1, 0, 0, 1, 0, 1, 0}, 3, {-4225, -14604, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(554) },
+    { static_cast<MapId>(8), {0, 1, 0, 0, 1, 0, 0}, 3, {14745, 12793, 177}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(547) },
+    { static_cast<MapId>(13), {0, 0, 1, 0, 0, 0, 0}, 1, {6399, 8992, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(559) },
+    { static_cast<MapId>(14), {1, 0, 0, 1, 0, 0, 0}, 4, {-4225, -14604, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(554) },
+    { static_cast<MapId>(10), {0, 1, 0, 1, 0, 0, 0}, 3, {4515, -11489, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(552) },
+    { static_cast<MapId>(12), {0, 0, 1, 0, 0, 0, 0}, 5, {21141, 8191, 192}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(545) },
+    { static_cast<MapId>(13), {0, 0, 0, 1, 0, 0, 0}, 2, {-1726, -4024, 177}, 1536, static_cast<QuestBit>(0), static_cast<LstrId>(560) },
+    { static_cast<MapId>(13), {0, 0, 0, 0, 0, 1, 0}, 1, {6399, 8992, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(559) },
+    { static_cast<MapId>(10), {1, 0, 0, 0, 0, 0, 0}, 2, {4515, -11489, 177}, 0, static_cast<QuestBit>(0), static_cast<LstrId>(552) },
+    { static_cast<MapId>(11), {1, 0, 1, 0, 0, 0, 0}, 1, {875, 3945, 161}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(555) },
+    { static_cast<MapId>(12), {0, 1, 0, 1, 0, 0, 0}, 4, {21141, 8191, 192}, 1024, static_cast<QuestBit>(0), static_cast<LstrId>(545) }
+}};
+
+static constexpr IndexedArray<std::array<int, 4>, static_cast<HouseId>(48), static_cast<HouseId>(68)> transportRoutesMm6 = { // MM6.exe 0x4C43A0.
+    {static_cast<HouseId>(48), {0, 0, 0, 255}},
+    {static_cast<HouseId>(49), {1, 2, 3, 255}},
+    {static_cast<HouseId>(50), {4, 5, 6, 255}},
+    {static_cast<HouseId>(51), {7, 8, 9, 255}},
+    {static_cast<HouseId>(52), {10, 10, 10, 255}},
+    {static_cast<HouseId>(53), {11, 11, 11, 255}},
+    {static_cast<HouseId>(54), {12, 12, 12, 255}},
+    {static_cast<HouseId>(55), {13, 13, 13, 255}},
+    {static_cast<HouseId>(56), {14, 14, 14, 255}},
+    {static_cast<HouseId>(57), {15, 15, 15, 255}},
+    {static_cast<HouseId>(58), {16, 17, 18, 255}},
+    {static_cast<HouseId>(59), {19, 20, 21, 255}},
+    {static_cast<HouseId>(60), {22, 23, 24, 255}},
+    {static_cast<HouseId>(61), {25, 26, 27, 255}},
+    {static_cast<HouseId>(62), {28, 29, 30, 255}},
+    {static_cast<HouseId>(63), {31, 31, 31, 255}},
+    {static_cast<HouseId>(64), {32, 32, 32, 255}},
+    {static_cast<HouseId>(65), {33, 33, 33, 255}},
+    {static_cast<HouseId>(66), {34, 34, 34, 255}},
+    {static_cast<HouseId>(67), {35, 35, 35, 255}},
+    {static_cast<HouseId>(68), {1, 0, 20, 255}}
+};
+
+static constexpr QuestBit QBIT_MM6_FIX_STABLE_PRICES = static_cast<QuestBit>(116);
+static constexpr QuestBit QBIT_MM6_STABLE_PRICES_FIXED = static_cast<QuestBit>(117);
+static constexpr int FIRST_STABLE_VISITED_QBIT_MM6 = 147;
+static constexpr int STABLES_MM6 = 9;
+
+static const TransportInfo &transportInfo(int routeId) {
+    return engine->resources()->isMm6() ? transportScheduleMm6[routeId] : transportSchedule[routeId];
+}
+
+static MapId currentMap() {
+    return engine->resources()->isMm6() ? engine->_mm6MapId : engine->_currentLoadedMapId;
+}
+
+static const std::array<int, 4> &routesFrom(HouseId houseId) {
+    return engine->resources()->isMm6() ? transportRoutesMm6[houseId] : transportRoutes[houseId];
+}
+
+/**
+ * @param stable                        Stable in MM6.
+ * @return                              Quest bit that is set after asking the stable to fix its prices.
+ */
+static QuestBit stableVisitedBit(HouseId stable) {
+    return static_cast<QuestBit>(FIRST_STABLE_VISITED_QBIT_MM6 + std::to_underlying(stable) - 48);
+}
+
 void GUIWindow_Transport::mainDialogue() {
     Recti travel_window = this->frameRect;
     travel_window.x = SIDE_TEXT_BOX_POS_X;
@@ -115,23 +208,29 @@ void GUIWindow_Transport::mainDialogue() {
     int lastsched = 255;
     bool hasActiveRoute = false;
 
-    for (int schedule_id : transportRoutes[houseId()]) {
+    for (int schedule_id : routesFrom(houseId())) {
         bool routeActive = false;
 
         if (schedule_id != 255 && (lastsched != schedule_id)) {
-            assert(schedule_id < transportSchedule.size());
-            routeActive = transportSchedule[schedule_id].pSchedule[pParty->uCurrentDayOfMonth % 7];
+            routeActive = transportInfo(schedule_id).pSchedule[pParty->uCurrentDayOfMonth % 7];
         }
 
         lastsched = schedule_id;
 
-        if (routeActive && (transportSchedule[schedule_id].uQuestBit == QBIT_INVALID || pParty->_questBits[transportSchedule[schedule_id].uQuestBit])) {
+        if (routeActive && (transportInfo(schedule_id).uQuestBit == QBIT_INVALID || pParty->_questBits[transportInfo(schedule_id).uQuestBit])) {
             int travel_time = getTravelTimeTransportDays(schedule_id);
-            optionsText.push_back(localization->format(LSTR_D_DAYS_TO_S, travel_time, pMapTable->pInfos[transportSchedule[schedule_id].uMapInfoID].name));
+            std::optional<LstrId> name = transportInfo(schedule_id).destinationNameMm6;
+            const std::string &destination = name ? localization->str(*name) : pMapTable->pInfos[transportInfo(schedule_id).uMapInfoID].name;
+            optionsText.push_back(localization->format(LSTR_D_DAYS_TO_S, travel_time, destination));
             hasActiveRoute = true;
         } else {
             optionsText.push_back("");
         }
+    }
+
+    if (canFixPrices()) {
+        optionsText.push_back(pNPCTopics[99].pTopic);
+        hasActiveRoute = true;
     }
 
     if (hasActiveRoute) {
@@ -164,18 +263,18 @@ void GUIWindow_Transport::transportDialogue() {
     }
 
     int choice_id = std::to_underlying(_currentDialogue) - std::to_underlying(DIALOGUE_TRANSPORT_SCHEDULE_1);
-    int routeId = transportRoutes[houseId()][choice_id];
-    const TransportInfo *pTravel = &transportSchedule[routeId];
+    int routeId = routesFrom(houseId())[choice_id];
+    const TransportInfo *pTravel = &transportInfo(routeId);
 
     if (pTravel->pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-        if (engine->_currentLoadedMapId != pTravel->uMapInfoID)
+        if (currentMap() != pTravel->uMapInfoID)
             autoSave();
 
         pParty->TakeGold(pPrice);
         playHouseSound(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
 
         SpeechId pSpeech;
-        if (isBoat(houseId())) {
+        if (buildingType() == HOUSE_TYPE_BOAT) {
             pSpeech = SPEECH_TRAVEL_BOAT;
         } else {
             pSpeech = SPEECH_TRAVEL_HORSE;
@@ -183,7 +282,10 @@ void GUIWindow_Transport::transportDialogue() {
 
         pParty->activeCharacter().playReaction(pSpeech);
         _routeId = routeId;
-        _departureTime = platform->tickCount() + houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
+        int64_t delay = houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
+        if (engine->resources()->isMm6())
+            delay = buildingType() == HOUSE_TYPE_BOAT ? 2500 : 1500;
+        _departureTime = platform->tickCount() + delay;
         return;
     }
 
@@ -192,11 +294,11 @@ void GUIWindow_Transport::transportDialogue() {
 }
 
 void GUIWindow_Transport::depart() {
-    const TransportInfo &route = transportSchedule[_routeId];
+    const TransportInfo &route = transportInfo(_routeId);
     _departureTime.reset();
     restAndHeal(Duration::fromDays(getTravelTimeTransportDays(_routeId)));
 
-    if (engine->_currentLoadedMapId != route.uMapInfoID) {
+    if (currentMap() != route.uMapInfoID) {
         engine->_pendingTransition = MapDestination(route.uMapInfoID, PartyPlacement(route.arrivalPos, route.arrival_view_yaw, 0, 0));
         engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
         uGameState = GAME_STATE_CHANGE_LOCATION;
@@ -222,9 +324,15 @@ void GUIWindow_Transport::houseSpecificDialogue() {
       case DIALOGUE_TRANSPORT_SCHEDULE_4:
         transportDialogue();
         break;
+      case DIALOGUE_TRANSPORT_FIX_PRICES:
+        fixPrices();
+        break;
       default:
         break;
     }
+
+    if (!_reply.empty())
+        DrawDialoguePanel(_reply);
 }
 
 void GUIWindow_Transport::updateDialogueOnEscape() {
@@ -234,21 +342,40 @@ void GUIWindow_Transport::updateDialogueOnEscape() {
 }
 
 void GUIWindow_Transport::houseDialogueOptionSelected(DialogueId option) {
+    _reply.clear();
     _currentDialogue = option;
 }
 
 std::vector<DialogueId> GUIWindow_Transport::listDialogueOptions() {
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
+        if (canFixPrices())
+            return {DIALOGUE_TRANSPORT_SCHEDULE_1, DIALOGUE_TRANSPORT_SCHEDULE_2, DIALOGUE_TRANSPORT_SCHEDULE_3, DIALOGUE_TRANSPORT_SCHEDULE_4, DIALOGUE_TRANSPORT_FIX_PRICES};
         return {DIALOGUE_TRANSPORT_SCHEDULE_1, DIALOGUE_TRANSPORT_SCHEDULE_2, DIALOGUE_TRANSPORT_SCHEDULE_3, DIALOGUE_TRANSPORT_SCHEDULE_4};
       default:
         return {};
     }
 }
 
+void GUIWindow_Transport::fixPrices() {
+    pParty->_questBits.set(stableVisitedBit(houseId()));
+    bool allVisited = true;
+    for (int i = 0; i < STABLES_MM6; i++)
+        allVisited &= pParty->_questBits[static_cast<QuestBit>(FIRST_STABLE_VISITED_QBIT_MM6 + i)];
+    if (allVisited)
+        pParty->_questBits.set(QBIT_MM6_STABLE_PRICES_FIXED);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    _reply = pNPCTopics[135].pText;
+}
+
+bool GUIWindow_Transport::canFixPrices() const {
+    return engine->resources()->isMm6() && buildingType() == HOUSE_TYPE_STABLE && pParty->_questBits[QBIT_MM6_FIX_STABLE_PRICES] &&
+        !pParty->_questBits[stableVisitedBit(houseId())];
+}
+
 int GUIWindow_Transport::getTravelTimeTransportDays(int schedule_id) {
-    int travel_time = transportSchedule[schedule_id].uTravelTime;
-    if (isBoat(houseId())) {
+    int travel_time = transportInfo(schedule_id).uTravelTime;
+    if (buildingType() == HOUSE_TYPE_BOAT) {
         if (CheckHiredNPCSpeciality(NPC_PROFESSION_SAILOR))
             travel_time -= 2;
         if (CheckHiredNPCSpeciality(NPC_PROFESSION_NAVIGATOR))
@@ -267,9 +394,12 @@ int GUIWindow_Transport::getTravelTimeTransportDays(int schedule_id) {
 }
 
 bool isTravelAvailable(HouseId houseId) {
-    for (int schedule : transportRoutes[houseId])
-        if (transportSchedule[schedule].pSchedule[pParty->uCurrentDayOfMonth % 7] &&
-            (transportSchedule[schedule].uQuestBit == QBIT_INVALID || pParty->_questBits[transportSchedule[schedule].uQuestBit]))
+    for (int schedule : routesFrom(houseId)) {
+        if (schedule == 255)
+            continue;
+        if (transportInfo(schedule).pSchedule[pParty->uCurrentDayOfMonth % 7] &&
+            (transportInfo(schedule).uQuestBit == QBIT_INVALID || pParty->_questBits[transportInfo(schedule).uQuestBit]))
             return true;
+    }
     return false;
 }

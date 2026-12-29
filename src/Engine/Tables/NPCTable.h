@@ -96,8 +96,8 @@ struct NPCStats {
     void Initialize(ResourceManager *resourceManager);
     void InitializeNPCNames(const Blob &npcNames);
     void InitializeNPCProfs(const Blob &npcProfs);
-    void InitializeNPCText(const Blob &npcText);
-    void InitializeNPCTopics(const Blob &npcTopics);
+    void InitializeNPCText(const Blob &npcText, int headerLines = 1);
+    void InitializeNPCTopics(const Blob &npcTopics, int headerLines = 1);
     void InitializeNPCDist(const Blob &npcDist);
     void InitializeNPCData(const Blob &npcData);
     void InitializeNPCDataMm6(const Blob &npcData);
