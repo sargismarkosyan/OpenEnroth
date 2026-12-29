@@ -20,6 +20,7 @@ uniform float gamma;
 #define num_point_lights 20
 uniform PointLight fspointlights[num_point_lights];
 uniform int numPointLights;
+uniform float maxLight;
 
 uniform sampler2DArray textureArray0;
 uniform sampler2DArray textureArray1;
@@ -50,6 +51,7 @@ void main() {
             result += CalcPointLight(fspointlights[i], fragnorm, vsPos, fragviewdir);
     }
 
+    result = min(result, vec3(maxLight));
     result *= fragcol.rgb;
 
     // stack mobile lights
