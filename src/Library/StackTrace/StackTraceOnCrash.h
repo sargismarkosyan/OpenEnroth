@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 namespace detail {
 bool isRunningUnderRosetta();
 } // namespace detail
@@ -9,6 +11,12 @@ enum class StackTraceSymbolLoading {
     STACK_TRACE_LOAD_SYMBOLS_ON_CRASH,
 };
 using enum StackTraceSymbolLoading;
+
+/**
+ * @param reason                        What killed the process, e.g. a signal and its address.
+ * @param trace                         Stack trace of the crash.
+ */
+using CrashCallback = void(std::string_view reason, std::string_view trace);
 
 /**
  * Installs crash handlers that dump a stack trace to stderr, then let the crash proceed so that the OS still
@@ -42,6 +50,6 @@ class StackTraceOnCrash {
      * @param symbolLoading             When to load the debug info that traces are symbolized with. Loading it all at
      *                                  start is safer, because at crash time the process is already broken.
      */
-    explicit StackTraceOnCrash(void (*callback)() = nullptr,
+    explicit StackTraceOnCrash(CrashCallback *callback = nullptr,
                                StackTraceSymbolLoading symbolLoading = STACK_TRACE_LOAD_SYMBOLS_AT_START);
 };

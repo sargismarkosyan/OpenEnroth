@@ -302,7 +302,10 @@ UNIT_TEST(StackTrace, CrashCallbackRunsAfterTheTrace) {
     EXPECT_EXIT({
         GTEST_FLAG_SET(catch_exceptions, false);
 
-        StackTraceOnCrash handler([] { std::fputs("crash callback ran", stderr); });
+        StackTraceOnCrash handler([](std::string_view reason, std::string_view trace) {
+            if (!reason.empty() && trace.contains("stackTraceCrashingFunction"))
+                std::fputs("crash callback ran", stderr);
+        });
         stackTraceCrashingFunction();
     }, killedBy(SIGSEGV), callbackAfterTrace);
 }

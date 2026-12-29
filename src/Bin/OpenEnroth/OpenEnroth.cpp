@@ -4,9 +4,11 @@
 #include <ranges>
 #include <vector>
 #include <string>
+#include <string_view>
 #include <algorithm>
 #include <chrono>
 
+#include "Application/Startup/CrashReport.h"
 #include "Application/Startup/GameStarter.h"
 
 #include "Engine/Components/Control/EngineController.h"
@@ -103,13 +105,16 @@ static void waitForAnyKey() {
 }
 #endif
 
+static void onCrash(std::string_view reason, std::string_view trace) {
+    writeCrashReport(reason, trace);
+#ifdef _WINDOWS
+    waitForAnyKey();
+#endif
+}
+
 int openEnrothMain(int argc, char **argv) {
     try {
-#ifdef _WINDOWS
-        StackTraceOnCrash st(&waitForAnyKey);
-#else
-        StackTraceOnCrash st;
-#endif
+        StackTraceOnCrash st(&onCrash);
         UnicodeCrt _(argc, argv);
         OpenEnrothOptions options = OpenEnrothOptions::parse(argc, argv);
         if (options.helpPrinted)
