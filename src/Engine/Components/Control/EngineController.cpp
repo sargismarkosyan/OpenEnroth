@@ -18,6 +18,7 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Party.h"
@@ -233,7 +234,7 @@ void EngineController::startNewGame() {
     goToMainMenu();
     pressGuiButton("MainMenu_NewGame");
     tick(2);
-    pressGuiButton("PartyCreation_OK");
+    pressGuiButton(engine->resources()->isMm6() ? "NewGameSegue_QuickStart" : "PartyCreation_OK");
     skipLoadingScreen();
     tick(2);
 }

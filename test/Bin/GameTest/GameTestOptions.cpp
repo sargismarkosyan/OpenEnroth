@@ -22,6 +22,9 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         "--data-path", result.dataPath,
         "Path to game data dir.")->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
     app->add_flag(
+        "--mm6", result.mm6,
+        "Run in MM6 mode, needs MM6 data. Only the tests from the 'Mm6' suite are supposed to pass.")->group(otherOptions);
+    app->add_flag(
         "--headless", result.headless,
         "Run in headless mode.")->group(otherOptions);
     app->add_option(
