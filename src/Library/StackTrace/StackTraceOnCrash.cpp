@@ -39,7 +39,7 @@
 
 #ifdef __ANDROID__
 
-StackTraceOnCrash::StackTraceOnCrash(void (*)(), StackTraceSymbolLoading) {}
+StackTraceOnCrash::StackTraceOnCrash(CrashCallback *, StackTraceSymbolLoading) {}
 
 #else
 
@@ -47,11 +47,13 @@ StackTraceOnCrash::StackTraceOnCrash(void (*)(), StackTraceSymbolLoading) {}
 // inside a handler re-enters it - and one trace is what's actually useful.
 static std::atomic_flag crashHandled = ATOMIC_FLAG_INIT;
 
-static void (*crashCallback)() = nullptr;
+static CrashCallback *crashCallback = nullptr;
+static std::string crashReason;
+static std::string crashTrace;
 
 static void runCrashCallback() {
     if (crashCallback)
-        crashCallback();
+        crashCallback(crashReason, crashTrace);
 }
 
 bool detail::isRunningUnderRosetta() {
@@ -68,11 +70,13 @@ static void printCrashHeader(std::string_view reason) {
     // Flushed on its own because building the trace can hang, and then this is all anyone sees.
     fmt::println(stderr, "\nCrashed because of {}", reason);
     std::fflush(stderr);
+    crashReason = reason;
 }
 
 static void printTrace(std::string_view trace) {
     fmt::println(stderr, "{}", trace);
     std::fflush(stderr);
+    crashTrace = trace;
 }
 
 static void warmUpCpptrace() {
@@ -537,7 +541,7 @@ static void installHandlers() {
 
 #endif // _WINDOWS
 
-StackTraceOnCrash::StackTraceOnCrash(void (*callback)(), StackTraceSymbolLoading symbolLoading) {
+StackTraceOnCrash::StackTraceOnCrash(CrashCallback *callback, StackTraceSymbolLoading symbolLoading) {
     crashCallback = callback;
 
     // Symbols resolve lazily, so the first trace is the one that opens debug info and allocates. Better done

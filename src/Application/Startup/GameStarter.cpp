@@ -56,6 +56,7 @@
 #include "Utility/Exception.h"
 #include "Utility/System/Fs.h"
 
+#include "CrashReport.h"
 #include "PathResolver.h"
 
 constexpr std::string_view configName = "openenroth.ini";
@@ -313,12 +314,7 @@ void GameStarter::migrateSaves() {
 }
 
 void GameStarter::run() {
-    if (!_options.mm6Map.empty()) {
-        _game->runMm6Map(_options.mm6Map, _options.exitAfterStart);
-        return;
-    }
-
-    if (_options.exitAfterStart) {
+    if (_options.exitAfterStart && _options.mm6Map.empty()) {
         if (_options.mm6) {
             _application->component<EngineControlComponent>()->runControlRoutine([] (EngineController *game) {
                 auto snap = [&] (std::string_view name) {
@@ -469,6 +465,11 @@ void GameStarter::run() {
     }
 
     try {
+        if (!_options.mm6Map.empty()) {
+            _game->runMm6Map(_options.mm6Map, _options.exitAfterStart);
+            return;
+        }
+
         _game->run();
 
         _application->component<GameWindowHandler>()->UpdateConfigFromWindow(_config.get());
@@ -477,6 +478,7 @@ void GameStarter::run() {
     } catch (const std::exception &e) {
         // Log the exception so that it goes to all registered loggers.
         MM_CRITICAL("Terminated with exception: {}", e.what());
+        writeCrashReport(fmt::format("exception: {}", e.what()), "");
         throw;
     }
 }

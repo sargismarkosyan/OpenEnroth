@@ -1,12 +1,14 @@
 cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 set(APPLICATION_STARTUP_SOURCES
+        CrashReport.cpp
         PathResolver.cpp
         GameStarter.cpp
         LogStarter.cpp
         FileSystemStarter.cpp)
 
 set(APPLICATION_STARTUP_HEADERS
+        CrashReport.h
         PathResolver.h
         GameStarter.h
         GameStarterOptions.h
@@ -25,6 +27,7 @@ target_link_libraries(application_startup
         engine_graphics
         engine_graphics_renderer
         gui
+        library_buildinfo
         library_config
         library_fsm
         library_platform_null
@@ -32,6 +35,7 @@ target_link_libraries(application_startup
         library_platform_application
         library_environment_implementation
         library_logger
+        library_serialization
         scripting
         utility)
 

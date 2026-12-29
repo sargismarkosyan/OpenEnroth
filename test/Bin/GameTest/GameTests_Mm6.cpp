@@ -14,10 +14,13 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/Startup/CrashReport.h"
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
@@ -993,4 +996,19 @@ MM6_TEST(SpellTrailsFade) {
     EXPECT_GT(particleCount(), 0);
     game.tick(200); // The bolt flies away and its trail burns out.
     EXPECT_EQ(particleCount(), 0);
+}
+
+MM6_TEST(CrashReports) {
+    // Every crash should add a line to the list and leave a report with the place in the game.
+    prepareDrinker();
+    writeCrashReport("first", "#0 0x01 in abort at /usr/lib/system/libsystem_c.dylib\n#1 0x02 in openDoor(int) at /game/OpenEnroth");
+    writeCrashReport("second", "");
+
+    std::string list(ufs->read("crashes/crashes.md").str());
+    EXPECT_TRUE(list.contains("UTC, first in openDoor(int) [crash_")) << list;
+    EXPECT_TRUE(list.contains("UTC, second [crash_")) << list;
+
+    std::string report(ufs->read(Path("crashes") / std::ranges::min(ufs->ls("crashes")).name).str());
+    EXPECT_TRUE(report.contains("Map: oute3.odm")) << report;
+    EXPECT_TRUE(report.contains("Screen: SCREEN_GAME")) << report;
 }
