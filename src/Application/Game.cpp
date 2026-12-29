@@ -252,6 +252,8 @@ bool Game::loop() {
                 continue;
             } else if (uGameState == GAME_STATE_GAME_QUITTING_TO_MAIN_MENU) {
                 break;
+            } else if (uGameState == GAME_FINISHED) {
+                return false;
             }
             assert(false && "Invalid game state");
         } else if (GetCurrentMenuID() == MENU_5 || GetCurrentMenuID() == MENU_LoadingProcInMainMenu) {
