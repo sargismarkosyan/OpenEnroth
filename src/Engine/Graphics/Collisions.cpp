@@ -1202,9 +1202,9 @@ bool hasShorterSolution(const float a, const float b, const float c, const float
         }
     }
 
-    if (alpha2 > 0.0f && alpha2 < curSoln) {
-        *outNewSoln = alpha2;
-        return true; // this new collision is shorter than old
+    if (alpha1 <= 0.0f && alpha2 > 0.0f && alpha1 + alpha2 > 0.0f && curSoln > 0.0f) { // Already overlapping and moving closer.
+        *outNewSoln = 0.0f;
+        return true;
     }
 
     // No valid or better solutions

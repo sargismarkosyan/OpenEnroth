@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <cmath>
 #include <functional>
 #include <initializer_list>
 #include <optional>
@@ -497,4 +498,22 @@ MM6_TEST(ArtifactsInUnopenedChests) {
     goToMap(game, "outd2.odm");
     EXPECT_FALSE(pParty->isArtifactGenerated[ITEM_MM6_ARTIFACT_THOR]);
     EXPECT_TRUE(pParty->isArtifactGenerated[ITEM_MM6_ARTIFACT_CONAN]);
+}
+
+MM6_TEST(JumpIntoShopSign) {
+    // Jumping at the end of the armor shop's sign in New Sorpigal used to put the party inside the sign, where it got stuck.
+    goToMap(game, "oute3.odm");
+    game.runGameRoutine([] { pActors.clear(); });
+    for (int start = -8800; start < -8700; start += 10) {
+        pParty->pos = Vec3f(start, -6576, 161);
+        pParty->velocity = Vec3f();
+        pParty->_viewYaw = 0;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.pressKey(PlatformKey::KEY_X);
+        game.tick(15);
+        game.releaseKey(PlatformKey::KEY_X);
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick(1);
+        EXPECT_TRUE(pParty->pos.x < -8640 || std::abs(pParty->pos.y + 6580) > 20) << start << " " << pParty->pos.x << " " << pParty->pos.y;
+    }
 }
