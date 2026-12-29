@@ -443,6 +443,7 @@ void reconstruct(const Character_MM6 &src, Character_MM7 *dst) {
     dst->prevVoiceId = src.currentFace;
     dst->prevFace = src.currentFace;
     dst->timeToRecovery = src.timeToRecovery;
+    dst->attackSpell = src.attackSpell;
     dst->skillPoints = src.skillPoints;
     dst->health = src.health;
     dst->mana = src.mana;
@@ -1101,6 +1102,7 @@ void snapshot(const Character &src, Character_MM7 *dst) {
     dst->prevVoiceId = src.uPrevVoiceID;
     dst->prevFace = src.uPrevFace;
     dst->timeToRecovery = src.timeToRecovery.ticks();
+    dst->attackSpell = std::to_underlying(src.attackSpell);
     dst->skillPoints = src.uSkillPoints;
     dst->health = src.health;
     dst->mana = src.mana;
@@ -1338,6 +1340,7 @@ void reconstruct(const Character_MM7 &src, Character *dst, ContextTag<int> chara
     dst->uPrevVoiceID = src.prevVoiceId;
     dst->uPrevFace = src.prevFace;
     dst->timeToRecovery = Duration::fromTicks(src.timeToRecovery);
+    dst->attackSpell = static_cast<SpellId>(src.attackSpell);
     dst->uSkillPoints = src.skillPoints;
     dst->health = src.health;
     dst->mana = src.mana;

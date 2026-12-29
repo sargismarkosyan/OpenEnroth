@@ -43,6 +43,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Conditions.h"
 
+#include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -567,16 +568,29 @@ bool Character::CanCastSpell(int uRequiredMana) {
     return false;
 }
 
-SpellId Character::castableQuickSpell() const {
-    if (uQuickSpell == SPELL_NONE || engine->config->debug.AllMagic.value())
-        return uQuickSpell;
-    if (!bHaveSpell[uQuickSpell])
-        return SPELL_NONE; // Can end up here after setting the quick spell in all magic mode.
-    Skill school = skillForSpell(uQuickSpell);
+/**
+ * @param character                     Character who casts.
+ * @param spell                         Spell to cast.
+ * @return                              The spell, or `SPELL_NONE` if the character doesn't know it or lacks the mana.
+ */
+static SpellId castableSpell(const Character &character, SpellId spell) {
+    if (spell == SPELL_NONE || engine->config->debug.AllMagic.value())
+        return spell;
+    if (!character.bHaveSpell[spell])
+        return SPELL_NONE; // Can end up here after setting the spell in all magic mode.
+    Skill school = skillForSpell(spell);
     if (isSpellFreeNow(school))
-        return uQuickSpell;
-    Mastery mastery = getActualSkillValue(school).mastery();
-    return mana >= pSpellDatas[uQuickSpell].mana_per_skill[mastery] ? uQuickSpell : SPELL_NONE;
+        return spell;
+    Mastery mastery = character.getActualSkillValue(school).mastery();
+    return character.mana >= pSpellDatas[spell].mana_per_skill[mastery] ? spell : SPELL_NONE;
+}
+
+SpellId Character::castableQuickSpell() const {
+    return castableSpell(*this, uQuickSpell);
+}
+
+SpellId Character::castableAttackSpell() const {
+    return castableSpell(*this, attackSpell);
 }
 
 void Character::SpendMana(int uRequiredMana) {
@@ -4595,7 +4609,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
     ObjectType target_type = target_pid.type();
     int target_id = target_pid.id();
     if (target_type != OBJECT_Actor || !pActors[target_id].CanBeDamaged()) {
-        target_pid = stru_50C198.FindClosestActor(5120, 0, 0);
+        target_pid = keyboardInputHandler->isShooting() ? Pid() : stru_50C198.FindClosestActor(5120, 0, 0);
         target_type = target_pid.type();
         target_id = target_pid.id();
     }
@@ -5009,6 +5023,7 @@ void Character::Zero() {
     bHaveSpell.fill(false);
     lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
     uQuickSpell = SPELL_NONE;
+    attackSpell = SPELL_NONE;
     uNumDivineInterventionCastsThisDay = 0;
     uNumArmageddonCasts = 0;
     uNumFireSpikeCasts = 0; // TODO(pskelton): firespike meant to remain permanantly??

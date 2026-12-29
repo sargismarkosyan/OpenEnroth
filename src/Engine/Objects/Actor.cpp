@@ -36,6 +36,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "GUI/UI/UIGameMm6.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -2949,6 +2950,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     pMonster = &pActors[uActorID_Monster];
     if (pMonster->IsNotAlive()) return 0;
 
+    showShooterTargetMm6(uActorID_Monster);
     pMonster->attributes |= ACTOR_NEARBY | ACTOR_ACTIVE;
     if (pMonster->aiState == Fleeing) pMonster->attributes |= ACTOR_FLEEING;
     bool hit_will_stun = false, hit_will_paralyze = false, hit_will_halve_armor = false;

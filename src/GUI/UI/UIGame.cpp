@@ -650,7 +650,8 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
     if (current_screen_type == SCREEN_GAME) {
         if (pParty->hasActiveCharacter()) {
             if (pParty->activeCharacterIndex() != uPlayerID) {
-                if (player->timeToRecovery || !player->CanAct())
+                bool canSelectRecovering = engine->resources()->isMm6() && !pParty->bTurnBasedModeOn;
+                if (!player->CanAct() || (player->timeToRecovery && !canSelectRecovering))
                     return;
 
                 pParty->setActiveCharacterIndex(uPlayerID);
@@ -1418,10 +1419,24 @@ std::string GetReputationString(int reputation) {
 void GameUI_handleHintMessage(UIMessageType type, int param) {
     switch (type) {
         case UIMSG_HintSelectRemoveQuickSpellBtn: {
-            bool isMm6 = engine->resources()->isMm6(); // Has one button that sets the spell and one that removes it.
-            if (!(isMm6 && param) && spellbookSelectedSpell != SPELL_NONE && (isMm6 || spellbookSelectedSpell != pParty->activeCharacter().uQuickSpell)) {
+            bool isMm6 = engine->resources()->isMm6();
+            if (isMm6 && param == MM6_SPELLBOOK_ATTACK_SPELL) {
+                SpellId attackSpell = pParty->activeCharacter().attackSpell;
+                if (attackSpell == SPELL_NONE && spellbookSelectedSpell == SPELL_NONE) {
+                    engine->_statusBar->setPermanent(LSTR_CHOOSE_ATTACK_SPELL);
+                } else if (attackSpell == SPELL_NONE) {
+                    engine->_statusBar->setPermanent(LSTR_SET_S_AS_ATTACK_SPELL, pSpellStats->pInfos[spellbookSelectedSpell].name);
+                } else if (spellbookSelectedSpell == SPELL_NONE || spellbookSelectedSpell == attackSpell) {
+                    engine->_statusBar->setPermanent(LSTR_REMOVE_ATTACK_SPELL_S, pSpellStats->pInfos[attackSpell].name);
+                } else {
+                    engine->_statusBar->setPermanent(LSTR_SWITCH_ATTACK_SPELL_S, pSpellStats->pInfos[attackSpell].name);
+                }
+                break;
+            }
+            bool isRemoving = isMm6 && param == MM6_SPELLBOOK_NO_QUICK_SPELL;
+            if (!isRemoving && spellbookSelectedSpell != SPELL_NONE && spellbookSelectedSpell != pParty->activeCharacter().uQuickSpell) {
                 engine->_statusBar->setPermanent(LSTR_SET_S_AS_THE_READY_SPELL, pSpellStats->pInfos[spellbookSelectedSpell].name);
-            } else if (isMm6 ? param : pParty->activeCharacter().uQuickSpell != SPELL_NONE) {
+            } else if (isRemoving || pParty->activeCharacter().uQuickSpell != SPELL_NONE) {
                 engine->_statusBar->setPermanent(LSTR_CLICK_HERE_TO_REMOVE_YOUR_QUICK_SPELL);
             } else {
                 engine->_statusBar->setPermanent(LSTR_SELECT_A_SPELL_THEN_CLICK_HERE_TO_SET_A);

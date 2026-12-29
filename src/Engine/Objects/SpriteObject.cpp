@@ -34,6 +34,8 @@
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
 
+#include "Io/KeyboardInputHandler.h"
+
 #include "Library/Logger/Logger.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -69,6 +71,10 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
         sprite_slot = pSpriteObjects.size();
         pSpriteObjects.emplace_back();
     }
+
+    if (keyboardInputHandler->isShooting() && spell_caster_pid.type() == OBJECT_Character &&
+        vPosition.z >= pParty->pos.z && vPosition.z <= pParty->pos.z + pParty->height)
+        vPosition.z = pParty->pos.z + pParty->eyeLevel - pParty->height / 6; // A bit below the crosshair.
 
     // set initial position
     initialPosition = vPosition;

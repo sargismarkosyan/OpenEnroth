@@ -140,7 +140,8 @@ void GUIWindow_QuickReference::Update() {
         pTextColor = ui_character_bonus_text_color;
     }
 
-    std::string rep = fmt::format("{}: {::}{}\f00000", localization->str(LSTR_REPUTATION), pTextColor.tag(), GetReputationString(pParty->GetPartyReputation()));
+    std::string number = isMm6 && engine->config->settings.ReputationNumber.value() ? fmt::format("{} ", pParty->GetPartyReputation()) : std::string();
+    std::string rep = fmt::format("{}: {::}{}{}\f00000", localization->str(LSTR_REPUTATION), pTextColor.tag(), number, GetReputationString(pParty->GetPartyReputation()));
     GUIWindow::DrawText(assets->pFontArrus.get(), {22, 323}, colorTable.White, rep, pGUIWindow_CurrentMenu->frameRect);
     std::string fame = fmt::format("\r261{}: {}", localization->str(LSTR_FAME), pParty->fame());
     GUIWindow::DrawText(assets->pFontArrus.get(), {0, 323}, colorTable.White, fame, pPrimaryWindow->frameRect);

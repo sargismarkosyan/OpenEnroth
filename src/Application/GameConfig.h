@@ -493,6 +493,9 @@ class GameConfig : public Config {
 
         Bool HdTextures = {this, "hd_textures", true, "Use the double-size textures and sprites of GrayFace's MM6 patch if they are installed."};
 
+        Bool SpriteAngleCompensation = {this, "sprite_angle_compensation", true,
+                                        "Adjust the height of sprites when looking up or down. Only in MM6."};
+
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};
 
@@ -612,6 +615,8 @@ class GameConfig : public Config {
         Key DialogSelect = {this, INPUT_ACTION_DIALOG_PRESS, "dialog_select", PlatformKey::KEY_RETURN, "Dialog select key."};
         Key Escape = {this, INPUT_ACTION_ESCAPE, "escape", PlatformKey::KEY_ESCAPE, "Escape key."};
         Key ToggleMouseLook = {this, INPUT_ACTION_TOGGLE_MOUSE_LOOK, "toggle_mouse_look", PlatformKey::KEY_F10, "Toggle mouse look key."};
+        Key ToggleAutoRun = {this, INPUT_ACTION_TOGGLE_AUTO_RUN, "toggle_auto_run", PlatformKey::KEY_F3, "Start or stop moving forward without holding a key."};
+        Key ToggleDoubleSpeed = {this, INPUT_ACTION_TOGGLE_DOUBLE_SPEED, "toggle_double_speed", PlatformKey::KEY_F4, "Toggle double speed key."};
         Key ToggleWindowMode = {this, INPUT_ACTION_TOGGLE_WINDOW_MODE, "toggle_window_mode", PlatformKey::KEY_F11, "Toggle window mode key."};
 
         Key ArcomagePlayCard = { this, INPUT_ACTION_ARCOMAGE_PLAY_CARD, "arcomage_play", PlatformKey::KEY_SPACE, "Play currently selected card." };
@@ -654,6 +659,39 @@ class GameConfig : public Config {
 
         Float MouseLookSensitivity = { this, "mouse_look_sens", 2.5f, "Mouse sensitivity in mouse look mode." };
 
+        Bool MouseWheelFly = {this, "mouse_wheel_fly", true, "Fly up and down with the mouse wheel."};
+
+        Bool AlwaysStrafe = {this, "always_strafe", false, "Turn keys strafe, and turn while Ctrl is held."};
+
+        Bool ExitDialogsWithRightButton = {this, "exit_dialogs_with_right_button", false,
+                                           "Right mouse button closes houses, conversations, messages and map entrances. Only in MM6."};
+
+        Bool DeathMovie = {this, "death_movie", true, "Play the movie when the party dies."};
+
+        Bool DeadCharacterShowsItemInfo = {this, "dead_character_shows_item_info", false,
+                                           "Characters who can't act still show item information on right click."};
+
+        Int PaperDollInChests = {this, "paper_doll_in_chests", 1, &ValidatePaperDollInChests,
+                                 "Show the paper doll at a chest. 0 is never, 1 is when the inventory is open, 2 is always. Only in MM6."};
+
+        Bool ShooterMode = {this, "shooter_mode", false,
+                            "With mouse look on, the attack key switches fight mode on and off. The left mouse button then attacks and "
+                            "the right one casts the quick spell, both straight ahead. Only in MM6."};
+
+        Bool ReputationNumber = {this, "reputation_number", true, "Show reputation as a number too. Only in MM6."};
+
+        Float TurnBasedMonsterSpeed = {this, "turn_based_monster_speed", 1.0f, &ValidateSpeed, "Speed of the monsters' part of a turn."};
+        Float TurnBasedPartySpeed = {this, "turn_based_party_speed", 1.0f, &ValidateSpeed, "Speed of the party's part of a turn."};
+
+        Float MouseLookVerticalSensitivity = {this, "mouse_look_vertical_sens", 1.0f,
+                                              "Multiplier for vertical movement in mouse look mode. Negative values invert it."};
+
+        Bool MouseLookWhileRightClick = {this, "mouse_look_while_right_click", false,
+                                         "Whether to look around while the right mouse button pauses the game. Only for MM6, always on in MM7."};
+
+        Bool MouseLookFly = {this, "mouse_look_fly", true,
+                             "Whether walking forward in the air flies where the party looks in mouse look mode. Only in MM6."};
+
         Bool MouseLookEnabled = {this, "mouse_look_enabled", false, "Whether mouse look is enabled. Persisted between sessions."};
 
         Int MinimapZoomIndoor = {this, "minimap_zoom_indoor", 1024, &ValidateMinimapZoomIndoor,
@@ -671,6 +709,12 @@ class GameConfig : public Config {
         }
         static int ValidateTurnSpeed(int speed) {
             return std::clamp(speed, 0, 1024);
+        }
+        static int ValidatePaperDollInChests(int value) {
+            return std::clamp(value, 0, 2);
+        }
+        static float ValidateSpeed(float speed) {
+            return std::isnan(speed) ? 1.0f : std::clamp(speed, 1.0f, 10.0f);
         }
         static int ValidateMinimapZoomIndoor(int zoom) {
             return std::clamp(zoom, 256, 4096);

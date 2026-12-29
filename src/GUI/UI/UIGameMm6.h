@@ -23,6 +23,13 @@ void createMm6CharacterButtons(GUIWindow *window);
 void drawMm6SelectionRing(int centerX, int bottom);
 
 /**
+ * Shows the health of a monster on the sword icon of the shooter mode for a moment.
+ *
+ * @param actorId                       Monster that the party hit.
+ */
+void showShooterTargetMm6(int actorId);
+
+/**
  * The frame around the game view in MM6, with the portraits, the minimap and the buttons.
  */
 class GUIWindow_Mm6Game : public GUIWindow {
@@ -35,6 +42,7 @@ class GUIWindow_Mm6Game : public GUIWindow {
     void drawFrame();
     void drawHirelings();
     void drawCharacter(int index);
+    void drawShooterTarget();
 
  private:
     std::array<std::shared_ptr<GraphicsImage>, 4> _minimapFrames; // Dusk, day, dawn, night.

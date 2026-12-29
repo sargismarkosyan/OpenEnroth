@@ -56,6 +56,8 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Io/Mouse.h"
+
 #include "Library/Logger/Logger.h"
 #include "Library/LodFormats/LodFormats.h"
 
@@ -1309,6 +1311,19 @@ void ODM_ProcessPartyActions() {
     if (partyInputSpeed.xy().lengthSqr() < 400 && !partyAtHighSlope) {
         partyInputSpeed.y = 0;
         partyInputSpeed.x = 0;
+    }
+
+    if (pParty->bFlying && pParty->_viewPitch && engine->resources()->isMm6() && engine->config->settings.MouseLookFly.value() &&
+        mouse->_mouseLook == Io::Mouse::MouseLookState::Enabled) {
+        Vec3f direction = Vec3f::fromPolar(1, pParty->_viewYaw, 0);
+        float forwardSpeed = dot(partyInputSpeed, direction);
+        float climbSpeed = forwardSpeed * TrigLUT.sin(pParty->_viewPitch);
+        partyInputSpeed += direction * forwardSpeed * (TrigLUT.cos(pParty->_viewPitch) - 1.0f);
+        if (climbSpeed < 0 || (climbSpeed > 0 && pParty->sPartySavedFlightZ < engine->config->gameplay.MaxFlightHeight.value())) {
+            partyInputSpeed.z += climbSpeed;
+            partyOldFlightZ = pParty->pos.z;
+            noFlightBob = true;
+        }
     }
 
     Vec3f partyNewPos = pParty->pos;

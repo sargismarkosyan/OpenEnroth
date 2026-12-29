@@ -1,5 +1,6 @@
 #include "KeyboardInputHandler.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -7,12 +8,14 @@
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Engine.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "InputEnumFunctions.h"
 #include "Mouse.h"
@@ -26,6 +29,14 @@ static constexpr Duration DELAY_TOGGLE_TIME_PERIOD = Duration::fromRealtimeMilli
 std::shared_ptr<Io::KeyboardInputHandler> keyboardInputHandler = nullptr;
 
 extern InputAction currently_selected_action_for_binding; // 506E68
+
+/**
+ * @return                              Whether the shooter mode can be on now.
+ */
+static bool canShoot() {
+    return engine->config->settings.ShooterMode.value() && engine->resources()->isMm6() && current_screen_type == SCREEN_GAME &&
+           mouse->_mouseLook == Io::Mouse::MouseLookState::Enabled;
+}
 
 static bool PartyDoTurnBasedAwareAction(PartyAction action) {
     if (pParty->bTurnBasedModeOn) {
@@ -95,6 +106,12 @@ void Io::KeyboardInputHandler::GenerateActions(bool isPaused) {
             repeatTimer += gameTimer->dt();
         }
 
+        if (action == INPUT_ACTION_ATTACK && isTriggered && !isPaused && canShoot()) {
+            if (resetTimer)
+                _isInFightMode = !_isInFightMode;
+            continue;
+        }
+
         if (isTriggered) {
             if (isPaused) {
                 ProcessPausedAction(action);
@@ -102,6 +119,36 @@ void Io::KeyboardInputHandler::GenerateActions(bool isPaused) {
                 ProcessGameplayAction(action);
             }
         }
+    }
+}
+
+bool Io::KeyboardInputHandler::isShooting() const {
+    return _isInFightMode && canShoot();
+}
+
+void Io::KeyboardInputHandler::holdMouseAction(InputAction action) {
+    _mouseAction = action;
+    _mouseActionDelay = Duration::fromRealtimeMilliseconds(300);
+    ProcessGameplayAction(action);
+}
+
+void Io::KeyboardInputHandler::releaseMouseAction() {
+    _mouseAction = INPUT_ACTION_INVALID;
+}
+
+void Io::KeyboardInputHandler::repeatMouseAction() {
+    if (_mouseAction == INPUT_ACTION_INVALID)
+        return;
+
+    if (!isShooting()) {
+        releaseMouseAction();
+        return;
+    }
+
+    _mouseActionDelay -= gameTimer->dt();
+    if (_mouseActionDelay <= 0_ticks) {
+        _mouseActionDelay = Duration::fromRealtimeMilliseconds(70);
+        ProcessGameplayAction(_mouseAction);
     }
 }
 
@@ -126,12 +173,27 @@ void Io::KeyboardInputHandler::ProcessPausedAction(InputAction action) {
 
 void Io::KeyboardInputHandler::ProcessGameplayAction(InputAction action) {
     switch (action) {
+    case INPUT_ACTION_TOGGLE_AUTO_RUN:
+        if (current_screen_type == SCREEN_GAME)
+            _isAutoRunning = !_isAutoRunning;
+        break;
+
+    case INPUT_ACTION_TOGGLE_DOUBLE_SPEED:
+        if (current_screen_type != SCREEN_GAME)
+            break;
+        _isDoubleSpeed = !_isDoubleSpeed;
+        fTurnSpeedMultiplier = _isDoubleSpeed ? 0.6f : 1.0f; // Turning gets 20% faster, not 100%.
+        engine->_statusBar->setEvent(_isDoubleSpeed ? LSTR_DOUBLE_SPEED : LSTR_NORMAL_SPEED);
+        break;
+
     case INPUT_ACTION_MOVE_FORWARD:
+        stopAutoRun();
         if (current_screen_type == SCREEN_GAME)
             PartyMove(pParty->uFlags2 & PARTY_FLAGS_2_RUNNING ? PARTY_RunForward : PARTY_WalkForward);
         break;
 
     case INPUT_ACTION_MOVE_BACKWARDS:
+        stopAutoRun();
         if (current_screen_type == SCREEN_GAME)
             PartyMove(pParty->uFlags2 & PARTY_FLAGS_2_RUNNING ? PARTY_RunBackward : PARTY_WalkBackward);
         break;
@@ -342,6 +404,36 @@ void Io::KeyboardInputHandler::GenerateInputActions() {
     }
 
     GenerateActions(gameTimer->isPaused());
+
+    if (gameTimer->isPaused() || current_screen_type != SCREEN_GAME) {
+        _wheelFlightTime = 0_ticks;
+        return;
+    }
+
+    repeatMouseAction();
+
+    if (_isAutoRunning)
+        PartyMove(pParty->uFlags2 & PARTY_FLAGS_2_RUNNING ? PARTY_RunForward : PARTY_WalkForward);
+
+    if (_wheelFlightTime) {
+        pPartyActionQueue->Add(_wheelFlightTime > 0_ticks ? PARTY_FlyUp : PARTY_FlyDown);
+        Duration step = std::max(1_ticks, animTimer->dt());
+        _wheelFlightTime = _wheelFlightTime > 0_ticks ? std::max(0_ticks, _wheelFlightTime - step) : std::min(0_ticks, _wheelFlightTime + step);
+    }
+}
+
+void Io::KeyboardInputHandler::stopAutoRun() {
+    _isAutoRunning = false;
+}
+
+bool Io::KeyboardInputHandler::isDoubleSpeed() const {
+    return _isDoubleSpeed;
+}
+
+void Io::KeyboardInputHandler::flyWithWheel(int angle) {
+    static constexpr int WHEEL_STEP = 120; // Angle between two notches of a regular mouse wheel.
+    static constexpr int MILLISECONDS_PER_STEP = 150;
+    _wheelFlightTime += Duration::fromRealtimeMilliseconds(angle * MILLISECONDS_PER_STEP / WHEEL_STEP);
 }
 
 //----- (00459E5A) --------------------------------------------------------
@@ -427,7 +519,8 @@ bool Io::KeyboardInputHandler::IsRunKeyToggled() const {
 }
 
 bool Io::KeyboardInputHandler::IsTurnStrafingToggled() const {
-    return controller->isKeyDownThisFrame(PlatformKey::KEY_CONTROL) || mouse->_mouseLook == Io::Mouse::MouseLookState::Enabled;
+    return mouse->_mouseLook == Io::Mouse::MouseLookState::Enabled ||
+           controller->isKeyDownThisFrame(PlatformKey::KEY_CONTROL) != engine->config->settings.AlwaysStrafe.value();
 }
 
 bool Io::KeyboardInputHandler::IsStealingToggled() const {

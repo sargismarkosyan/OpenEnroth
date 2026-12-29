@@ -247,6 +247,11 @@ class Localization {
     void initializeMoonPhaseNames();
 
     void initializeSpellSchoolNames();
+
+    /**
+     * Reads the texts of GrayFace's patch from `mm6lang.ini`, if the game has it.
+     */
+    void initializeMm6PatchStrings();
     void initializeSpellNames();
 
     void initializeClassNames();

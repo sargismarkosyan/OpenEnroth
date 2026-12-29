@@ -15,7 +15,9 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/TurnBasedOverlay.h"
 #include "Engine/Graphics/Viewport.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Localization.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -28,6 +30,8 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/Widgets/MinimapWidget.h"
+
+#include "Io/KeyboardInputHandler.h"
 
 #include "Utility/String/Format.h"
 
@@ -84,6 +88,14 @@ static std::shared_ptr<GraphicsImage> loadBlackKeyedIcon(std::string_view name) 
         if (pixel.r < 8 && pixel.g < 4 && pixel.b < 8)
             pixel = Color();
     return GraphicsImage::Create(std::move(image));
+}
+
+static int shooterTargetId = -1; // Last monster that the party hit.
+static Duration shooterTargetEndTime;
+
+void showShooterTargetMm6(int actorId) {
+    shooterTargetId = actorId;
+    shooterTargetEndTime = animTimer->time() + Duration::fromRealtimeMilliseconds(1500);
 }
 
 void createMm6CharacterButtons(GUIWindow *window) {
@@ -178,6 +190,8 @@ void GUIWindow_Mm6Game::Update() {
 
     engine->spell_fx_renedrer->DrawPlayerBuffAnims();
     turnBasedOverlay.draw();
+    if (keyboardInputHandler->isShooting())
+        drawShooterTarget();
 }
 
 void GUIWindow_Mm6Game::drawFrame() {
@@ -233,4 +247,35 @@ void GUIWindow_Mm6Game::drawCharacter(int index) {
     }
     if (character.mana > 0)
         drawBar(game_ui_bar_blue, BARS_X[index] + 9, static_cast<float>(character.mana) / character.GetMaxMana());
+}
+
+void GUIWindow_Mm6Game::drawShooterTarget() {
+    const Actor *target = nullptr;
+    if (animTimer->time() < shooterTargetEndTime && shooterTargetId < pActors.size() && pActors[shooterTargetId].CanBeDamaged()) {
+        target = &pActors[shooterTargetId];
+    } else if (Pid pid = engine->PickMouseForTargeting().pid; pid.type() == OBJECT_Actor && pActors[pid.id()].CanBeDamaged()) {
+        target = &pActors[pid.id()];
+    }
+
+    static constexpr Pointi TOP_RIGHT = {454, 298};
+    auto draw = [](std::string_view name, Sizei size) {
+        std::shared_ptr<GraphicsImage> image = assets->getIcon(name);
+        size = Sizei(std::min(size.w, image->width()), std::min(size.h, image->height()));
+        render->SetUIClipRect(Recti(TOP_RIGHT.x - size.w, TOP_RIGHT.y, size.w, size.h));
+        render->DrawQuad2D(image, {TOP_RIGHT.x - image->width(), TOP_RIGHT.y});
+        render->ResetUIClipRect();
+    };
+
+    if (!target) {
+        draw("gf-swrd-na", {42, 43});
+        return;
+    }
+
+    draw("gf-swrd", {42, 43});
+    int health = target->hp;
+    int maxHealth = target->monsterInfo.hp;
+    if (health < maxHealth) {
+        int damage = 28 * (maxHealth - health) / maxHealth;
+        draw(4 * health > 2 * maxHealth ? "gf-swrd-gre" : 4 * health > maxHealth ? "gf-swrd-yel" : "gf-swrd-red", {damage + 4, damage + 3});
+    }
 }

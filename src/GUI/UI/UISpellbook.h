@@ -8,6 +8,13 @@
 
 #include "GUI/GUIWindow.h"
 
+/** What a button of the MM6 spell book does, parameter of `UIMSG_ClickInstallRemoveQuickSpellBtn`. */
+enum Mm6SpellbookButton {
+    MM6_SPELLBOOK_QUICK_SPELL = 0,
+    MM6_SPELLBOOK_NO_QUICK_SPELL = 1,
+    MM6_SPELLBOOK_ATTACK_SPELL = 2, // From GrayFace's patch.
+};
+
 class GUIWindow_Spellbook : public GUIWindow {
  public:
     GUIWindow_Spellbook();

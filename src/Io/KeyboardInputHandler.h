@@ -45,6 +45,30 @@ class KeyboardInputHandler {
 
     void GenerateInputActions();
 
+    void stopAutoRun();
+    [[nodiscard]] bool isDoubleSpeed() const;
+
+    /**
+     * Flies up or down for a moment, longer for a bigger turn of the wheel.
+     *
+     * @param angle                     Turn of the mouse wheel in 1/8 of a degree, positive to fly up.
+     */
+    void flyWithWheel(int angle);
+
+    /**
+     * @return                          Whether the mouse buttons attack and cast, and nothing picks a target for the
+     *                                  player. This is the shooter mode of GrayFace's MM6 patch.
+     */
+    [[nodiscard]] bool isShooting() const;
+
+    /**
+     * Does an action, and repeats it until `releaseMouseAction` is called.
+     *
+     * @param action                    Action of the mouse button that was pressed.
+     */
+    void holdMouseAction(InputAction action);
+    void releaseMouseAction();
+
     inline PlatformKey LastPressedKey() const {
         return lastKeyPressed;
     }
@@ -70,6 +94,7 @@ class KeyboardInputHandler {
  private:
     void SetWindowInputStatus(WindowInputStatus status);
     void GenerateActions(bool isPaused);
+    void repeatMouseAction();
     void ProcessPausedAction(InputAction action);
     void ProcessGameplayAction(InputAction action);
 
@@ -78,6 +103,12 @@ class KeyboardInputHandler {
 
     PlatformKey lastKeyPressed = PlatformKey::KEY_NONE;
     IndexedArray<Duration, INPUT_ACTION_FIRST_VALID, INPUT_ACTION_LAST_VALID> _repeatTimers;
+    bool _isAutoRunning = false;
+    bool _isDoubleSpeed = false;
+    Duration _wheelFlightTime; // Negative when flying down.
+    bool _isInFightMode = false; // Works only with the shooter mode setting and mouse look.
+    InputAction _mouseAction = INPUT_ACTION_INVALID;
+    Duration _mouseActionDelay; // Until the next repeat.
     int max_input_string_len = 0;
     std::string pPressedKeysBuffer;
     TextInputType inputType = TEXT_INPUT_NONE;

@@ -14,6 +14,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/AssetsManager.h"
 
@@ -111,7 +112,7 @@ void Io::Mouse::DrawCursor() {
     Pointi pos = this->position();
 
     // manage mouse look state - if only game screen is active and no overlay (console) is open, try enable
-    if (lWindowList.size() == 1 && !engine->isOverlayOpen()) {
+    if (lWindowList.size() == 1 && GetCurrentMenuID() == MENU_NONE && !engine->isOverlayOpen()) {
         RestoreMouseLook();
     } else {
         SetMouseLook(Suspended);
@@ -314,8 +315,11 @@ void Io::Mouse::DoMouseLook(Pointi relChange) {
     if (_mouseLook != MouseLookState::Enabled)
         return;
 
+    if (isHoldingMouseRightButton() && engine->resources()->isMm6() && !engine->config->settings.MouseLookWhileRightClick.value())
+        return;
+
     float modX = relChange.x * engine->config->settings.MouseLookSensitivity.value();
-    float modY = relChange.y * engine->config->settings.MouseLookSensitivity.value();
+    float modY = relChange.y * engine->config->settings.MouseLookSensitivity.value() * engine->config->settings.MouseLookVerticalSensitivity.value();
     pParty->_viewPitch -= modY;
     pParty->_viewPitch = std::clamp(pParty->_viewPitch, -320, 320);
     pParty->_viewYaw -= modX;

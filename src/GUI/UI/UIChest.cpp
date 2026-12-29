@@ -15,6 +15,9 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/UI/ItemGrid.h"
+#include "GUI/Widgets/PaperdollWidget.h"
+
+#include "Io/Mouse.h"
 
 GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, render->GetRenderDimensions()), _chestId(chestId) {
     CreateCharacterButtons();
@@ -23,8 +26,30 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
     pBtn_ExitCancel = CreateButton(isMm6 ? Pointi(392, 318) : Pointi(471, 445), isMm6 ? Sizei(75, 33) : Sizei(169, 35), BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                    localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
     CreateButton({7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
+    if (isMm6 && engine->config->settings.PaperDollInChests.value()) {
+        bRingsShownInCharScreen = 0;
+        CharacterUI_LoadPaperdollTextures();
+        CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    }
     current_screen_type = SCREEN_CHEST;
     gameTimer->setPaused(true);
+}
+
+bool isPaperDollShownAtChest() {
+    if (!engine->resources()->isMm6() || !pParty->hasActiveCharacter())
+        return false;
+
+    int setting = engine->config->settings.PaperDollInChests.value();
+    return (current_screen_type == SCREEN_CHEST_INVENTORY && setting >= 1) || (current_screen_type == SCREEN_CHEST && setting == 2);
+}
+
+void clickPaperDollAtChest() {
+    Recti ringsButton = bRingsShownInCharScreen ? Recti(558, 300, 64, 32) : Recti(600, 300, 30, 30); // Hand or magnifier.
+    if (ringsButton.contains(mouse->position())) {
+        bRingsShownInCharScreen = !bRingsShownInCharScreen;
+    } else {
+        OnPaperdollLeftClick();
+    }
 }
 
 void GUIWindow_Chest::Update() {
@@ -64,4 +89,7 @@ void GUIWindow_Chest::Update() {
 
         render->DrawQuad2D(ui_exit_cancel_button_background, pBtn_ExitCancel->rect.topLeft());
     }
+
+    if (isPaperDollShownAtChest())
+        CharacterUI_DrawPaperdoll(&pParty->activeCharacter());
 }

@@ -27,6 +27,8 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIHouses.h"
 
 #include "Io/InputEnums.h"
 #include "Io/KeyboardInputHandler.h"
@@ -217,6 +219,11 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
 
         position = mouse->setPosition(position);
 
+        if (keyboardInputHandler && keyboardInputHandler->isShooting() && !pGUIWindow_CastTargetedSpell) {
+            keyboardInputHandler->holdMouseAction(INPUT_ACTION_ATTACK);
+            return;
+        }
+
         if (GetCurrentMenuID() == MENU_CREATEPARTY)
             UI_OnKeyDown(PlatformKey::KEY_SELECT);
 
@@ -226,6 +233,29 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
         }
 
         mouse->UI_OnMouseLeftClick(isDoubleClick);
+    }
+}
+
+/**
+ * @return                              Whether an MM6 dialog is open that has no use for the right mouse button.
+ */
+static bool canExitWithRightButtonMm6() {
+    if (!engine->resources()->isMm6())
+        return false;
+
+    switch (current_screen_type) {
+    case SCREEN_NPC_DIALOGUE:
+    case SCREEN_INPUT_BLV:
+    case SCREEN_CHANGE_LOCATION:
+        return true;
+    case SCREEN_BRANCHLESS_NPC_DIALOG:
+        return !pGUIWindow_BranchlessDialogue || pGUIWindow_BranchlessDialogue->opcode() != EVENT_InputString;
+    case SCREEN_HOUSE: {
+        DialogueId dialogue = window_SpeakInHouse->currentDialogue();
+        return dialogue == DIALOGUE_NULL || dialogue == DIALOGUE_MAIN || dialogue == DIALOGUE_LEARN_SKILLS;
+    }
+    default:
+        return false;
     }
 }
 
@@ -250,6 +280,11 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
         return;
     }
 
+    if (engine->config->settings.ExitDialogsWithRightButton.value() && canExitWithRightButtonMm6()) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, window_SpeakInHouse != 0, 0);
+        return;
+    }
+
     // TODO(captainurist): `UI_OnMouseRightClick` is a mixed-concern dispatcher — it both draws popups and runs actions
     // (potion mixing, identify/repair, monster-id speech). It should be split into two functions: one for popup
     // rendering (called from `GUI_UpdateWindows`) and one for press-time actions (called from here). When that split
@@ -258,12 +293,20 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
     if (tryUseItemOnPortrait(position))
         return; // Item used on character, do not enter popup mode.
 
+    if (keyboardInputHandler && keyboardInputHandler->isShooting() && !pGUIWindow_CastTargetedSpell) {
+        keyboardInputHandler->holdMouseAction(INPUT_ACTION_QUICK_CAST);
+        return;
+    }
+
     // OK, enter popup mode!
     gameTimer->setPaused(true);
     holdingMouseRightButton = true;
 }
 
 void GameWindowHandler::OnMouseLeftUp() {
+    if (keyboardInputHandler)
+        keyboardInputHandler->releaseMouseAction();
+
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(0, 0);
     } else if (!isHoldingMouseRightButton()) {
@@ -272,6 +315,9 @@ void GameWindowHandler::OnMouseLeftUp() {
 }
 
 void GameWindowHandler::OnMouseRightUp() {
+    if (keyboardInputHandler)
+        keyboardInputHandler->releaseMouseAction();
+
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(1, false);
     } else {
@@ -510,6 +556,8 @@ bool GameWindowHandler::mousePressEvent(const PlatformMouseEvent *event) {
         } else {
             OnMouseRightClick(position);
         }
+    } else if (event->button == BUTTON_MIDDLE && engine->resources()->isMm6() && current_screen_type == SCREEN_GAME && GetCurrentMenuID() == MENU_NONE) {
+        mouse->ToggleMouseLook();
     }
     return false;
 }
@@ -524,6 +572,8 @@ bool GameWindowHandler::mouseReleaseEvent(const PlatformMouseEvent *event) {
 }
 
 bool GameWindowHandler::wheelEvent(const PlatformWheelEvent *event) {
+    if (keyboardInputHandler && engine && engine->config->settings.MouseWheelFly.value())
+        keyboardInputHandler->flyWithWheel(event->angleDelta.y);
     return false;
 }
 
