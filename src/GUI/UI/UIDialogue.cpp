@@ -10,6 +10,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/NPC.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
 #include "Engine/mm7_data.h"
@@ -21,6 +22,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/NPCTopics.h"
 
@@ -44,6 +46,12 @@ const std::shared_ptr<GraphicsImage> &dialogueBackground(PartyAlignment alignmen
 }
 
 void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
+    if (engine->resources()->isMm6()) {
+        speakingNpcId = npcId;
+        pDialogueWindow = std::make_unique<GUIWindow_Mm6Dialogue>(npcId, actor);
+        return;
+    }
+
     pNPCStats->dword_AE336C_LastMispronouncedNameFirstLetter = -1;
     gameTimer->setPaused(true);
     animTimer->setPaused(true);

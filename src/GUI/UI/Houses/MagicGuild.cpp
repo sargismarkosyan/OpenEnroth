@@ -105,6 +105,10 @@ static constexpr IndexedArray<Mastery, HOUSE_FIRST_MAGIC_GUILD, HOUSE_LAST_MAGIC
 
 static constexpr int FIRST_SPELLBOOK_MM6 = 300;
 static constexpr int FIRST_MAGIC_GUILD_MM6 = 119;
+static constexpr std::array<int, 34> guildAwardsMm6 = { // MM6.exe 0x4C3CB8, by house.
+    74, 74, 72, 72, 75, 75, 73, 73, 78, 78, 77, 77, 76, 76, 79, 79, 80, 80, 64, 64, 65, 65,
+    69, 70, 71, 70, 69, 71, 66, 66, 67, 67, 68, 68
+};
 static constexpr std::array<int, 22> guildSpellsMm6 = {7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 6, 10, 6, 10, 4, 8, 4, 8}; // MM6.exe 0x4C48B0.
 
 /**
@@ -142,6 +146,11 @@ static std::vector<DialogueId> combinedGuildOptions(HouseId houseId) {
     }
 }
 
+bool isGuildMm6(HouseId houseId) {
+    int guild = std::to_underlying(houseId) - FIRST_MAGIC_GUILD_MM6;
+    return guild >= 0 && guild < guildAwardsMm6.size();
+}
+
 HouseId guildStockId(HouseId houseId) {
     if (!engine->resources()->isMm6())
         return houseId;
@@ -152,11 +161,8 @@ bool isGuildMember(const Character &character, HouseId houseId) {
     if (!engine->resources()->isMm6())
         return character._achievedAwardsBits[membershipAwardForGuild(houseId)];
 
-    static constexpr std::array<int, 34> awards = { // MM6.exe 0x4C3CB8.
-        74, 74, 72, 72, 75, 75, 73, 73, 78, 78, 77, 77, 76, 76, 79, 79, 80, 80, 64, 64, 65, 65,
-        69, 70, 71, 70, 69, 71, 66, 66, 67, 67, 68, 68
-    };
-    return character._achievedAwardsBits[static_cast<AwardId>(awards[std::to_underlying(houseId) - FIRST_MAGIC_GUILD_MM6])];
+    assert(isGuildMm6(houseId));
+    return character._achievedAwardsBits[static_cast<AwardId>(guildAwardsMm6[std::to_underlying(houseId) - FIRST_MAGIC_GUILD_MM6])];
 }
 
 void GUIWindow_MagicGuild::mainDialogue() {

@@ -130,8 +130,8 @@ class GUIWindow_House : public GUIWindow {
     void reinitDialogueWindow();
     bool checkIfPlayerCanInteract();
 
-    void drawOptions(std::vector<std::string> &optionsText, Color selectColor,
-                     int topOptionShift = 0, bool denseSpacing = false) const;
+    static void drawOptions(std::vector<std::string> &optionsText, Color selectColor,
+                            int topOptionShift = 0, bool denseSpacing = false);
 
     virtual void houseDialogueOptionSelected(DialogueId option);
     virtual void houseSpecificDialogue();

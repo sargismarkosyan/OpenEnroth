@@ -48,7 +48,7 @@ struct NPCData {
     NpcProfession profession = NPC_PROFESSION_NONE;
     int greetingIndex = 0; // Index into "npcgreet.txt" for this NPC's greeting.
     bool canJoin = false;
-    int field_24 = 0;
+    int field_24 = 0; // In MM6, whether the person tells news.
     unsigned int dialogue_1_evt_id = 0; // dialogue options that are defined by script
     unsigned int dialogue_2_evt_id = 0; // = 0  == unused
     unsigned int dialogue_3_evt_id = 0; // can also be idx in pNPCTopics
@@ -59,6 +59,67 @@ struct NPCData {
     int hasUsedAbility = 0;
     int newsTopic = 0;
 };
+
+/**
+ * How a person of MM6 behaves when the party talks to them. Columns of "npcbtb.txt".
+ */
+enum class Mm6Personality {
+    MM6_PERSONALITY_PEASANT = 0,
+    MM6_PERSONALITY_MONSTER = 1,
+    MM6_PERSONALITY_THIEF = 2,
+    MM6_PERSONALITY_MERCHANT = 3,
+    MM6_PERSONALITY_SORCERER = 4,
+    MM6_PERSONALITY_SCHOLAR = 5,
+    MM6_PERSONALITY_ADVENTURER = 6,
+    MM6_PERSONALITY_PRIEST = 7,
+    MM6_PERSONALITY_OFFICIAL = 8,
+    MM6_PERSONALITY_GUARD = 9,
+    MM6_PERSONALITY_FANATIC = 10,
+    MM6_PERSONALITY_PALADIN = 11,
+    MM6_PERSONALITY_NOBLE = 12,
+
+    MM6_PERSONALITY_FIRST = MM6_PERSONALITY_PEASANT,
+    MM6_PERSONALITY_LAST = MM6_PERSONALITY_NOBLE
+};
+using enum Mm6Personality;
+
+/**
+ * Rows of MM6's "npcbtb.txt". The first three say whether a personality lets the party get away with it, the others are
+ * what it says.
+ */
+enum class Mm6Phrase {
+    MM6_PHRASE_CAN_BEG = 0,
+    MM6_PHRASE_CAN_BRIBE = 1,
+    MM6_PHRASE_CAN_THREATEN = 2,
+    MM6_PHRASE_FIRST_GREETING = 3,
+    MM6_PHRASE_SECOND_GREETING = 4,
+    MM6_PHRASE_AFTER_BEGGING = 5,
+    MM6_PHRASE_AFTER_BRIBE = 6,
+    MM6_PHRASE_AFTER_THREAT = 7,
+    MM6_PHRASE_FAME_TOO_LOW = 8,
+    MM6_PHRASE_NOTORIOUS_TO_GOOD = 9,
+    MM6_PHRASE_NOTORIOUS_TO_EVIL = 10,
+    MM6_PHRASE_SAINTLY_TO_GOOD = 11,
+    MM6_PHRASE_SAINTLY_TO_EVIL = 12,
+    MM6_PHRASE_BAD_TO_GOOD = 13,
+    MM6_PHRASE_GOOD_TO_EVIL = 14,
+    MM6_PHRASE_NOT_GOOD_ENOUGH = 15,
+    MM6_PHRASE_NOT_BAD_ENOUGH = 16,
+    MM6_PHRASE_BAD_TO_GOOD_AGAIN = 17, // This and the next three are for the second meeting.
+    MM6_PHRASE_GOOD_TO_EVIL_AGAIN = 18,
+    MM6_PHRASE_NOT_GOOD_ENOUGH_AGAIN = 19,
+    MM6_PHRASE_NOT_BAD_ENOUGH_AGAIN = 20,
+    MM6_PHRASE_BEGGING_ACCEPTED = 21,
+    MM6_PHRASE_BEGGING_REFUSED = 22,
+    MM6_PHRASE_BRIBE_ACCEPTED = 23,
+    MM6_PHRASE_BRIBE_REFUSED = 24,
+    MM6_PHRASE_THREAT_ACCEPTED = 25,
+    MM6_PHRASE_THREAT_REFUSED = 26,
+
+    MM6_PHRASE_FIRST = MM6_PHRASE_CAN_BEG,
+    MM6_PHRASE_LAST = MM6_PHRASE_THREAT_REFUSED
+};
+using enum Mm6Phrase;
 
 struct NPCSacrificeStatus {
     bool inProgress = false; // Dark sacrifice is in progress for this hired NPC?
@@ -72,6 +133,9 @@ struct NPCProfession {
     std::string pActionText{};
     std::string pJoinText{};
     std::string pDismissText{};
+    int chanceMm6 = 0; // Weight of the profession among the people in the streets of MM6.
+    Mm6Personality personalityMm6 = MM6_PERSONALITY_PEASANT;
+    std::array<NPCTopic, 7> dailyTopicsMm6; // What people of the profession talk about in MM6, from Sunday.
 };
 
 struct NPCProfessionChance {
@@ -89,6 +153,7 @@ struct NPCGreeting {
  */
 struct NPCNews {
     int area = 0; // Outdoor map that the news is told on, `MapId` + 25. 1 for news that are told elsewhere.
+    std::string topic;
     std::string text;
 };
 
@@ -105,12 +170,22 @@ struct NPCStats {
     void InitializeNPCGroups(const Blob &npcGroups);
     void InitializeNPCNews(const Blob &npcNews);
     void InitializeNPCNewsMm6(const Blob &npcNews);
+    void InitializeNPCProfsMm6(const Blob &npcProfs, const Blob &dailyTopics);
+    void InitializeNPCPhrasesMm6(const Blob &npcPhrases);
 
     /**
      * @param map                       Row in MM6's map table.
      * @return                          Index of random news of the map in `newsMm6`.
      */
     int randomNewsMm6(MapId map) const;
+
+    /**
+     * Makes up a person that walks around on a map of MM6.
+     *
+     * @param sex                       Sex of the person.
+     * @return                          The person.
+     */
+    NPCData randomPersonMm6(Sex sex) const;
 
     void InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid,
                                   HouseId uLocation2D, MapId uMapId);
@@ -135,10 +210,11 @@ struct NPCStats {
     std::array<NPCData, 501> pOriginalNPCData; // NPC data as read from npcdata.txt.
     std::array<NPCData, 501> pNPCData; // NPC data used during the game.
     IndexedArray<std::vector<std::string>, SEX_FIRST, SEX_LAST> pNPCNames = {};
-    IndexedArray<NPCProfession, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST> pProfessions = {};
-    std::array<NPCData, 100> pAdditionalNPC = {{}};
+    IndexedArray<NPCProfession, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST_MM6> pProfessions = {};
+    std::array<NPCData, 500> pAdditionalNPC = {{}};
     std::array<std::string, 52> pCatchPhrases{};
     std::vector<NPCNews> newsMm6; // 1-based.
+    IndexedArray<IndexedArray<std::string, MM6_PERSONALITY_FIRST, MM6_PERSONALITY_LAST>, MM6_PHRASE_FIRST, MM6_PHRASE_LAST> phrasesMm6;
     std::array<std::string, 501> pNPCUnicNames{}; // NPC names from npcdata.txt, 1-based like the data above.
     IndexedArray<NPCProfessionChance, MAP_FIRST, MAP_LAST> pProfessionChance;
     int field_17884 = 0;

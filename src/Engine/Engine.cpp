@@ -964,6 +964,8 @@ void Engine::SecondaryInitialization() {
         pNPCStats->InitializeNPCNames(engine->resources()->eventsText("npcnames.txt"));
         pNPCStats->InitializeNPCDataMm6(engine->resources()->eventsText("npcdata.txt"));
         pNPCStats->InitializeNPCNewsMm6(engine->resources()->eventsText("npcnews.txt"));
+        pNPCStats->InitializeNPCProfsMm6(engine->resources()->eventsText("npcprof.txt"), engine->resources()->eventsText("proftext.txt"));
+        pNPCStats->InitializeNPCPhrasesMm6(engine->resources()->eventsText("npcbtb.txt"));
         pNPCStats->InitializeNPCText(engine->resources()->eventsText("npctext.txt"), 2);
         pNPCStats->InitializeNPCTopics(engine->resources()->eventsText("npctopic.txt"), 2);
         pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
@@ -978,9 +980,8 @@ void Engine::SecondaryInitialization() {
     if (!isMm6) {
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
         initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
-
-        engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"));
     }
+    engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), isMm6);
 
     Initialize_GamesLOD_NewLOD();
 }

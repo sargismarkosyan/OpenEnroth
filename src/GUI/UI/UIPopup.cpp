@@ -1810,6 +1810,11 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                 if (pY >= 130) {
                     if (pX >= 476 && pX <= 636 && pY >= 240 && pY <= 300) { // buff_tooltip zone
                         drawBuffPopupWindow();
+                    } else if (engine->resources()->isMm6()) {
+                        if (Recti(491, 149, 64, 74).contains(Pointi(pX, pY)))
+                            GameUI_DrawNPCPopup(0);
+                        if (Recti(561, 149, 64, 74).contains(Pointi(pX, pY)))
+                            GameUI_DrawNPCPopup(1);
                     } else if ((int)pX < 485 || (int)pX > 548 ||
                                (int)pY < 156 || (int)pY > 229) { // NPC zone
                         if (!((signed int)pX < 566 || (signed int)pX > 629 ||

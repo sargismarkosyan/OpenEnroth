@@ -13,6 +13,7 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Localization.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
@@ -93,7 +94,12 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     CreateButton("Game_Viewport", {7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
     CreateCharacterButtons();
 
-    // TODO(sargism): Hirelings do nothing yet.
+    CreateButton("Game_Hireling1", {491, 149}, {64, 74}, BUTTON_TYPE_NORMAL, 0, UIMSG_StartHireling1Dialogue, 0, INPUT_ACTION_SELECT_NPC_1);
+    CreateButton("Game_Hireling2", {561, 149}, {64, 74}, BUTTON_TYPE_NORMAL, 0, UIMSG_StartHireling2Dialogue, 0, INPUT_ACTION_SELECT_NPC_2);
+    _previousHirelingArrow = assets->getIcon("NPC_LDN");
+    _nextHirelingArrow = assets->getIcon("NPC_RDN");
+    CreateButton({474, 174}, {14, 25}, BUTTON_TYPE_NORMAL, 0, UIMSG_ScrollNPCPanel, 0);
+    CreateButton({626, 174}, {14, 25}, BUTTON_TYPE_NORMAL, 0, UIMSG_ScrollNPCPanel, 1);
     pBtn_Quests = CreateButton({495, 270}, {31, 72}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenQuestBook, 0, INPUT_ACTION_OPEN_QUESTS, localization->str(LSTR_CURRENT_QUESTS), {assets->getIcon("buttbk1")});
     pBtn_Autonotes = CreateButton({526, 270}, {31, 71}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenAutonotes, 0, INPUT_ACTION_OPEN_AUTONOTES, localization->str(LSTR_AUTO_NOTES), {assets->getIcon("buttbk2")});
     pBtn_Maps = CreateButton({557, 270}, {32, 71}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenMapBook, 0, INPUT_ACTION_OPEN_MAP, localization->str(LSTR_MAPS), {assets->getIcon("buttbk3")});
@@ -120,6 +126,7 @@ void GUIWindow_Mm6Game::Update() {
 
     render->ResetUIClipRect();
     drawFrame();
+    drawHirelings();
     engine->_statusBar->draw();
     for (int i = 0; i < 4; i++)
         drawCharacter(i);
@@ -139,6 +146,17 @@ void GUIWindow_Mm6Game::drawFrame() {
     int hour = pParty->uCurrentHour;
     game_ui_minimap_frame = _minimapFrames[hour < 5 || hour > 20 ? 3 : hour == 5 ? 2 : hour < 20 ? 1 : 0];
     GameUI_DrawMinimap(Recti(480, 25, 152, 115), viewparams->uMinimapZoom);
+}
+
+void GUIWindow_Mm6Game::drawHirelings() {
+    GameUI_DrawHiredNPCs();
+
+    FlatHirelings hirelings;
+    hirelings.Prepare();
+    if (pParty->hirelingScrollPosition > 0)
+        render->DrawQuad2D(_previousHirelingArrow, {474, 174});
+    if (pParty->hirelingScrollPosition + 2 < hirelings.Size())
+        render->DrawQuad2D(_nextHirelingArrow, {626, 174});
 }
 
 void GUIWindow_Mm6Game::drawCharacter(int index) {

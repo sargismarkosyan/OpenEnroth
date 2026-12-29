@@ -85,6 +85,8 @@ enum class NpcProfession : int32_t {
     NPC_PROFESSION_HUNTER = 58,         // Monster ID: +6.
 
     NPC_PROFESSION_FIRST = NPC_PROFESSION_SMITH,
-    NPC_PROFESSION_LAST = NPC_PROFESSION_HUNTER
+    NPC_PROFESSION_LAST = NPC_PROFESSION_HUNTER,
+
+    NPC_PROFESSION_LAST_MM6 = 77 // MM6 has other professions from 52 on, none of them has an effect.
 };
 using enum NpcProfession;

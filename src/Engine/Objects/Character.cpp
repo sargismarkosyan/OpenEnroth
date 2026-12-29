@@ -2659,6 +2659,10 @@ int Character::actualSkillLevel(Skill skill) const {
     int base = getSkillValue(skill).level();
 
     int bonus = 0;
+    if (engine->resources()->isMm6() && ((skill >= SKILL_STAFF && skill <= SKILL_MACE) || skill == SKILL_BLASTER)) { // MM6 has no armsmaster skill.
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_ARMS_MASTER)) bonus += 2;
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_WEAPONS_MASTER)) bonus += 3;
+    }
     switch (skill) {
         case SKILL_STAFF:
         case SKILL_SWORD:
@@ -2695,6 +2699,12 @@ int Character::actualSkillLevel(Skill skill) const {
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_APOTHECARY)) bonus += 8;
             bonus += GetItemsBonus(ATTRIBUTE_SKILL_ALCHEMY);
         } break;
+
+        case SKILL_DIPLOMACY: // Only in MM6.
+            if (CheckHiredNPCSpeciality(NPC_PROFESSION_HERBALIST)) bonus += 4;
+            if (CheckHiredNPCSpeciality(NPC_PROFESSION_APOTHECARY)) bonus += 8;
+            if (CheckHiredNPCSpeciality(NPC_PROFESSION_DIPLOMAT)) bonus += 4;
+            break;
 
         case SKILL_LEARNING: {
             bonus += GetItemsBonus(ATTRIBUTE_SKILL_LEARNING);
@@ -2788,6 +2798,7 @@ int Character::actualSkillLevel(Skill skill) const {
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_MERCHANT)) bonus += 6;
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_GYPSY)) bonus += 3;
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_DUPER)) bonus += 8;
+            if (engine->resources()->isMm6() && CheckHiredNPCSpeciality(NPC_PROFESSION_DIPLOMAT)) bonus += 4;
         } break;
 
         case SKILL_PERCEPTION: {

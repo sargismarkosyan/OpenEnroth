@@ -30,6 +30,12 @@ class GUIWindow_MagicGuild : public GUIWindow_House {
 };
 
 /**
+ * @param houseId                       House in MM6.
+ * @return                              Whether it's a guild, with or without magic.
+ */
+bool isGuildMm6(HouseId houseId);
+
+/**
  * @param houseId                       Magic guild.
  * @return                              Index of the guild's books and restock time in `Party`.
  */

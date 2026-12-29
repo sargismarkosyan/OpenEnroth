@@ -546,7 +546,9 @@ struct Party_MM7 {
     std::array<uint8_t, 4> numArenaWins;
     std::array<bool, 29> isArtifactGenerated;
     std::array<bool, 21> tavernDrinksMm6; // OE addition, unused in MM7.
-    std::array<char, 18> field_7ec;
+    Unaligned<int32_t> numBribesMm6; // OE addition, unused in MM7.
+    Unaligned<int32_t> nextPilgrimageMonthMm6; // OE addition, unused in MM7.
+    std::array<char, 10> field_7ec;
     std::array<uint8_t, 26> autonoteBits;
     std::array<uint16_t, 21> tavernNewsMm6; // OE addition, unused in MM7.
     std::array<char, 18> field_842;

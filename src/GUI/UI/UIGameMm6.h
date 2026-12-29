@@ -33,6 +33,7 @@ class GUIWindow_Mm6Game : public GUIWindow {
 
  private:
     void drawFrame();
+    void drawHirelings();
     void drawCharacter(int index);
 
  private:
@@ -43,4 +44,6 @@ class GUIWindow_Mm6Game : public GUIWindow {
     std::shared_ptr<GraphicsImage> _border4;
     std::shared_ptr<GraphicsImage> _border5;
     std::shared_ptr<GraphicsImage> _border6;
+    std::shared_ptr<GraphicsImage> _previousHirelingArrow;
+    std::shared_ptr<GraphicsImage> _nextHirelingArrow;
 };

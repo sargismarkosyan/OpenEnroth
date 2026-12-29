@@ -35,6 +35,7 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIGameMm6.h"
+#include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIDialogue.h"
@@ -799,11 +800,14 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
                 break;
             case 2:
                 result += pPlayer->name;
-                i += 2;
+                if (!engine->resources()->isMm6())
+                    i += 2;
                 break;
             case 3:
-            case 4:
                 result += v1;
+                break;
+            case 4:
+                result += engine->resources()->isMm6() ? fmt::format("{}", mm6BribePrice()) : v1;
                 break;
             case 5:
                 time = pParty->GetPlayingTime().toCivilTime();
@@ -831,17 +835,15 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
                 }
                 break;
             case 8:
-                // #mm6 remnant, this code simply won't work in mm7, relevant bits don't look like they are related
-                // to titles.
-                assert(false);
+                // Only MM6 has such texts.
+                assert(engine->resources()->isMm6());
                 for (int bit : possibleAddressingAwardBits)
                     if (pPlayer->_achievedAwardsBits[static_cast<AwardId>(bit)])
                         addressingBits.push_back(static_cast<AwardId>(bit));
                 if (!addressingBits.empty()) {
-                    AwardId currentAddressingAwardBit = addressingBits[vrng->random(addressingBits.size())];
-                    result += pAwards[currentAddressingAwardBit].pText;
+                    result += pAwards[addressingBits[vrng->random(addressingBits.size())]].pText;
                 } else {
-                    result += pNPCTopics[55].pText; // #mm6 remnant, in mm7 that's a dialogue text for Thieves to Rogues promotion.
+                    result += pNPCTopics[55].pText;
                 }
                 break;
             case 9:

@@ -69,6 +69,7 @@
 #include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
@@ -180,8 +181,10 @@ void Game::runMm6Map(const std::string &mapName, bool exitAfterStart) {
     engine->SecondaryInitialization();
     pParty->Reset();
     pParty->createDefaultParty();
-    uGameState = GAME_STATE_PLAYING;
-    mm6GameLoop(mapName, exitAfterStart);
+    do {
+        uGameState = GAME_STATE_PLAYING;
+        mm6GameLoop(mapName, exitAfterStart);
+    } while (uGameState == GAME_STATE_LOADING_GAME);
     pPrimaryWindow = nullptr;
 }
 
@@ -324,7 +327,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
             current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
-            current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY) {
+            current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_NPC_DIALOGUE) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -360,11 +363,11 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         render->swapBuffers();
     }
 
-    if (window_SpeakInHouse) {
+    if (window_SpeakInHouse)
         pMediaPlayer->Unload();
-        pDialogueWindow = nullptr;
-        window_SpeakInHouse = nullptr;
-    }
+    pDialogueWindow = nullptr;
+    window_SpeakInHouse = nullptr;
+    pGUIWindow_BranchlessDialogue = nullptr;
     pGUIWindow_CurrentChest = nullptr;
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;
@@ -587,6 +590,34 @@ static void toggleMm6Window(WindowType type) {
     }
 }
 
+void Game_StartDialogue(int actor_id) {
+    if (pParty->hasActiveCharacter()) {
+        engine->_messageQueue->clear();
+
+        initializeNPCDialogue(pActors[actor_id].npcId, true, &pActors[actor_id]);
+    }
+}
+
+void Game_StartHirelingDialogue(int hireling_id) {
+    assert(hireling_id == 0 || hireling_id == 1);
+
+    if (isHirelingsBlockedOnMap(engine->_currentLoadedMapId) || current_screen_type != SCREEN_GAME)
+        return;
+
+    engine->_messageQueue->clear();
+
+    FlatHirelings buf;
+    buf.Prepare();
+
+    int index = hireling_id + pParty->hirelingScrollPosition;
+    if (index < buf.Size()) {
+        if (buf.GetSacrificeStatus(index) && buf.GetSacrificeStatus(index)->inProgress)
+            return; // Hireling is being dark sacrificed.
+
+        initializeNPCDialogue(-1 - pParty->hirelingScrollPosition - hireling_id, true);
+    }
+}
+
 /**
  * Handles a message of an MM6 house.
  *
@@ -616,6 +647,9 @@ static void processMm6HouseMessage(UIMessageType msg, int param) {
     case UIMSG_SelectProprietorDialogueOption:
         selectProprietorDialogueOption(static_cast<DialogueId>(param));
         break;
+    case UIMSG_SelectHouseNPCDialogueOption:
+        selectHouseNPCDialogueOption(static_cast<DialogueId>(param));
+        break;
     case UIMSG_RentRoom:
         rentRoom(static_cast<HouseId>(param));
         break;
@@ -644,6 +678,19 @@ void Game::processMm6Messages() {
             }
         } else if (current_screen_type == SCREEN_HOUSE && msg != UIMSG_SelectCharacter && msg != UIMSG_CycleCharacters) {
             processMm6HouseMessage(msg, param);
+        } else if (current_screen_type == SCREEN_NPC_DIALOGUE && msg == UIMSG_Escape) {
+            pDialogueWindow = nullptr;
+        } else if (current_screen_type == SCREEN_NPC_DIALOGUE && msg == UIMSG_SelectNPCDialogueOption) {
+            static_cast<GUIWindow_Mm6Dialogue *>(pDialogueWindow.get())->selectOption(static_cast<DialogueId>(param));
+        } else if (msg == UIMSG_StartNPCDialogue && inGame) {
+            Game_StartDialogue(param);
+        } else if (msg == UIMSG_StartHireling1Dialogue || msg == UIMSG_StartHireling2Dialogue) {
+            Game_StartHirelingDialogue(msg == UIMSG_StartHireling1Dialogue ? 0 : 1);
+        } else if (msg == UIMSG_ScrollNPCPanel && inGame) {
+            FlatHirelings hirelings;
+            hirelings.Prepare();
+            int lastPosition = std::max(static_cast<int>(hirelings.Size()) - 2, 0);
+            pParty->hirelingScrollPosition = std::clamp(pParty->hirelingScrollPosition + (param ? 1 : -1), 0, lastPosition);
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
             current_screen_type = SCREEN_CHEST;
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_SHOP_INVENTORY) {
@@ -700,34 +747,6 @@ void Game::processMm6Messages() {
 }
 
 std::unique_ptr<GraphicsImage> gamma_preview_image; // 506E40
-
-void Game_StartDialogue(int actor_id) {
-    if (pParty->hasActiveCharacter()) {
-        engine->_messageQueue->clear();
-
-        initializeNPCDialogue(pActors[actor_id].npcId, true, &pActors[actor_id]);
-    }
-}
-
-void Game_StartHirelingDialogue(int hireling_id) {
-    assert(hireling_id == 0 || hireling_id == 1);
-
-    if (isHirelingsBlockedOnMap(engine->_currentLoadedMapId) || current_screen_type != SCREEN_GAME)
-        return;
-
-    engine->_messageQueue->clear();
-
-    FlatHirelings buf;
-    buf.Prepare();
-
-    int index = hireling_id + pParty->hirelingScrollPosition;
-    if (index < buf.Size()) {
-        if (buf.GetSacrificeStatus(index) && buf.GetSacrificeStatus(index)->inProgress)
-            return; // Hireling is being dark sacrificed.
-
-        initializeNPCDialogue(-1 - pParty->hirelingScrollPosition - hireling_id, true);
-    }
-}
 
 bool IsWindowSwitchable() {
     if (current_screen_type == SCREEN_NPC_DIALOGUE || current_screen_type == SCREEN_HOUSE

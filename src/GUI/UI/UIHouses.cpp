@@ -32,6 +32,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/Houses/MagicGuild.h"
 #include "GUI/UI/Houses/Bank.h"
 #include "GUI/UI/Houses/Jail.h"
@@ -514,7 +515,7 @@ bool enterHouse(HouseId uHouseID) {
         currentHouseNpc = 0;
     pMediaPlayer->OpenHouseMovie(houseRoom(uCurrentHouse_Animation).video_name);
     HouseType type = houseTable[uHouseID].uType;
-    if (isMm6 ? type >= HOUSE_TYPE_FIRE_GUILD && type <= HOUSE_TYPE_MERCENARY_GUILD || type == HOUSE_TYPE_SHADOW_GUILD : isMagicGuild(uHouseID)) {
+    if (isMm6 ? isGuildMm6(uHouseID) : isMagicGuild(uHouseID)) {
         // TODO(pskelton): check this behaviour
         if (!pParty->hasActiveCharacter()) // avoid nzi
             pParty->setActiveToFirstCanAct();
@@ -555,7 +556,7 @@ void prepareHouse(HouseId house) {
                 desc.npc = &pNPCStats->pNPCData[i];
 
                 houseNpcs.push_back(desc);
-                if (!(pNPCStats->pNPCData[i].flags & NPC_GREETED_SECOND)) {
+                if (!engine->resources()->isMm6() && !(pNPCStats->pNPCData[i].flags & NPC_GREETED_SECOND)) {
                     if (pNPCStats->pNPCData[i].flags & NPC_GREETED_FIRST) {
                         pNPCStats->pNPCData[i].flags &= ~NPC_GREETED_FIRST;
                         pNPCStats->pNPCData[i].flags |= NPC_GREETED_SECOND;
@@ -611,6 +612,16 @@ void NPCHireableDialogPrepare() {
 
 void selectHouseNPCDialogueOption(DialogueId topic) {
     NPCData *pCurrentNPCInfo = houseNpcs[currentHouseNpc].npc;
+
+    if (engine->resources()->isMm6()) {
+        selectMm6DialogueOption(topic, pCurrentNPCInfo);
+        if (window_SpeakInHouse && pDialogueWindow) { // The script can take the party elsewhere.
+            window_SpeakInHouse->setCurrentDialogue(isMm6OfferOpen() ? DIALOGUE_OTHER : DIALOGUE_MAIN);
+            window_SpeakInHouse->reinitDialogueWindow();
+            window_SpeakInHouse->initializeNPCDialogueButtons(mm6DialogueOptions(pCurrentNPCInfo, false));
+        }
+        return;
+    }
 
     if (topic >= DIALOGUE_SCRIPTED_LINE_1 && topic <= DIALOGUE_SCRIPTED_LINE_6) {
         DialogueId newTopic = handleScriptedNPCTopicSelection(topic, pCurrentNPCInfo);
@@ -1007,10 +1018,8 @@ bool GUIWindow_House::checkIfPlayerCanInteract() {
 }
 
 // TODO(Nik-RE-dev): maybe need to unify selectColor for all dialogue
-void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color selectColor, int topOptionShift, bool denseSpacing) const {
-    Recti window = this->frameRect;
-    window.x = SIDE_TEXT_BOX_POS_X;
-    window.w = SIDE_TEXT_BOX_WIDTH;
+void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color selectColor, int topOptionShift, bool denseSpacing) {
+    Recti window(SIDE_TEXT_BOX_POS_X, 0, SIDE_TEXT_BOX_WIDTH, render->GetRenderDimensions().h);
 
     assert(optionsText.size() == pDialogueWindow->pNumPresenceButton);
 
@@ -1080,8 +1089,14 @@ void GUIWindow_House::drawMm6House() {
         DrawTitleText(assets->pFontCreate.get(), 483, 108 + 94 * i, colorTable.EasternBlue, title, 3, window);
     }
 
-    if (currentHouseNpc != -1 && houseNpcs[currentHouseNpc].type == HOUSE_PROPRIETOR)
+    if (currentHouseNpc == -1)
+        return;
+    if (houseNpcs[currentHouseNpc].type == HOUSE_PROPRIETOR) {
         houseSpecificDialogue();
+    } else if (checkIfPlayerCanInteract()) {
+        drawMm6DialogueOptions(houseNpcs[currentHouseNpc].npc);
+        DrawDialoguePanel(current_npc_text);
+    }
 }
 
 void GUIWindow_House::houseDialogManager() {
@@ -1188,7 +1203,15 @@ void GUIWindow_House::initializeNPCDialogue(int npc) {
     if (!pDialogueWindow)
         return;
 
-    initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(houseNpcs[npc].npc));
+    NPCData *npcData = houseNpcs[npc].npc;
+    if (engine->resources()->isMm6()) {
+        resetMm6Conversation();
+        if (npcData->field_24 && !npcData->newsTopic)
+            npcData->newsTopic = pNPCStats->randomNewsMm6(engine->_mm6MapId);
+        initializeNPCDialogueButtons(mm6DialogueOptions(npcData, false));
+        return;
+    }
+    initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(npcData));
 }
 
 void GUIWindow_House::initializeNPCDialogueButtons(std::vector<DialogueId> optionList) {

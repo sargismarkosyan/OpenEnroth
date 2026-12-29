@@ -8,6 +8,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Random/Random.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/AutonoteTable.h"
@@ -52,7 +53,7 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
     case VAR_Race:
         return isInRange(value, RACE_FIRST, RACE_LAST);
     case VAR_HiredNPCHasSpeciality:
-        return isInRange(value, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST);
+        return isInRange(value, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST_MM6);
     case VAR_Award:
         return isInRange(value, AWARD_FIRST, AWARD_LAST);
     case VAR_QBits_QuestsDone:
@@ -2060,7 +2061,7 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             character._characterEventBits.reset(pValue);
             return true;
         case VAR_NPCs2:
-            if (getNPCType(speakingNpcId) == NPC_TYPE_QUEST && speakingNpcId == pValue) {
+            if (!engine->resources()->isMm6() && getNPCType(speakingNpcId) == NPC_TYPE_QUEST && speakingNpcId == pValue) {
                 npcIdToDismissAfterDialogue = pValue;
             } else {
                 npcIdToDismissAfterDialogue = 0;

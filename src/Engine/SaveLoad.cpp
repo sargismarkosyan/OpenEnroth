@@ -15,6 +15,7 @@
 #include "Engine/Resources/LOD.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Localization.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
@@ -218,6 +219,7 @@ bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRe
             pNPCStats->pNPCData = std::move(state.npcData);
             pNPCStats->pGroups = std::move(state.npcGroups);
             pMapDeltas = std::move(state.mapDeltas);
+            setNPCNamesOnLoad();
 
             gameTimer->setPaused(true);
             gameTimer->setTurnBased(false);

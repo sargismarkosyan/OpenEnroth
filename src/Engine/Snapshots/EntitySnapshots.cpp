@@ -620,6 +620,8 @@ void snapshot(const Party &src, Party_MM7 *dst) {
     snapshot(src.pArcomageWins, &dst->arcomageWins);
     snapshot(src.tavernNewsMm6, &dst->tavernNewsMm6);
     snapshot(src.tavernDrinksMm6, &dst->tavernDrinksMm6);
+    dst->numBribesMm6 = src.numBribesMm6;
+    dst->nextPilgrimageMonthMm6 = src.nextPilgrimageMonthMm6;
 
     // We can't save in arena, but doing proper serialization here anyway.
     if (src.arenaState == ARENA_STATE_INITIAL) {
@@ -735,6 +737,8 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
     reconstruct(src.arcomageWins, &dst->pArcomageWins);
     reconstruct(src.tavernNewsMm6, &dst->tavernNewsMm6);
     reconstruct(src.tavernDrinksMm6, &dst->tavernDrinksMm6);
+    dst->numBribesMm6 = src.numBribesMm6;
+    dst->nextPilgrimageMonthMm6 = src.nextPilgrimageMonthMm6;
 
     // We can't save in arena, but doing proper deserialization here anyway.
     if (src.field_7B5_in_arena_quest == 0) {

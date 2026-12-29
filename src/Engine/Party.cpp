@@ -131,6 +131,8 @@ void Party::Zero() {
     _questBits.reset();
     pArcomageWins.fill(0);
     tavernDrinksMm6.fill(false);
+    numBribesMm6 = 0;
+    nextPilgrimageMonthMm6 = 0;
     tavernNewsMm6.fill(0);
     arenaState = ARENA_STATE_INITIAL;
     arenaLevel = ARENA_LEVEL_INVALID;
@@ -861,6 +863,13 @@ int Party::GetPartyReputation() {
     LocationInfo *ddm_dlv = &currentLocationInfo();
 
     int npcRep = 0;
+    if (engine->resources()->isMm6()) { // A bad reputation is negative here.
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_BARD)) npcRep += 200;
+        for (NpcProfession profession : {NPC_PROFESSION_PIRATE, NPC_PROFESSION_GYPSY, NPC_PROFESSION_DUPER, NPC_PROFESSION_BURGLAR})
+            if (CheckHiredNPCSpeciality(profession)) npcRep -= 200;
+        return npcRep + ddm_dlv->reputation;
+    }
+
     if (CheckHiredNPCSpeciality(NPC_PROFESSION_PIRATE)) npcRep += 5;
     if (CheckHiredNPCSpeciality(NPC_PROFESSION_BURGLAR)) npcRep += 5;
     if (CheckHiredNPCSpeciality(NPC_PROFESSION_GYPSY)) npcRep += 5;
