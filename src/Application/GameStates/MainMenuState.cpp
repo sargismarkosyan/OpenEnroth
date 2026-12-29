@@ -20,7 +20,11 @@ MainMenuState::MainMenuState() {
 
 FsmAction MainMenuState::enter() {
     pAudioPlayer->stopSounds();
-    pAudioPlayer->MusicPlayTrack(engine->resources()->isMm6() ? MUSIC_MM6_MAIN_MENU : MUSIC_MAIN_MENU);
+    if (engine->resources()->isMm6()) {
+        pAudioPlayer->MusicPlayTrack(MUSIC_MM6_MAIN_MENU, 18500); // The track starts with 19 almost silent seconds.
+    } else {
+        pAudioPlayer->MusicPlayTrack(MUSIC_MAIN_MENU);
+    }
 
     current_screen_type = SCREEN_GAME;
 

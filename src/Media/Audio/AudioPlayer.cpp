@@ -46,7 +46,7 @@ extern OpenALSoundProvider *provider;
 
 AudioPlayer::~AudioPlayer() = default;
 
-void AudioPlayer::MusicPlayTrack(MusicId eTrack) {
+void AudioPlayer::MusicPlayTrack(MusicId eTrack, int skippedMs) {
     if (currentMusicTrack == eTrack)
         return;
 
@@ -61,7 +61,7 @@ void AudioPlayer::MusicPlayTrack(MusicId eTrack) {
             return;
         }
 
-        pCurrentMusicTrack = CreateAudioTrack(dfs->read(file_path));
+        pCurrentMusicTrack = CreateAudioTrack(dfs->read(file_path), skippedMs);
         if (pCurrentMusicTrack) {
             currentMusicTrack = eTrack;
 

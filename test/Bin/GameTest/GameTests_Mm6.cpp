@@ -1168,3 +1168,33 @@ MM6_TEST(ItemsOfDeadCharacters) {
     }
     engine->callObserver = previousObserver;
 }
+
+MM6_TEST(ItemsFindAPlaceInThePack) {
+    // An item that didn't fit under the mouse stayed in the hand, even with free space in the pack.
+    Character &character = prepareDrinker();
+    auto ids = pItemTable->items.indices();
+    ItemId big = *std::ranges::find_if(ids, [](ItemId id) { return isRegular(id) && Item(id).inventorySize() == Sizei(2, 4); });
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    auto place = [&](Pointi cell) {
+        pParty->setHoldingItem(Item(big));
+        game.pressAndReleaseButton(BUTTON_LEFT, 14 + 32 * cell.x + 4, 17 + 32 * cell.y + 4);
+        game.tick(1);
+        return pParty->pPickedItem.itemId == ITEM_NULL;
+    };
+
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    character.inventory.clear();
+    EXPECT_TRUE(place({5, 8})); // Too close to the bottom.
+    EXPECT_TRUE(character.inventory.entry(Pointi(0, 0)));
+    EXPECT_TRUE(place({6, 2}));
+    EXPECT_TRUE(character.inventory.entry(Pointi(6, 2)));
+    EXPECT_TRUE(place({5, 0})); // Overlaps the item before.
+    EXPECT_EQ(character.inventory.size(), 3);
+
+    while (character.inventory.canAdd(Sizei(1, 1)))
+        character.inventory.add(Item(*std::ranges::find_if(ids, [](ItemId id) { return isRegular(id) && Item(id).inventorySize() == Sizei(1, 1); })));
+    character.inventory.take(character.inventory.entry(Pointi(13, 8)));
+    EXPECT_FALSE(place({13, 8})); // No room at all.
+    EXPECT_EQ(pParty->pPickedItem.itemId, big);
+}

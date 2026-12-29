@@ -39,4 +39,9 @@ class OpenALTrack16 : public IAudioTrack {
     std::mutex _mutex; // Protects pDataSource access.
 };
 
-PAudioTrack CreateAudioTrack(Blob data);
+/**
+ * @param data                          Audio file.
+ * @param skippedMs                     Milliseconds to skip at the start. A track that starts over plays from its beginning.
+ * @return                              Track that is ready to play, or `nullptr` if the file can't be played.
+ */
+PAudioTrack CreateAudioTrack(Blob data, int skippedMs = 0);

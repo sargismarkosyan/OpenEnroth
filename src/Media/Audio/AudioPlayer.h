@@ -30,7 +30,14 @@ class AudioPlayer {
     void SetVoiceVolume(int level);
     void SetMusicVolume(int level);
 
-    void MusicPlayTrack(MusicId eTrack);
+
+    /**
+     * Plays a track in a loop. Does nothing if the track is playing already.
+     *
+     * @param eTrack                    Track to play.
+     * @param skippedMs                 Milliseconds to skip at the start.
+     */
+    void MusicPlayTrack(MusicId eTrack, int skippedMs = 0);
     void MusicStart();
     void MusicStop();
     void MusicPause();
