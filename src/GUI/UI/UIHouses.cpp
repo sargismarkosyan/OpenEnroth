@@ -748,10 +748,24 @@ void houseDialogueGoBackToTop() {
 }
 
 void createHouseUI(HouseId houseId) {
-    if (engine->resources()->isMm6()) { // TODO(sargism): Services other than shops.
-        HouseType type = houseTable[houseId].uType;
-        bool isShop = type == HOUSE_TYPE_GENERAL_STORE || (type >= HOUSE_TYPE_WEAPON_SHOP && type <= HOUSE_TYPE_MAGIC_SHOP);
-        window_SpeakInHouse = isShop ? std::make_unique<GUIWindow_Mm6Shop>(houseId) : std::make_unique<GUIWindow_House>(houseId);
+    if (engine->resources()->isMm6()) { // TODO(sargism): Banks, taverns, guilds, travel.
+        switch (houseTable[houseId].uType) {
+          case HOUSE_TYPE_WEAPON_SHOP:
+          case HOUSE_TYPE_ARMOR_SHOP:
+          case HOUSE_TYPE_MAGIC_SHOP:
+          case HOUSE_TYPE_GENERAL_STORE:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Mm6Shop>(houseId);
+            break;
+          case HOUSE_TYPE_TEMPLE:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Temple>(houseId);
+            break;
+          case HOUSE_TYPE_TRAINING_GROUND:
+            window_SpeakInHouse = std::make_unique<GUIWindow_Training>(houseId);
+            break;
+          default:
+            window_SpeakInHouse = std::make_unique<GUIWindow_House>(houseId);
+            break;
+        }
         if (houseNpcs.size() == 1)
             updateHouseNPCTopics(0);
         return;

@@ -98,6 +98,20 @@ int PriceCalculator::templeHealingCostForPlayer(const Character *player, float p
     int conditionTimeMultiplier = 1;
     int baseConditionMultiplier = 1; // condition good unless otherwise, base price for health and mana
 
+    if (engine->resources()->isMm6()) {
+        auto weekday = [&] (Condition condition) { // MM6 charges for the weekday the condition began on, not for its duration.
+            return player->conditions.has(condition) ? player->conditions.get(condition).toDurationSinceSilence().days() % 7 + 1 : 1;
+        };
+
+        if (conditionIdx >= CONDITION_DEAD && conditionIdx <= CONDITION_ERADICATED)
+            return std::max(1, static_cast<int>(weekday(conditionIdx) * (conditionIdx == CONDITION_ERADICATED ? 10 : 5) * priceMultiplier));
+
+        for (Condition condition : allConditions())
+            if (condition < CONDITION_DEAD)
+                conditionTimeMultiplier = std::max(conditionTimeMultiplier, weekday(condition));
+        return std::max(1, static_cast<int>(conditionTimeMultiplier * priceMultiplier));
+    }
+
     if (conditionIdx >= CONDITION_DEAD && conditionIdx <= CONDITION_ERADICATED) { // dead, petri, erad - serious
         if (conditionIdx <= CONDITION_PETRIFIED) {
             baseConditionMultiplier = 5; // dead or petri

@@ -360,6 +360,11 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         render->swapBuffers();
     }
 
+    if (window_SpeakInHouse) {
+        pMediaPlayer->Unload();
+        pDialogueWindow = nullptr;
+        window_SpeakInHouse = nullptr;
+    }
     pGUIWindow_CurrentChest = nullptr;
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;
