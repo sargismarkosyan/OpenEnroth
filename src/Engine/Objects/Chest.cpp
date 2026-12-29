@@ -1,9 +1,11 @@
 #include "Engine/Objects/Chest.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -162,6 +164,53 @@ bool Chest::ChestUI_WritePointedObjectStatusString() {
     }
 }
 
+static std::vector<InventoryEntry> stashEntries(ChestInventory *inventory) {
+    std::vector<InventoryEntry> result;
+    for (InventoryEntry entry : inventory->entries())
+        if (entry.zone() == INVENTORY_ZONE_STASH)
+            result.push_back(entry);
+    return result;
+}
+
+/**
+ * Moves items from the stash of a chest into its grid.
+ *
+ * @param inventory                     Chest inventory.
+ * @param entries                       Items to place, in this order.
+ * @param cells                         Cells of the grid to try, in this order.
+ * @param flags                         Chest flags.
+ * @return                              Number of items that didn't fit.
+ */
+static int placeStash(ChestInventory *inventory, std::span<const InventoryEntry> entries, std::span<const char> cells, ChestFlags flags) {
+    int buried = 0;
+    int width = inventory->gridSize().w;
+    for (InventoryEntry entry : entries) {
+        assert(!isRandomItem(entry->itemId) && "Checking that generated items are valid");
+
+        Sizei itemSize = entry->inventorySize();
+        for (char cell : cells) {
+            Pointi pos(cell % width, cell / width);
+
+            if (inventory->canAdd(pos, itemSize)) {
+                // TODO(captainurist): this is a weird place to call postGenerate, and we won't call it for items that
+                //                     end up buried. But it's here b/c we don't want to break the traces, at least now.
+                //                     Redo this properly and write a small test.
+                entry->postGenerate(ITEM_SOURCE_CHEST);
+                if (flags & CHEST_OPENED)
+                    entry->SetIdentified();
+                entry = inventory->add(pos, inventory->take(entry));
+                break;
+            }
+        }
+
+        if (entry.zone() == INVENTORY_ZONE_STASH) {
+            MM_TRACE("Cannot place item with id {} in the chest!", std::to_underlying(entry->itemId));
+            buried++;
+        }
+    }
+    return buried;
+}
+
 void Chest::PlaceItems(int uChestID) { // only used for setup
     Chest &chest = vChests[uChestID];
 
@@ -184,31 +233,25 @@ void Chest::PlaceItems(int uChestID) { // only used for setup
         chest_cells_map[random_chest_pos] = items_counter;
     }
 
-    Sizei chestSize = chest.inventory.gridSize();
-    for (InventoryEntry entry : chest.inventory.entries()) {
-        if (entry.zone() != INVENTORY_ZONE_STASH)
-            continue;
+    std::span cells(chest_cells_map, uChestArea);
+    if (!engine->resources()->isMm6()) {
+        placeStash(&chest.inventory, stashEntries(&chest.inventory), cells, chest.flags);
+    } else {
+        ChestInventory compact = chest.inventory;
 
-        assert(!isRandomItem(entry->itemId) && "Checking that generated items are valid");
+        std::vector<InventoryEntry> entries = stashEntries(&chest.inventory);
+        std::ranges::stable_sort(entries, std::ranges::greater(), [](const InventoryEntry &entry) { return entry->GetValue(); });
+        int buried = placeStash(&chest.inventory, entries, cells, chest.flags);
 
-        Sizei itemSize = entry->inventorySize();
-        for (int i = 0; i < uChestArea; i++) {
-            Pointi pos(chest_cells_map[i] % chestSize.w, chest_cells_map[i] / chestSize.w);
-
-            if (chest.inventory.canAdd(pos, itemSize)) {
-                // TODO(captainurist): this is a weird place to call postGenerate, and we won't call it for items that
-                //                     end up buried. But it's here b/c we don't want to break the traces, at least now.
-                //                     Redo this properly and write a small test.
-                entry->postGenerate(ITEM_SOURCE_CHEST);
-                if (chest.flags & CHEST_OPENED)
-                    entry->SetIdentified();
-                entry = chest.inventory.add(pos, chest.inventory.take(entry));
-                break;
-            }
+        if (buried > 0) {
+            std::ranges::sort(cells);
+            std::vector<InventoryEntry> compactEntries = stashEntries(&compact);
+            std::ranges::stable_sort(compactEntries, std::ranges::greater(), [](const InventoryEntry &entry) {
+                return entry->inventorySize().w * entry->inventorySize().h;
+            });
+            if (placeStash(&compact, compactEntries, cells, chest.flags) < buried)
+                chest.inventory = compact;
         }
-
-        if (entry.zone() == INVENTORY_ZONE_STASH)
-            MM_TRACE("Cannot place item with id {} in the chest!", std::to_underlying(entry->itemId));
     }
 
     chest.SetInitialized(true);

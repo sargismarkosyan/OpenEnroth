@@ -1012,3 +1012,36 @@ MM6_TEST(CrashReports) {
     EXPECT_TRUE(report.contains("Map: oute3.odm")) << report;
     EXPECT_TRUE(report.contains("Screen: SCREEN_GAME")) << report;
 }
+
+MM6_TEST(ChestsKeepTheBestItems) {
+    // Valuable items went missing under cheap ones when a chest was too small for everything in it.
+    Chest &chest = vChests[0];
+    auto ids = pItemTable->items.indices();
+    auto itemOfSize = [&](Sizei size) { return *std::ranges::find_if(ids, [&](ItemId id) { return isRegular(id) && Item(id).inventorySize() == size; }); };
+    ItemId big = itemOfSize({2, 4});
+    ItemId small = itemOfSize({1, 1});
+    Sizei grid = chest.inventory.gridSize();
+    int bigCount = (grid.w / 2) * (grid.h / 4);
+    auto buriedCount = [&] {
+        return std::ranges::count_if(chest.inventory.entries(), [](const auto &entry) { return entry.zone() == INVENTORY_ZONE_STASH; });
+    };
+
+    for (int i = 0; i < 20; i++) {
+        // Everything fits, but only when the big items are next to each other.
+        chest.inventory.clear();
+        for (int j = 0; j < bigCount; j++)
+            chest.inventory.stash(Item(big));
+        for (int j = 0; j < 4; j++)
+            chest.inventory.stash(Item(small));
+        Chest::PlaceItems(0);
+        EXPECT_EQ(buriedCount(), 0);
+
+        chest.inventory.clear();
+        for (int j = 0; j < grid.w * grid.h; j++)
+            chest.inventory.stash(Item(small));
+        chest.inventory.stash(Item(big));
+        Chest::PlaceItems(0);
+        EXPECT_EQ(buriedCount(), 8);
+        EXPECT_TRUE(std::ranges::any_of(chest.inventory.entries(), [&](const auto &entry) { return entry->itemId == big && entry.zone() == INVENTORY_ZONE_GRID; }));
+    }
+}
