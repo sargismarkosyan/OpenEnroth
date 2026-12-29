@@ -486,7 +486,7 @@ void Party::createDefaultParty() {
 
     for (Character &pCharacter : pCharacters) {
         if (pCharacter.classType == CLASS_KNIGHT)
-            pCharacter.sResMagicBase = 10;
+            (engine->resources()->isMm6() ? pCharacter.sResMindBase : pCharacter.sResMagicBase) = 10;
 
         pCharacter.lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
         for (MagicSchool page : allMagicSchools()) {

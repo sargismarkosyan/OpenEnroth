@@ -1008,7 +1008,7 @@ bool PartyCreationUI_LoopInternal() {
     item.Reset();
     for (unsigned i = 0; i < 4; ++i) {
         if (pParty->pCharacters[i].classType == CLASS_KNIGHT)
-            pParty->pCharacters[i].sResMagicBase = 10;
+            (engine->resources()->isMm6() ? pParty->pCharacters[i].sResMindBase : pParty->pCharacters[i].sResMagicBase) = 10;
         // TODO(pskelton): why just CHARACTER_BUFF_RESIST_WATER?
         pParty->pCharacters[i].pCharacterBuffs[CHARACTER_BUFF_RESIST_WATER].Reset();
         for (MagicSchool page : allMagicSchools()) {
