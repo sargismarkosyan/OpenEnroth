@@ -1758,6 +1758,10 @@ void Actor::Die(unsigned int uActorID) {
         if (pParty->monster_id_for_hunting[house] == actor->monsterInfo.id)
             pParty->monster_for_hunting_killed[house] = true;
 
+    if (engine->resources()->isMm6() && pParty->arenaState == ARENA_STATE_INITIAL &&
+        pMonsterStats->infos[actor->monsterInfo.id].hostilityType == HOSTILITY_FRIENDLY)
+        currentLocationInfo().reputation -= 100;
+
     for (SpellBuff &buff : actor->buffs)
         buff.Reset();
 

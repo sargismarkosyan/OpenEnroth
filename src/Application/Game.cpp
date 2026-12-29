@@ -329,11 +329,11 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
             current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
             current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_NPC_DIALOGUE ||
-            current_screen_type == SCREEN_CASTING) {
+            current_screen_type == SCREEN_CASTING || current_screen_type == SCREEN_GAMEOVER_WINDOW) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
-            if (uGameState == GAME_STATE_PARTY_DIED) { // TODO(sargism): Guardian Angel saves half of the gold and some health.
+            if (uGameState == GAME_STATE_PARTY_DIED) {
                 passWeekAfterPartyDeath();
                 engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), PartyPlacement(Vec3f(-9728, -11319, 160), 512, 0, 0));
                 viewer.changeMap();
@@ -826,6 +826,19 @@ static void processMm6HouseMessage(UIMessageType msg, int param) {
     }
 }
 
+/**
+ * Plays the videos of an ending and shows its last picture.
+ *
+ * @param isWon                         Whether it's the good ending.
+ */
+static void showEndingMm6(bool isWon) {
+    pMediaPlayer->PlayFullscreenMovie("comped");
+    pMediaPlayer->PlayFullscreenMovie(isWon ? "end_dome" : "planetxp");
+    if (isWon)
+        pMediaPlayer->PlayFullscreenMovie("end_seq1");
+    pGameOverWindow = std::make_unique<GUIWindow_GameOver>(isWon ? UIMSG_OnGameOverWindowClose : UIMSG_Quit);
+}
+
 void Game::processMm6Messages() {
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg = UIMSG_0;
@@ -834,7 +847,14 @@ void Game::processMm6Messages() {
         engine->_messageQueue->popMessage(&msg, &param, &param2);
         bool inGame = current_screen_type == SCREEN_GAME;
 
-        if (pGUIWindow_CastTargetedSpell && (msg == UIMSG_Escape || msg == UIMSG_ClickExitCharacterWindowBtn)) {
+        if (pGameOverWindow) {
+            if (msg == UIMSG_Escape)
+                pGameOverWindow = nullptr;
+        } else if (msg == UIMSG_OnGameOverWindowClose) {
+            engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), MAP_START_POINT_PARTY);
+        } else if (msg == UIMSG_Quit) {
+            uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
+        } else if (pGUIWindow_CastTargetedSpell && (msg == UIMSG_Escape || msg == UIMSG_ClickExitCharacterWindowBtn)) {
             if (current_screen_type == SCREEN_CASTING)
                 closeCastingScreen();
             CastSpellInfoHelpers::cancelSpellCastInProgress();
@@ -927,8 +947,13 @@ void Game::processMm6Messages() {
             static_cast<GUIWindow_Mm6Beacons *>(pGUIWindow_CurrentMenu.get())->clickBeacon(param);
         } else if (msg == UIMSG_RestWindow && inGame) {
             openRest();
+        } else if (msg == UIMSG_QuickSave && inGame && isInArena()) {
+            engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
+            pAudioPlayer->playUISound(SOUND_error);
         } else if (msg == UIMSG_QuickSave && inGame) {
             quickSaveGame();
+        } else if (msg == UIMSG_ShowGameOverWindow) {
+            showEndingMm6(param);
         } else if (msg == UIMSG_QuickLoad && inGame) {
             quickLoadGame();
         } else if (current_screen_type == SCREEN_REST) {
@@ -1671,7 +1696,7 @@ void Game::processQueuedMessages() {
                 break;
             }
             case UIMSG_QuickSave:
-                if (engine->_currentLoadedMapId == MAP_ARENA) {
+                if (isInArena()) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {
@@ -1717,7 +1742,9 @@ void Game::passWeekAfterPartyDeath() {
     pParty->GetPlayingTime() += Duration::fromDays(7);
     pParty->last_regenerated = pParty->GetPlayingTime(); // No regeneration over the skipped week.
     pParty->uFlags &= ~(PARTY_FLAG_WATER_DAMAGE | PARTY_FLAG_BURNING);
-    pParty->SetGold(0);
+    SpellBuff &angel = pParty->pPartyBuffs[PARTY_BUFF_MM6_GUARDIAN_ANGEL];
+    Mastery angelMastery = engine->resources()->isMm6() && angel.Active() ? angel.skillMastery : MASTERY_NONE;
+    pParty->SetGold(angelMastery == MASTERY_NONE ? 0 : pParty->GetGold() / 2);
     pActiveOverlayList->Reset();
     pParty->pPartyBuffs.fill(SpellBuff());
 
@@ -1734,6 +1761,10 @@ void Game::passWeekAfterPartyDeath() {
                           // memset(pParty->pCharacters[i].pCharacterBuffs.data(),
                           // 0, 0x180u); //(pCharacterBuffs[0], 0, 384)
         character.health = 1; // TODO(captainurist): MM8 respawns with full HP and SP, implement that for MM8.
+        if (angelMastery == MASTERY_EXPERT)
+            character.health = character.GetMaxHealth() / 2;
+        else if (angelMastery == MASTERY_MASTER)
+            character.health = character.GetMaxHealth();
     }
     pParty->setActiveCharacterIndex(0);
 }

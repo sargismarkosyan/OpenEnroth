@@ -72,7 +72,7 @@ void GUIWindow_Temple::donateDialogue() {
         pParty->TakeGold(price);
         LocationInfo *ddm = &currentLocationInfo();
 
-        if (engine->resources()->isMm6()) { // TODO(sargism): Blessings for parties with a reputation above 200, this needs spells.
+        if (engine->resources()->isMm6()) {
             if (ddm->reputation < 200)
                 ddm->reputation = std::min(ddm->reputation + 200, 200);
             if (isBaaTemple() && ddm->reputation > -800)
@@ -82,7 +82,15 @@ void GUIWindow_Temple::donateDialogue() {
         }
         int day = pParty->uCurrentDayOfMonth % 7;
         int counter = _templeSpellCounter[pParty->activeCharacterIndex()] % 7;
-        if (counter == day && !engine->resources()->isMm6()) {
+        if (counter == day && engine->resources()->isMm6()) {
+            static constexpr std::array<std::pair<int, SpellId>, 5> BLESSINGS = {{
+                {200, SPELL_MM6_GUARDIAN_ANGEL}, {400, SPELL_MM6_WIZARD_EYE}, {600, SPELL_MM6_DAY_OF_THE_GODS},
+                {800, SPELL_MM6_HOUR_OF_POWER}, {1000, SPELL_MM6_DAY_OF_PROTECTION}
+            }};
+            for (auto [reputation, spell] : BLESSINGS)
+                if (pParty->GetPartyReputation() > reputation)
+                    pushTempleSpell(spell);
+        } else if (counter == day) {
             if (ddm->reputation <= -5)
                 pushTempleSpell(SPELL_AIR_WIZARD_EYE);
             if (ddm->reputation <= -10)

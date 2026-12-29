@@ -756,6 +756,8 @@ void GameUI_DrawFoodAndGold() {
     int text_y;
 
     if (engine->resources()->isMm6()) {
+        if (current_screen_type == SCREEN_GAMEOVER_WINDOW)
+            return;
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, 356}, colorTable.Yellow, fmt::format("\r086{}", pParty->GetFood()), pPrimaryWindow->frameRect);
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, 356}, colorTable.Yellow, fmt::format("\r022{}", pParty->GetGold()), pPrimaryWindow->frameRect);
         render->EndTextNew();

@@ -162,7 +162,7 @@ void Menu::EventLoop() {
                 continue;
             }
             case UIMSG_Game_OpenSaveGameDialog: {
-                if (engine->_currentLoadedMapId == MAP_ARENA) {
+                if (isInArena()) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {
