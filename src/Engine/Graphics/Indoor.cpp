@@ -41,6 +41,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
 
@@ -1126,8 +1127,10 @@ void IndoorLocation::PrepareDecorationsRenderList_BLV(unsigned int uDecorationID
               pLevelDecorations[uDecorationID].vPosition.y);
     v11 = pSpriteFrameTable->GetFrame(decoration->uSpriteID, v37 + Duration::fromTicks(v10));
 
-    // error catching
-    if (v11->spriteName == "null") assert(false);
+    if (v11->spriteName == "null") {
+        assert(engine->resources()->isMm6()); // MM6's unused level zdtl01 has a decoration without a sprite.
+        return;
+    }
 
     v30 = billboardFlagsForSprite(v11->flags, v9);
 
