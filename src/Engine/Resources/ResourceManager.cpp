@@ -1,7 +1,9 @@
 #include "ResourceManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -28,6 +30,49 @@
 
 #include "EngineFileSystem.h"
 #include "TileGenerator.h"
+
+/**
+ * Rebuilds the colors of an MM6 add-on icon that was stored without a palette. Each palette index gets the median color
+ * of the same pixels in the original icon, and pixels that are nearly the same in both icons are taken from the original.
+ *
+ * @param raw                           LOD entry of the add-on icon.
+ * @param original                      Icon from the main LOD, in another language.
+ * @return                              Icon with colors, or an empty image if the entry isn't such an icon.
+ */
+static RgbaImage recolorFromOriginal(const Blob &raw, const RgbaImage &original) {
+    constexpr size_t headerSize = 48;
+    constexpr int maxDifference = 30;
+    if (raw.size() != headerSize + original.pixels().size())
+        return {};
+    const uint8_t *indices = static_cast<const uint8_t *>(raw.data()) + headerSize;
+
+    std::array<std::array<std::vector<uint8_t>, 3>, 256> channels;
+    for (size_t i = 0; i < original.pixels().size(); i++) {
+        Color color = original.pixels()[i];
+        channels[indices[i]][0].push_back(color.r);
+        channels[indices[i]][1].push_back(color.g);
+        channels[indices[i]][2].push_back(color.b);
+    }
+
+    std::array<Color, 256> palette;
+    for (size_t i = 0; i < palette.size(); i++) {
+        if (channels[i][0].empty())
+            continue;
+        for (std::vector<uint8_t> &values : channels[i])
+            std::ranges::nth_element(values, values.begin() + values.size() / 2);
+        size_t middle = channels[i][0].size() / 2;
+        palette[i] = Color(channels[i][0][middle], channels[i][1][middle], channels[i][2][middle]);
+    }
+
+    RgbaImage result = RgbaImage::uninitialized(original.width(), original.height());
+    for (size_t i = 0; i < original.pixels().size(); i++) {
+        Color a = original.pixels()[i];
+        Color b = palette[indices[i]];
+        bool isSame = std::max({std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)}) <= maxDifference;
+        result.pixels()[i] = isSame ? a : b;
+    }
+    return result;
+}
 
 static Palette maskedPalette(const LodImage &image, const ResourceMask &mask, bool isMm6 = false) {
     Palette result = image.palette;
@@ -225,6 +270,9 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
     for (const auto &patch : _iconsPatchReaders) {
         if (!patch->exists(name))
             continue;
+        if (name == "options" && _isMm6)
+            if (RgbaImage result = recolorFromOriginal(patch->read(name), tryDecode(_iconsLodReader)))
+                return result;
         try {
             return tryDecode(*patch);
         } catch (const std::exception &e) {
