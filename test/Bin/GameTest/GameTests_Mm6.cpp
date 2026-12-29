@@ -12,6 +12,7 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -31,8 +32,11 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
 
+#include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
 
 // Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
 // These tests need `--mm6` and the data of MM6, and are skipped with the data of MM7.
@@ -516,4 +520,36 @@ MM6_TEST(JumpIntoShopSign) {
         game.tick(1);
         EXPECT_TRUE(pParty->pos.x < -8640 || std::abs(pParty->pos.y + 6580) > 20) << start << " " << pParty->pos.x << " " << pParty->pos.y;
     }
+}
+
+MM6_TEST(HouseMenuHoverHitbox) {
+    // House menu options in MM6 used to have hitboxes 6 pixels shorter than the rendered text,
+    // so hovering the bottom of a menu label missed it and kept the previous item highlighted.
+    game.runGameRoutine([] {
+        if (enterHouse(HOUSE_FIRST_WEAPON_SHOP))
+            createHouseUI(HOUSE_FIRST_WEAPON_SHOP);
+    });
+    game.tick(2);
+    ASSERT_NE(pDialogueWindow, nullptr);
+    ASSERT_GE(pDialogueWindow->pNumPresenceButton, 3);
+
+    int prevBottom = 0;
+    for (int i = 0; i < pDialogueWindow->pNumPresenceButton; ++i) {
+        int buttonIndex = pDialogueWindow->pStartingPosActiveItem + i;
+        GUIButton *button = pDialogueWindow->GetControl(buttonIndex);
+        ASSERT_NE(button, nullptr);
+        ASSERT_FALSE(button->label.empty());
+
+        int expectedHeight = assets->pFontArrus->CalcTextHeight(button->label, SIDE_TEXT_BOX_WIDTH, 0) + 6;
+        EXPECT_EQ(button->rect.h, expectedHeight) << i;
+        EXPECT_LE(prevBottom, button->rect.y) << i;
+        prevBottom = button->rect.y + button->rect.h;
+
+        // Hover near the bottom-right of the rendered text (both used to be outside the hitbox).
+        game.moveMouse(SIDE_TEXT_BOX_POS_X + SIDE_TEXT_BOX_WIDTH - 2, button->rect.y + expectedHeight - 2);
+        game.tick(1);
+        EXPECT_EQ(pDialogueWindow->pCurrentPosActiveItem, buttonIndex) << i;
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
 }

@@ -1053,7 +1053,7 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
         }
     }
 
-    int padding = engine->resources()->isMm6() ? 0 : 6;
+    int spacingPadding = engine->resources()->isMm6() ? 0 : 6;
     int spacing = 0;
     int offset = topOptionShift;
     if (!denseSpacing) {
@@ -1070,13 +1070,15 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
         if (!optionsText[i].empty()) {
             Color textColor = (pDialogueWindow->pCurrentPosActiveItem == buttonIndex) ? selectColor : colorTable.White;
             int textHeight = assets->pFontArrus->CalcTextHeight(optionsText[i], window.w, 0);
+            button->rect.x = window.x;
+            button->rect.w = window.w;
             button->rect.y = spacing + offset;
-            button->rect.h = textHeight + padding;
+            button->rect.h = textHeight + 6;
             button->label = optionsText[i];
             if (denseSpacing) {
                 offset += assets->pFontArrus->GetHeight() - 3 + textHeight;
             } else {
-                offset = button->rect.y + textHeight - 1 + padding;
+                offset = button->rect.y + textHeight - 1 + spacingPadding;
             }
             DrawTitleText(assets->pFontArrus.get(), 0, button->rect.y, textColor, optionsText[i], 3, window);
         } else if (button) {
