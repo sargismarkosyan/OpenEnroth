@@ -151,8 +151,7 @@ static bool detectCompressedPseudoImageWith(const Blob &blob) {
 
     return header.size == 0 && header.width == 0 && header.height == 0 &&
         header.widthLn2 == 0 && header.heightLn2 == 0 &&
-        header.paletteId == 0 && header.anotherPaletteId == 0 &&
-        ((header.flags & 256) || (header.flags == 0 && header.decompressedSize > 0)) &&
+        ((header.flags & 256) || header.dataSize > 0) && // GrayFace's patch doesn't set the flag and has garbage in palette ids.
         blob.size() == sizeof(Header) + header.dataSize;
 }
 

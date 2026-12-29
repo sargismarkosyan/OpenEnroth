@@ -179,6 +179,21 @@ UNIT_TEST(LodFormats, CompressedPseudoImageMm6AndMm8_Empty) {
         EXPECT_EQ(lod::decodeMaybeCompressed(*entry).size(), 0);
 }
 
+UNIT_TEST(LodFormats, CompressedPseudoImageMm6_NoFlag) {
+    // GrayFace's MM6 patch has files without the text flag, some of them not packed and some with garbage in palette
+    // ids. They should still be recognized, and a palette, which has no pixel data, should not.
+    LodImageHeader_MM6 header = LodImageHeader_MM6();
+    header.dataSize = 4;
+    header.anotherPaletteId = 1;
+    std::string entry(sizeof(header), '\0');
+    std::memcpy(entry.data(), &header, sizeof(header));
+    EXPECT_EQ(lod::decodeMaybeCompressed(Blob::fromString(entry + "data")).str(), "data");
+
+    header.dataSize = 0;
+    std::memcpy(entry.data(), &header, sizeof(header));
+    EXPECT_FALSE(lod::detectCompressedPseudoImageMm6(Blob::fromString(entry + std::string(768, 'x'))));
+}
+
 UNIT_TEST(LodFormats, ImageMm6AndMm8) {
     // Images should decode with either header, MM8's in EnglishD.lod included, and neither should pass for the other.
     Blob mm6 = lod::encodeImageMm6(testImage());
