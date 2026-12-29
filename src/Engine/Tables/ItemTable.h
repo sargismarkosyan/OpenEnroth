@@ -17,10 +17,10 @@ class Blob;
 
 struct ItemTable {
     void Initialize(ResourceManager *resourceManager);
-    void LoadStandardEnchantments(const Blob &stditems);
-    void LoadSpecialEnchantments(const Blob &spcitems);
-    void LoadItems(const Blob &items);
-    void LoadRandomItems(const Blob &rnditems);
+    void LoadStandardEnchantments(const Blob &stditems, bool isMm6 = false);
+    void LoadSpecialEnchantments(const Blob &spcitems, bool isMm6 = false);
+    void LoadItems(const Blob &items, bool isMm6 = false);
+    void LoadRandomItems(const Blob &rnditems, bool isMm6 = false);
     void LoadPotions(const Blob &potions);
     void LoadPotionNotes(const Blob &notes);
     void LoadItemSizes();
@@ -30,7 +30,7 @@ struct ItemTable {
      */
     void generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *pItem);
 
-    /** Item data for all items in the game. */
+    /** Item data for all items in the game. MM6 items keep their MM6 ids, which mean other items in `ItemId`. */
     IndexedArray<ItemData, ITEM_FIRST_VALID, ITEM_LAST_VALID> items;
 
     /** Item sizes in inventory slots for all items in the game. */

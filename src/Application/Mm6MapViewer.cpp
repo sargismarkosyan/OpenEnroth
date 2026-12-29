@@ -142,8 +142,7 @@ void Mm6MapViewer::loadTables() {
     pHostilityTable = new HostilityTable(); // TODO(sargism): Everyone is friendly, there is no combat yet.
     pNPCStats = new NPCStats(); // TODO(sargism): Empty, nobody can be talked to or hired yet.
     pItemTable = new ItemTable();
-    for (ItemData &item : pItemTable->items)
-        item.type = ITEM_TYPE_REAGENT; // Party movement looks up slots of wearable items, and reagents have none.
+    pItemTable->Initialize(engine->resources());
 
     pParty->Zero();
     pParty->uCurrentHour = 9;

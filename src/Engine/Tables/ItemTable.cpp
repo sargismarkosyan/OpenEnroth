@@ -1,5 +1,6 @@
 #include "ItemTable.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdlib>
@@ -29,13 +30,18 @@
 #include "Utility/String/Transformations.h"
 #include "Utility/String/Split.h"
 
-void ItemTable::LoadStandardEnchantments(const Blob &stditems) {
+void ItemTable::LoadStandardEnchantments(const Blob &stditems, bool isMm6) {
     // stditems.txt has two sections.
     std::vector<std::string_view> lines = split(stditems.str()).by("\r\n").drop(4).skip("");
 
     // #1 Standard Bonuses by Group: attribute name (localized) | suffix (localized) | chance by item type....
+    std::vector<Attribute> attributes(allEnchantableAttributes().begin(), allEnchantableAttributes().end());
+    if (isMm6) {
+        attributes.resize(std::to_underlying(ATTRIBUTE_RESIST_WATER) + 1); // Fire, electricity and cold.
+        attributes.push_back(ATTRIBUTE_RESIST_BODY); // Poison.
+    }
     standardEnchantmentChanceSumByItemType.fill(0);
-    for (auto [line, i] : view(lines).zip(allEnchantableAttributes())) {
+    for (auto [line, i] : view(lines).zip(attributes)) {
         std::array<std::string_view, 11> tokens = split(line).by('\t');
         standardEnchantments[i].attributeName = unquote(tokens[0]);
         standardEnchantments[i].itemSuffix = unquote(tokens[1]);
@@ -48,16 +54,18 @@ void ItemTable::LoadStandardEnchantments(const Blob &stditems) {
     }
 
     // #2 Bonus range for Standard by Level: (empty) | treasure level | min | max.
-    for (auto [line, i] : view(lines).drop(allEnchantableAttributes().size() + 3).zip(standardEnchantmentRangeByTreasureLevel.indices())) {
+    for (auto [line, i] : view(lines).drop(attributes.size() + 3).zip(standardEnchantmentRangeByTreasureLevel.indices())) {
         std::array<std::string_view, 4> rangeTokens = split(line).by('\t');
         standardEnchantmentRangeByTreasureLevel[i] = Segment(fromString<int>(rangeTokens[2]), fromString<int>(rangeTokens[3]));
     }
 }
 
-void ItemTable::LoadSpecialEnchantments(const Blob &spcitems) {
+void ItemTable::LoadSpecialEnchantments(const Blob &spcitems, bool isMm6) {
     // spcitems.txt table structure: description (localized) | suffix/prefix (localized) | chance by item type... | gold value | enchantment level.
     for (auto [line, i] : split(spcitems.str()).by("\r\n").drop(4).skip("").zip(specialEnchantments.indices())) {
         std::array<std::string_view, 17> tokens = split(line).by('\t');
+        if (isMm6 && tokens[1].empty())
+            break; // MM6 has 59 special enchantments, a row with sums follows.
         specialEnchantments[i].description = unquote(tokens[0]);
         specialEnchantments[i].itemSuffixOrPrefix = unquote(tokens[1]);
 
@@ -86,7 +94,7 @@ void ItemTable::LoadSpecialEnchantments(const Blob &spcitems) {
     }
 }
 
-void ItemTable::LoadItems(const Blob &itemsBlob) {
+void ItemTable::LoadItems(const Blob &itemsBlob, bool isMm6) {
     // items.txt table structure: index | icon | name (localized) | value | type | skill | damage | mod | material | ...
 
     static const std::map<std::string, ItemType, ascii::NoCaseLess> equipStatMap = { // TODO(captainurist): #enum use enum serialization
@@ -140,6 +148,11 @@ void ItemTable::LoadItems(const Blob &itemsBlob) {
     for (std::string_view line : split(itemsBlob.str()).by("\r\n").drop(2).skip("")) {
         std::array<std::string_view, 17> tokens = split(line).by('\t');
         ItemId item_counter = ItemId(fromString<int>(tokens[0]));
+        if (isMm6) {
+            if (tokens[1].empty())
+                continue; // Placeholders, items 0, 299 and 399.
+            std::shift_right(tokens.begin() + 12, tokens.end(), 1); // MM6 has one column less before the offsets.
+        }
         items[item_counter].iconName = unquote(tokens[1]);
         items[item_counter].name = unquote(tokens[2]);
         items[item_counter].baseValue = fromString<int>(tokens[3]);
@@ -150,7 +163,7 @@ void ItemTable::LoadItems(const Blob &itemsBlob) {
         if (!diceRollTokens[1].empty()) {
             items[item_counter].damageDice = fromString<int>(diceRollTokens[0]);
             items[item_counter].damageRoll = fromString<int>(diceRollTokens[1]);
-        } else if (damagePrefix != 's' && damagePrefix != 'm') {
+        } else if (damagePrefix != 's' && damagePrefix != 'm' && damagePrefix != 'p') {
             items[item_counter].damageDice = fromString<int>(diceRollTokens[0]);
             items[item_counter].damageRoll = 1;
         } else {
@@ -200,10 +213,11 @@ void ItemTable::LoadItems(const Blob &itemsBlob) {
     }
 }
 
-void ItemTable::LoadRandomItems(const Blob &rnditems) {
+void ItemTable::LoadRandomItems(const Blob &rnditems, bool isMm6) {
     // rnditems.txt has two sections.
     std::vector<std::string_view> lines = split(rnditems.str()).by("\r\n").drop(4).skip("");
-    constexpr size_t section1Size = 618;
+    const size_t section1Size = isMm6 ? 399 : 618;
+    const size_t section2Start = section1Size + (isMm6 ? 2 : 1); // MM6 also has a row with sums in between.
 
     // #1 Per-item chances: item index | id (e.g. "ring1", not used) | chance by treasure level 1-6.
     for (std::string_view line : view(lines).drop(0).resize(section1Size, "")) {
@@ -223,7 +237,7 @@ void ItemTable::LoadRandomItems(const Blob &rnditems) {
 
     // #2: Enchantment chances by level: line type (not localized, not used) | enchantment type (not localized, not used) | chance by treasure level 1-6.
     auto chancesArray = std::array{&standardEnchantmentChanceForEquipment, &specialEnchantmentChanceForEquipment, &specialEnchantmentChanceForWeapons};
-    for (auto [line, chances] : view(lines).drop(section1Size + 1).zip(chancesArray)) {
+    for (auto [line, chances] : view(lines).drop(section2Start).zip(chancesArray)) {
         std::array<std::string_view, 8> tokens = split(line).by('\t');
         for (ItemTreasureLevel i : chances->indices())
             (*chances)[i] = fromString<int>(tokens[2 + std::to_underlying(i) - std::to_underlying(ITEM_TREASURE_LEVEL_FIRST_RANDOM)]);
@@ -232,19 +246,23 @@ void ItemTable::LoadRandomItems(const Blob &rnditems) {
 
 //----- (00456D84) --------------------------------------------------------
 void ItemTable::Initialize(ResourceManager *resourceManager) {
-    LoadPotions(resourceManager->eventsText("potion.txt"));
-    LoadPotionNotes(resourceManager->eventsText("potnotes.txt"));
-    LoadStandardEnchantments(resourceManager->eventsText("stditems.txt"));
-    LoadSpecialEnchantments(resourceManager->eventsText("spcitems.txt"));
-    LoadItems(resourceManager->eventsText("items.txt"));
-    LoadRandomItems(resourceManager->eventsText("rnditems.txt"));
+    bool isMm6 = resourceManager->isMm6();
+    if (!isMm6) { // TODO(sargism): MM6 has its potion recipes in useitems.txt.
+        LoadPotions(resourceManager->eventsText("potion.txt"));
+        LoadPotionNotes(resourceManager->eventsText("potnotes.txt"));
+    }
+    LoadStandardEnchantments(resourceManager->eventsText("stditems.txt"), isMm6);
+    LoadSpecialEnchantments(resourceManager->eventsText("spcitems.txt"), isMm6);
+    LoadItems(resourceManager->eventsText("items.txt"), isMm6);
+    LoadRandomItems(resourceManager->eventsText("rnditems.txt"), isMm6);
 
     Item::PopulateSpecialBonusMap();
     Item::PopulateArtifactBonusMap();
     LoadItemSizes();
 
     // Patch up the data - we want wetsuits to be armor.
-    items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
+    if (!isMm6)
+        items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
 }
 
 //----- (00453B3C) --------------------------------------------------------
