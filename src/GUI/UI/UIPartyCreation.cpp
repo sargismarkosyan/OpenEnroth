@@ -67,18 +67,13 @@ GUIButton* pPlayerCreationUI_BtnMinus;
 
 static Duration errorMessageExpireTime; // expiration time (anim timer) of error message
 
-static constexpr std::array<const char *, 12> kMm6PortraitPrefixes = {
-    "malea", "maleb", "malec", "maled", "malee", "malef", "maleg", "maleh",
-    "girla", "girlb", "girlc", "girld"
-};
-
 static constexpr std::array<Class, 6> kMm6Classes = {
     CLASS_KNIGHT, CLASS_PALADIN, CLASS_ARCHER,
     CLASS_CLERIC, CLASS_SORCERER, CLASS_DRUID
 };
 
 static int mm6FaceCount() {
-    return static_cast<int>(kMm6PortraitPrefixes.size());
+    return static_cast<int>(mm6PlayerPortraitsNames.size());
 }
 
 static bool isMm6Class(Class cls) {
@@ -821,7 +816,7 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
     if (isMm6) {
         ui_partycreation_portraits.fill(nullptr);
         for (int uX = 0; uX < mm6FaceCount(); ++uX)
-            ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", kMm6PortraitPrefixes[uX]));
+            ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", mm6PlayerPortraitsNames[uX]));
     } else {
         for (int uX = 0; uX < 22; ++uX)
             ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", pPlayerPortraitsNames[uX]));

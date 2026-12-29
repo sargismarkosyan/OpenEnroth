@@ -229,10 +229,13 @@ void GUIWindow_GameMenu::Update() {
 
 //----- (00491CB5) --------------------------------------------------------
 void GameUI_LoadPlayerPortraitsAndVoices() {
+    bool isMm6 = engine->resources()->isMm6();
+    unsigned faceCount = isMm6 ? 53 : 56;
     for (unsigned i = 0; i < 4; ++i) {
-        for (unsigned j = 0; j < 56; ++j) {
+        int face = pParty->pCharacters[i].uCurrentFace;
+        for (unsigned j = 0; j < faceCount; ++j) {
             game_ui_player_faces[i][j] = assets->getIcon(
-                fmt::format("{}{:02}", pPlayerPortraitsNames[pParty->pCharacters[i].uCurrentFace], j + 1));
+                fmt::format("{}{:02}", isMm6 ? mm6PlayerPortraitsNames[face] : pPlayerPortraitsNames[face], j + 1));
         }
     }
 
@@ -752,7 +755,14 @@ static std::string toCompactString(int value) {
 void GameUI_DrawFoodAndGold() {
     int text_y;
 
-    if (uGameState != GAME_STATE_FINAL_WINDOW && pPrimaryWindow) { // The MM6 mode has no game window.
+    if (engine->resources()->isMm6()) {
+        GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, 356}, colorTable.Yellow, fmt::format("\r086{}", pParty->GetFood()), pPrimaryWindow->frameRect);
+        GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, 356}, colorTable.Yellow, fmt::format("\r022{}", pParty->GetGold()), pPrimaryWindow->frameRect);
+        render->EndTextNew();
+        return;
+    }
+
+    if (uGameState != GAME_STATE_FINAL_WINDOW) {
         text_y = _44100D_should_alter_right_panel() != 0 ? 381 : 322;
 
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, text_y}, uGameUIFontMain, fmt::format("\r087{}", toCompactString(pParty->GetFood())), pPrimaryWindow->frameRect, 0, uGameUIFontShadow);

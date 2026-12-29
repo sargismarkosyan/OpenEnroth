@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/BSPModel.h"
@@ -20,6 +21,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ObjectTable.h"
 
@@ -72,8 +74,6 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
             int starty16 = partyy16 - (rect.h << 16) / (2 * zoom) * imageWidth;
 
             // TODO(pskelton): could stretch texture rather than rescale
-            assert(rect.w == 137 && rect.h == 117);
-
             RgbaImage minimapImage = RgbaImage::solid(Color(), rect.size());
             int step16 = (1 << 16) * imageWidth / zoom;
             for (int dstY = 0, srcY16 = starty16; dstY < rect.h; ++dstY, srcY16 += step16) {
@@ -92,7 +92,11 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
         }
         render->BeginLines2D();
     } else if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-        render->FillRect(rect, colorTable.NavyBlue);
+        if (engine->resources()->isMm6()) {
+            render->DrawQuad2D(assets->getIcon("mapback"), {482, 25});
+        } else {
+            render->FillRect(rect, colorTable.NavyBlue);
+        }
         uNumBlueFacesInBLVMinimap = 0;
         render->BeginLines2D();
         for (unsigned i = 0; i < (unsigned)pIndoor->mapOutlines.size(); ++i) {
@@ -260,8 +264,9 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
     if (rotate < 128 || rotate > 1920) arrow_idx = 7;
     render->DrawQuad2D(game_ui_minimap_dirs[arrow_idx], {center.x - 3, center.y - 3});
 
-    render->SetUIClipRect(Recti(541, 0, 26, 480));
-    render->DrawQuad2D(game_ui_minimap_compass, {static_cast<int>(floorf((pParty->_viewYaw * 0.1171875) + 0.5f) + 285), 136});
+    bool isMm6 = engine->resources()->isMm6();
+    render->SetUIClipRect(isMm6 ? Recti(536, 0, 42, 480) : Recti(541, 0, 26, 480));
+    render->DrawQuad2D(game_ui_minimap_compass, {static_cast<int>(floorf((pParty->_viewYaw * 0.1171875) + 0.5f) + (isMm6 ? 288 : 285)), isMm6 ? 10 : 136});
     render->ResetUIClipRect();
     render->DrawQuad2D(game_ui_minimap_frame, {468, 0});
 }
@@ -282,7 +287,7 @@ std::string GameUI_GetMinimapHintText() {
     global_coord_X =
         (int64_t)((double)(pX - 557) * v3 + (double)pParty->pos.x);
     global_coord_Y =
-        (int64_t)((double)pParty->pos.y - (double)(pY - 74) * v3);
+        (int64_t)((double)pParty->pos.y - (double)(pY - (engine->resources()->isMm6() ? 82 : 74)) * v3);
     if (uCurrentlyLoadedLevelType != LEVEL_OUTDOOR ||
         pOutdoor->pBModels.empty()) {
         if (engine->_currentLoadedMapId == MAP_INVALID) {

@@ -282,6 +282,7 @@ void Game::mm6GameLoop() {
 
     Mm6MapViewer viewer(mapFileName.substr(0, mapFileName.rfind('.')));
     viewer.load();
+    GameUI_LoadPlayerPortraitsAndVoices();
 
     SetCurrentMenuID(MENU_NONE);
     current_screen_type = SCREEN_GAME;
@@ -298,17 +299,28 @@ void Game::mm6GameLoop() {
                 int param = 0;
                 int param2 = 0;
                 engine->_messageQueue->popMessage(&msg, &param, &param2);
-                if (msg == UIMSG_Escape) {
+                if (msg == UIMSG_Escape || msg == UIMSG_GameMenuButton) {
                     gameTimer->setPaused(true);
                     current_screen_type = SCREEN_MENU;
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
                     break;
                 }
-                if (msg == UIMSG_Game_Action)
+                if (msg == UIMSG_Game_Action) {
                     viewer.interact();
+                } else if (msg == UIMSG_ClickZoomInBtn) {
+                    setMinimapZoom(viewparams->uMinimapZoom * 2);
+                } else if (msg == UIMSG_ClickZoomOutBtn) {
+                    setMinimapZoom(viewparams->uMinimapZoom / 2);
+                } else if (msg == UIMSG_SelectCharacter && param != pParty->activeCharacterIndex()) {
+                    GameUI_OnPlayerPortraitLeftClick(param); // TODO(sargism): Open the character screen on the 2nd click.
+                } else if (msg == UIMSG_CycleCharacters && pParty->hasActiveCharacter()) {
+                    pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
+                }
             }
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
+            GameUI_WritePointedObjectStatusString();
+            engine->_statusBar->update();
         } else {
             _menu->EventLoop();
             if (current_screen_type == SCREEN_GAME)

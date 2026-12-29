@@ -34,6 +34,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIGameMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIDialogue.h"
@@ -426,7 +427,7 @@ void GUIWindow::InitializeGUI() {
         messagebox_border_top = assets->getIcon("edge_top");
         _591428_endcap = assets->getIcon("endcap");
 
-        pPrimaryWindow = std::make_unique<GUIWindow>(WINDOW_GAME_UI, Pointi{0, 0}, render->GetRenderDimensions());
+        pPrimaryWindow = std::make_unique<GUIWindow_Mm6Game>();
     } else {
         SetUserInterface(PartyAlignment::PartyAlignment_Neutral);
     }

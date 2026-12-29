@@ -1,0 +1,160 @@
+#include "UIGameMm6.h"
+
+#include <algorithm>
+#include <memory>
+#include <string>
+
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Localization.h"
+#include "Engine/Party.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Timer.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "GUI/Widgets/MinimapWidget.h"
+
+#include "Utility/String/Format.h"
+
+// Everything below is at the same place as in MM6.exe.
+static constexpr std::array<int, 4> PORTRAIT_X = {22, 135, 248, 360};
+static constexpr std::array<int, 4> BARS_X = {93, 206, 319, 431};
+static constexpr std::array<int, 4> SELECTION_X = {50, 163, 276, 388}; // Center of the ring.
+static constexpr std::array<InputAction, 4> SELECT_ACTIONS = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2, INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4};
+static constexpr int PORTRAIT_Y = 383;
+static constexpr int SELECTION_BOTTOM = 467;
+
+/**
+ * Draws a health or a mana bar.
+ *
+ * @param image                         Picture of the bar. Pictures of low health are cut to the height that they are
+ *                                      used for.
+ * @param x                             Left side of the bar.
+ * @param ratio                         How full the bar is, from 0 to 1.
+ */
+static void drawBar(const std::shared_ptr<GraphicsImage> &image, int x, float ratio) {
+    int bottom = PORTRAIT_Y + game_ui_bar_green->height();
+    int height = game_ui_bar_green->height() * std::min(ratio, 1.0f);
+    if (height <= 0)
+        return;
+
+    render->SetUIClipRect(Recti(x, bottom - height, image->width(), height));
+    render->DrawQuad2D(image, {x, bottom - image->height()});
+    render->ResetUIClipRect();
+}
+
+GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, render->GetRenderDimensions()) {
+    for (int i = 0; i < 4; i++)
+        _minimapFrames[i] = assets->getIcon(fmt::format("tap{}", i + 1));
+    _border1 = assets->getIcon("border1.pcx");
+    _border2 = assets->getIcon("border2.pcx");
+    _border3 = assets->getIcon("border3");
+    _border4 = assets->getIcon("border4");
+    _border5 = assets->getIcon("border5");
+    _border6 = assets->getIcon("border6");
+    for (int i = 0; i < 8; i++)
+        game_ui_minimap_dirs[i] = assets->getIcon(fmt::format("mapdir{}", i + 1));
+    game_ui_minimap_compass = assets->getIcon("compass");
+    game_ui_statusbar = assets->getIcon("footer");
+    game_ui_bar_green = assets->getIcon("hitsfull");
+    game_ui_bar_yellow = assets->getIcon("hitshalf");
+    game_ui_bar_red = assets->getIcon("hitsqtr");
+    game_ui_bar_blue = assets->getIcon("manafull");
+    game_ui_player_alert_green = assets->getIcon("buttgem");
+    game_ui_player_alert_yellow = assets->getIcon("buttyel");
+    game_ui_player_alert_red = assets->getIcon("buttred");
+
+    CreateButton("Game_Viewport", {7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
+    for (int i = 0; i < 4; i++) {
+        CreateButton(fmt::format("Game_Character{}", i + 1), {PORTRAIT_X[i], PORTRAIT_Y}, {59, 79}, BUTTON_TYPE_CHARACTER,
+                     UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, i, SELECT_ACTIONS[i]);
+        CreateButton({BARS_X[i] - 3, 378}, {21, 89}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_ManaHP, UIMSG_0, i + 1);
+    }
+
+    // TODO(sargism): The books, resting, spells, the quick reference and hirelings do nothing yet.
+    CreateButton({495, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenQuestBook, 0, INPUT_ACTION_OPEN_QUESTS, localization->str(LSTR_CURRENT_QUESTS));
+    CreateButton({527, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenAutonotes, 0, INPUT_ACTION_OPEN_AUTONOTES, localization->str(LSTR_AUTO_NOTES));
+    CreateButton({558, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenMapBook, 0, INPUT_ACTION_OPEN_MAP, localization->str(LSTR_MAPS));
+    CreateButton({588, 263}, {30, 87}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenCalendar, 0, INPUT_ACTION_OPEN_CALENDAR, localization->str(LSTR_CALENDAR));
+    CreateButton("Game_CastSpell", {491, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_SpellBookWindow, 0, INPUT_ACTION_OPEN_SPELLBOOK, localization->str(LSTR_CAST_SPELL));
+    CreateButton("Game_Rest", {525, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_RestWindow, 0, INPUT_ACTION_REST, localization->str(LSTR_REST));
+    CreateButton({560, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_QuickReference, 0, INPUT_ACTION_OPEN_QUICK_REFERENCE, localization->str(LSTR_QUICK_REFERENCE));
+    CreateButton("Game_Options", {594, 399}, {30, 61}, BUTTON_TYPE_NORMAL, 0, UIMSG_GameMenuButton, 0, INPUT_ACTION_INVALID, localization->str(LSTR_GAME_OPTIONS));
+
+    CreateButton("Game_ZoomOut", {485, 25}, {34, 34}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickZoomOutBtn, 0, INPUT_ACTION_ZOOM_OUT, localization->str(LSTR_ZOOM_OUT));
+    CreateButton("Game_ZoomIn", {578, 25}, {34, 34}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickZoomInBtn, 0, INPUT_ACTION_ZOOM_IN, localization->str(LSTR_ZOOM_IN));
+    CreateButton({481, 0}, {153, 146}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_DateTime, UIMSG_0, 0);
+    CreateButton({484, 355}, {30, 38}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_Food, UIMSG_0, 0);
+    CreateButton({603, 354}, {28, 32}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_Funds, UIMSG_0, 0);
+}
+
+void GUIWindow_Mm6Game::Update() {
+    if (GetCurrentMenuID() != MENU_NONE || uCurrentlyLoadedLevelType == LEVEL_NULL)
+        return;
+
+    pParty->updateCharactersAndHirelingsEmotions();
+
+    render->ResetUIClipRect();
+    drawFrame();
+    engine->_statusBar->draw();
+    for (int i = 0; i < 4; i++)
+        drawCharacter(i);
+
+    if (pParty->hasActiveCharacter()) {
+        const SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time());
+        if (const std::shared_ptr<GraphicsImage> &ring = frame->sprites[0])
+            render->DrawQuad2D(ring, {SELECTION_X[pParty->activeCharacterIndex()] - ring->width() / 2, SELECTION_BOTTOM - ring->height()});
+    }
+}
+
+void GUIWindow_Mm6Game::drawFrame() {
+    render->DrawQuad2D(_border3, {0, 0});
+    render->DrawQuad2D(_border4, {0, 8});
+    render->DrawQuad2D(_border1, {468, 141});
+    render->DrawQuad2D(_border2, {0, 371});
+    render->DrawQuad2D(_border5, {7, 8});
+    render->DrawQuad2D(_border6, {461, 8});
+
+    int hour = pParty->uCurrentHour;
+    game_ui_minimap_frame = _minimapFrames[hour < 5 || hour > 20 ? 3 : hour == 5 ? 2 : hour < 20 ? 1 : 0];
+    GameUI_DrawMinimap(Recti(480, 25, 152, 115), viewparams->uMinimapZoom);
+}
+
+void GUIWindow_Mm6Game::drawCharacter(int index) {
+    Character &character = pParty->pCharacters[index];
+
+    std::shared_ptr<GraphicsImage> portrait;
+    if (character.IsEradicated()) {
+        portrait = game_ui_player_face_eradicated;
+    } else if (character.IsDead()) {
+        portrait = game_ui_player_face_dead;
+    } else {
+        int frame = character.portrait == PORTRAIT_TALK
+            ? character.talkAnimation.currentFrameIndex()
+            : pPortraitFrameTable->animationFrameIndex(pPortraitFrameTable->animationId(character.portrait), character.portraitTimePassed);
+        character.portraitImageIndex = frame - 1;
+        portrait = game_ui_player_faces[index][character.portraitImageIndex];
+    }
+    render->DrawQuad2D(portrait, {PORTRAIT_X[index], PORTRAIT_Y});
+
+    if (character.CanAct() && !character.timeToRecovery) {
+        const std::shared_ptr<GraphicsImage> &gem = pParty->GetRedAlert() ? game_ui_player_alert_red :
+            pParty->GetYellowAlert() ? game_ui_player_alert_yellow : game_ui_player_alert_green;
+        render->DrawQuad2D(gem, {PORTRAIT_X[index] + 56, 378});
+    }
+
+    if (character.health > 0) {
+        float ratio = static_cast<float>(character.health) / character.GetMaxHealth();
+        drawBar(ratio > 0.5f ? game_ui_bar_green : ratio > 0.25f ? game_ui_bar_yellow : game_ui_bar_red, BARS_X[index], ratio);
+    }
+    if (character.mana > 0)
+        drawBar(game_ui_bar_blue, BARS_X[index] + 9, static_cast<float>(character.mana) / character.GetMaxMana());
+}

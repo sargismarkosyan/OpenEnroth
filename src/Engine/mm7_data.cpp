@@ -55,6 +55,11 @@ std::array<const char *, 25> pPlayerPortraitsNames = {{
     "pc22-", "pc23",  "pc24-", "pc25-"
 }};
 
+const std::array<const char *, 12> mm6PlayerPortraitsNames = {{
+    "malea", "maleb", "malec", "maled", "malee", "malef", "maleg", "maleh",
+    "girla", "girlb", "girlc", "girld"
+}};
+
 std::array<std::array<unsigned char, 25>, 48> byte_4ECF08 = {{
     {{2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 1, 1}}, // 1
     {{2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2}}, // 2

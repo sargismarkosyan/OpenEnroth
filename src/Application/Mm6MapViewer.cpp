@@ -25,6 +25,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -221,6 +222,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination) {
     for (int i = 0; i < pLevelDecorations.size(); i++)
         pLevelDecorations[i].uCog = i; // Same as with faces.
     initDecorationEvents();
+    viewparams->_443365();
     onMapLoad();
 }
 
@@ -271,6 +273,7 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     reconstruct(*location, pOutdoor, tags::context<std::string_view>(_mapName));
     if (pOutdoor->sky_texture_filename.empty())
         pOutdoor->sky_texture_filename = "plansky1"; // TODO(sargism): Find out how MM6 picks the sky for such maps.
+    viewparams->location_minimap = assets->getIcon(_mapName);
     pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
 
     OutdoorDelta_MM6 delta;

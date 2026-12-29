@@ -1,0 +1,31 @@
+#pragma once
+
+#include <array>
+#include <memory>
+
+#include "GUI/GUIWindow.h"
+
+class GraphicsImage;
+
+/**
+ * The frame around the game view in MM6, with the portraits, the minimap and the buttons.
+ */
+class GUIWindow_Mm6Game : public GUIWindow {
+ public:
+    GUIWindow_Mm6Game();
+
+    virtual void Update() override;
+
+ private:
+    void drawFrame();
+    void drawCharacter(int index);
+
+ private:
+    std::array<std::shared_ptr<GraphicsImage>, 4> _minimapFrames; // Dusk, day, dawn, night.
+    std::shared_ptr<GraphicsImage> _border1;
+    std::shared_ptr<GraphicsImage> _border2;
+    std::shared_ptr<GraphicsImage> _border3;
+    std::shared_ptr<GraphicsImage> _border4;
+    std::shared_ptr<GraphicsImage> _border5;
+    std::shared_ptr<GraphicsImage> _border6;
+};
