@@ -454,18 +454,12 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         case EVENT_RandomGoTo:
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
-        case EVENT_InputString:
-            // Originally starting step was checked to ensure skipping this command when returning from dialogue.
-            // Changed to using "step + 1" to go to next event
-            //
-            // TODO(Nik-RE-dev): this event is not used in MM7. In GrayFace's data it's called "Question" and must have additional arguments
-            // that control where events executions must be continued on correct/incorrect input.
-            assert(false);
-#if 0
-            game_ui_status_bar_event_string = levelString(ir.data.text_id);
-            startBranchlessDialogue(EVENT_InputString, continuation(ir.step + 1));
-#endif
-            return {EVT_FLOW_STOP};
+        case EVENT_InputString: {
+            const auto &descr = ir.data.question_descr;
+            startQuestionDialogue({levelString(descr.text_id), {levelString(descr.answer_ids[0]), levelString(descr.answer_ids[1])}, ir.target_step},
+                                  continuation(ir.step + 1));
+            return {EVT_FLOW_YIELD};
+        }
         case EVENT_StatusText:
             if (_context.source == EVT_SOURCE_GLOBAL) {
                 // TODO(captainurist): log an error on an out of range topic id here and in ShowMessage, the pNPCTopics

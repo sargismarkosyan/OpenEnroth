@@ -64,6 +64,10 @@ class EvtInstruction {
             int random_goto_len;
         } random_goto_descr;
         struct {
+            int text_id;
+            std::array<int, 2> answer_ids; // Either one is right.
+        } question_descr;
+        struct {
             int npc_id;
             int greeting;
         } npc_descr;

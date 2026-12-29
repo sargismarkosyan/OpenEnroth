@@ -166,8 +166,11 @@ bool visitEvtFields(Instruction &ir, Visitor &&visitor) {
         fld(u8, "jumpE", &data.random_goto_descr.random_goto[4]);
         fld(u8, "jumpF", &data.random_goto_descr.random_goto[5]);
         return true;
-    case EVENT_InputString: // TODO(yoctozepto): not present in used MM7 data, likely present in MM8 (e.g., Escaton's riddles)
-        fld(u32, "Question", &data.text_id);
+    case EVENT_InputString: // TODO(yoctozepto): not present in used MM7 data, present in MM6, likely present in MM8 (e.g., Escaton's riddles)
+        fld(u32, "Question", &data.question_descr.text_id);
+        fld(u32, "Answer1", &data.question_descr.answer_ids[0]);
+        fld(u32, "Answer2", &data.question_descr.answer_ids[1]);
+        fld(u8, "jump", &ir.target_step);
         return true;
     case EVENT_StatusText:
     case EVENT_ShowMessage:

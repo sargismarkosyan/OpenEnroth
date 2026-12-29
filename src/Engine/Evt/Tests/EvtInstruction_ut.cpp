@@ -152,6 +152,13 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
     EXPECT_EQ(chest.step, 5);
     EXPECT_EQ(chest.data.chest_id, 1);
 
+    EvtInstruction question = parseMm6({2, 26, 21, 0, 0, 0, 22, 0, 0, 0, 23, 0, 0, 0, 4});
+    EXPECT_EQ(question.opcode, EVENT_InputString);
+    EXPECT_EQ(question.data.question_descr.text_id, 21);
+    EXPECT_EQ(question.data.question_descr.answer_ids[0], 22);
+    EXPECT_EQ(question.data.question_descr.answer_ids[1], 23);
+    EXPECT_EQ(question.target_step, 4);
+
     EvtInstruction house = parseMm6({5, 2, 1, 0, 0, 0}); // Not supported yet, keeps its step so that the event goes on.
     EXPECT_EQ(house.opcode, EVENT_Invalid);
     EXPECT_EQ(house.step, 5);

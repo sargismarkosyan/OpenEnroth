@@ -206,8 +206,9 @@ static std::string referencedText(const EvtInstruction &ir, EvtSource source) {
         [[fallthrough]];
     case EVENT_MouseOver:
     case EVENT_LocationName:
-    case EVENT_InputString:
         return levelString(ir.data.text_id);
+    case EVENT_InputString:
+        return levelString(ir.data.question_descr.text_id);
     default:
         return {};
     }
@@ -342,8 +343,11 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
     case EVENT_OnMapReload:
     case EVENT_OnLongTimer:
     case EVENT_OpenChest:
+    case EVENT_InputString:
+    case EVENT_ShowMessage:
+    case EVENT_PressAnyKey:
         break;
-    default: { // TODO(sargism): Houses, people, items, monsters, spells, damage and messages.
+    default: { // TODO(sargism): Houses, people, items, monsters, spells and damage.
         EvtInstruction result(EVENT_Invalid);
         result.step = static_cast<uint8_t>(record[0]);
         return result;

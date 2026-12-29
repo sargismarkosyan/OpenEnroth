@@ -304,7 +304,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         keyboardInputHandler->GenerateInputActions();
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
-            current_screen_type == SCREEN_CHARACTERS) {
+            current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -431,6 +431,11 @@ void Game::processMm6Messages() {
             current_screen_type = SCREEN_MENU;
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
             break;
+        } else if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG) {
+            if (msg == UIMSG_Escape) {
+                engine->_statusBar->clearEvent();
+                releaseBranchlessDialogue();
+            }
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
             current_screen_type = SCREEN_CHEST;
         } else if (msg == UIMSG_Escape) {
