@@ -9,6 +9,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/HouseTable.h"
 
 int PriceCalculator::baseItemIdentifyPrice(float priceMultiplier) {
     int baseCost = priceMultiplier * 50;
@@ -172,6 +173,10 @@ int PriceCalculator::skillLearningCostForPlayer(const Character *player, const H
     int baseTeachPrice = (isGuild ? house.fPriceMultiplier : house.flt_24) * 500.0;
     if (house.uType == HOUSE_TYPE_MERCENARY_GUILD)
         baseTeachPrice = 250;
+    if (engine->resources()->isMm6() && house.uType == HOUSE_TYPE_MERCENARY_GUILD)
+        baseTeachPrice *= house.fPriceMultiplier;
+    if (house.uType == HOUSE_TYPE_SHADOW_GUILD)
+        baseTeachPrice = 100 * house.fPriceMultiplier;
     int effectivePrice = applyMerchantDiscount(player, baseTeachPrice);
     if (effectivePrice < baseTeachPrice / 3)
         effectivePrice = baseTeachPrice / 3;
@@ -183,6 +188,11 @@ int PriceCalculator::transportCostForPlayer(const Character *player, const House
     int basePrice = house.uType == HOUSE_TYPE_STABLE ? 25 : 50;
 
     int price = applyMerchantDiscount(player, basePrice * house.fPriceMultiplier);
+    if (engine->resources()->isMm6()) {
+        if (&house == &houseTable[HOUSE_BOAT_FREE_MM6])
+            return 0;
+        basePrice *= house.fPriceMultiplier;
+    }
     if (price < basePrice / 3)
         price = basePrice / 3;
     return price;

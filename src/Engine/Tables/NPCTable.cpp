@@ -25,19 +25,19 @@ int NPCStats::dword_AE336C_LastMispronouncedNameFirstLetter = -1;
 int NPCStats::dword_AE3370_LastMispronouncedNameResult = -1;
 
 //----- (00476977) --------------------------------------------------------
-void NPCStats::InitializeNPCText(const Blob &npcText) {
+void NPCStats::InitializeNPCText(const Blob &npcText, int headerLines) {
     // npctext.txt table structure: index | text (localized) | dev notes | npc name (localized, not used).
-    for (std::string_view line : split(npcText.str()).by("\r\n").drop(1).skip("")) {
+    for (std::string_view line : split(npcText.str()).by("\r\n").drop(headerLines).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]) - 1; // File indices are 1-based, array is 0-based.
         pNPCTopics[i].pText = unquote(tokens[1]);
     }
 }
 
-void NPCStats::InitializeNPCTopics(const Blob &npcTopics) {
+void NPCStats::InitializeNPCTopics(const Blob &npcTopics, int headerLines) {
     // npctopic.txt table structure: index | topic (localized) | ??? (not used) | dev notes | text index (not used) |
     //                               npc name (not localized, not used) | npc index (not used).
-    for (std::string_view line : split(npcTopics.str()).by("\r\n").drop(1).skip("")) {
+    for (std::string_view line : split(npcTopics.str()).by("\r\n").drop(headerLines).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]);
         pNPCTopics[i].pTopic = unquote(tokens[1]);
@@ -126,6 +126,29 @@ void NPCStats::InitializeNPCNews(const Blob &npcNews) {
         int i = fromString<int>(tokens[0]); // File indices are 0-based.
         pCatchPhrases[i] = unquote(tokens[1]);
     }
+}
+
+void NPCStats::InitializeNPCNewsMm6(const Blob &npcNews) {
+    // npcnews.txt table structure in MM6: index | area | topic (localized) | text (localized).
+    newsMm6.assign(1, NPCNews());
+    for (std::string_view line : split(npcNews.str()).by("\r\n").drop(2).skip("")) {
+        std::array<std::string_view, 4> tokens = split(line).by('\t');
+        if (tokens[3].empty())
+            continue;
+        newsMm6.push_back({fromString<int>(trim(tokens[1])), unquote(tokens[3])});
+    }
+}
+
+int NPCStats::randomNewsMm6(MapId map) const {
+    std::vector<int> indices;
+    for (int area : {static_cast<int>(map) + 25, 1}) {
+        for (int i = 1; i < newsMm6.size(); i++)
+            if (newsMm6[i].area == area)
+                indices.push_back(i);
+        if (!indices.empty())
+            return grng->randomSample(indices);
+    }
+    return 0;
 }
 
 //----- (0047702F) --------------------------------------------------------

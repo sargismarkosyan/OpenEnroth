@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -118,47 +119,34 @@ struct Mm6ClassProps {
     std::array<int, 3> healthPerLevel; // For the class itself and its two promotions.
     int mana;
     std::array<int, 3> manaPerLevel;
-    std::array<Skill, 2> primarySkills;
-    std::array<Skill, 9> availableSkills;
+    std::string_view skills; // By skill, 0 - never, 1 - every new character has it, 2 - can be picked, 3 - can only be learned later.
 };
 
-static constexpr std::array<Mm6ClassProps, 6> mm6ClassProps = {{
+static constexpr std::array<Mm6ClassProps, 6> mm6ClassProps = {{ // MM6.exe 0x4C2694 for the skills.
     {CLASS_KNIGHT, {{{ATTRIBUTE_MIGHT, 14}, {ATTRIBUTE_INTELLIGENCE, 7}, {ATTRIBUTE_PERSONALITY, 7}, {ATTRIBUTE_ENDURANCE, 14},
                    {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 9}}},
      30, {4, 6, 8}, 0, {0, 0, 0},
-     {SKILL_SWORD, SKILL_LEATHER},
-     {SKILL_DAGGER, SKILL_AXE, SKILL_SPEAR, SKILL_BOW, SKILL_SHIELD,
-      SKILL_CHAIN, SKILL_BODYBUILDING, SKILL_PERCEPTION, SKILL_TRAP_DISARM}},
+     "3122223321230000000003332023023"},
     {CLASS_CLERIC, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 9}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
                    {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 7}, {ATTRIBUTE_LUCK, 14}}},
      20, {2, 3, 4}, 10, {3, 4, 5},
-     {SKILL_MACE, SKILL_BODY},
-     {SKILL_STAFF, SKILL_SHIELD, SKILL_LEATHER, SKILL_SPIRIT, SKILL_MIND,
-      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_DIPLOMACY}},
+     "2000031322300000221332323232033"},
     {CLASS_SORCERER, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 9}, {ATTRIBUTE_ENDURANCE, 11},
                    {ATTRIBUTE_ACCURACY, 7}, {ATTRIBUTE_SPEED, 14}, {ATTRIBUTE_LUCK, 11}}},
      20, {2, 3, 4}, 10, {3, 4, 5},
-     {SKILL_DAGGER, SKILL_FIRE},
-     {SKILL_STAFF, SKILL_LEATHER, SKILL_AIR, SKILL_WATER, SKILL_EARTH,
-      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_DIPLOMACY}},
+     "2010030302001222000332323232033"},
     {CLASS_PALADIN, {{{ATTRIBUTE_MIGHT, 14}, {ATTRIBUTE_INTELLIGENCE, 7}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
                    {ATTRIBUTE_ACCURACY, 11}, {ATTRIBUTE_SPEED, 9}, {ATTRIBUTE_LUCK, 7}}},
      25, {3, 4, 5}, 5, {1, 2, 3},
-     {SKILL_SWORD, SKILL_SPIRIT},
-     {SKILL_DAGGER, SKILL_SPEAR, SKILL_MACE, SKILL_SHIELD, SKILL_LEATHER,
-      SKILL_CHAIN, SKILL_PERCEPTION, SKILL_DIPLOMACY, SKILL_TRAP_DISARM}},
+     "3123232322230000133003333322023"},
     {CLASS_ARCHER, {{{ATTRIBUTE_MIGHT, 9}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 7}, {ATTRIBUTE_ENDURANCE, 11},
                    {ATTRIBUTE_ACCURACY, 14}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 7}}},
      25, {3, 4, 5}, 5, {1, 2, 3},
-     {SKILL_BOW, SKILL_AIR},
-     {SKILL_SWORD, SKILL_DAGGER, SKILL_AXE, SKILL_LEATHER, SKILL_FIRE,
-      SKILL_ITEM_ID, SKILL_PERCEPTION, SKILL_DIPLOMACY, SKILL_TRAP_DISARM}},
+     "3222313302302133000002333322023"},
     {CLASS_DRUID, {{{ATTRIBUTE_MIGHT, 7}, {ATTRIBUTE_INTELLIGENCE, 14}, {ATTRIBUTE_PERSONALITY, 14}, {ATTRIBUTE_ENDURANCE, 11},
                    {ATTRIBUTE_ACCURACY, 7}, {ATTRIBUTE_SPEED, 11}, {ATTRIBUTE_LUCK, 9}}},
      20, {2, 3, 4}, 10, {3, 4, 5},
-     {SKILL_STAFF, SKILL_EARTH},
-     {SKILL_MACE, SKILL_LEATHER, SKILL_WATER, SKILL_SPIRIT, SKILL_BODY,
-      SKILL_ITEM_ID, SKILL_REPAIR, SKILL_MEDITATION, SKILL_LEARNING}},
+     "1030032332003321232002323233032"},
 }};
 
 /**
@@ -472,6 +460,12 @@ static const Mm6ClassProps &mm6Props(Class classType) {
     return *result;
 }
 
+static char mm6SkillAccess(Class classType, Skill skill) {
+    if (skill == SKILL_LEARNING)
+        return mm6Props(classType).skills.back();
+    return skill <= SKILL_TRAP_DISARM ? mm6Props(classType).skills[std::to_underlying(skill)] : '0';
+}
+
 static int mm6PromotionLevel(Class classType) {
     return std::min(std::to_underlying(classType) % 4, 2);
 }
@@ -496,10 +490,18 @@ static SkillAffinity skillAffinity(Class classType, Skill skill) {
     if (!engine->resources()->isMm6())
         return pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][skill];
 
-    const Mm6ClassProps &props = mm6Props(classType);
-    if (std::ranges::contains(props.primarySkills, skill))
-        return SKILL_AFFINITY_PRIMARY;
-    return std::ranges::contains(props.availableSkills, skill) ? SKILL_AFFINITY_AVAILABLE : SKILL_AFFINITY_DENIED;
+    switch (mm6SkillAccess(classType, skill)) {
+    case '1': return SKILL_AFFINITY_PRIMARY;
+    case '2': return SKILL_AFFINITY_AVAILABLE;
+    default: return SKILL_AFFINITY_DENIED;
+    }
+}
+
+void initializeSkillMasteriesMm6() {
+    for (Class classType : skillMaxMasteryPerClass.indices())
+        if (std::ranges::contains(mm6ClassProps, static_cast<Class>(std::to_underlying(classType) / 4 * 4), &Mm6ClassProps::baseClass))
+            for (Skill skill : skillMaxMasteryPerClass[classType].indices())
+                skillMaxMasteryPerClass[classType][skill] = mm6SkillAccess(classType, skill) == '0' ? MASTERY_NONE : MASTERY_MASTER;
 }
 
 static int startingStat(const Character &character, Attribute stat) {

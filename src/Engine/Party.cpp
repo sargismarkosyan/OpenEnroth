@@ -130,6 +130,8 @@ void Party::Zero() {
     days_played_without_rest = engine->resources()->isMm6() ? 0 : 1;
     _questBits.reset();
     pArcomageWins.fill(0);
+    tavernDrinksMm6.fill(false);
+    tavernNewsMm6.fill(0);
     arenaState = ARENA_STATE_INITIAL;
     arenaLevel = ARENA_LEVEL_INVALID;
     uNumArenaWins.fill(0);

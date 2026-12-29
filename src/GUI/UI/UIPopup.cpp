@@ -42,6 +42,7 @@
 #include "ItemGrid.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/Houses/MagicGuild.h"
 #include "GUI/UI/Houses/ShopMm6.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/UISpellbook.h"
@@ -1635,7 +1636,7 @@ void ShowPopupShopItem() {
             if (pt.y >= 250)
                 testx += 6;
 
-            item = &pParty->spellBooksInGuilds[window_SpeakInHouse->houseId()][testx];
+            item = &pParty->spellBooksInGuilds[guildStockId(window_SpeakInHouse->houseId())][testx];
 
             if (item->itemId != ITEM_NULL) {
                 int testpos;
@@ -1647,7 +1648,7 @@ void ShowPopupShopItem() {
 
                 if (pt.x >= testpos && pt.x <= testpos + (shop_ui_items_in_store[testx]->width()) &&
                     ((pt.y >= 90 && pt.y <= (90 + (shop_ui_items_in_store[testx]->height()))) || (pt.y >= 250 && pt.y <= (250 + (shop_ui_items_in_store[testx]->height())))))
-                    showSpellbookInfo(pParty->spellBooksInGuilds[window_SpeakInHouse->houseId()][testx].itemId);
+                    engine->resources()->isMm6() ? GameUI_DrawItemInfo(item) : showSpellbookInfo(item->itemId);
             }
         }
     }

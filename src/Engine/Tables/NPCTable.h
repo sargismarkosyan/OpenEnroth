@@ -84,18 +84,34 @@ struct NPCGreeting {
     std::string pGreeting2; // at latest meets
 };
 
+/**
+ * A row of MM6's "npcnews.txt".
+ */
+struct NPCNews {
+    int area = 0; // Outdoor map that the news is told on, `MapId` + 25. 1 for news that are told elsewhere.
+    std::string text;
+};
+
 struct NPCStats {
     void Initialize(ResourceManager *resourceManager);
     void InitializeNPCNames(const Blob &npcNames);
     void InitializeNPCProfs(const Blob &npcProfs);
-    void InitializeNPCText(const Blob &npcText);
-    void InitializeNPCTopics(const Blob &npcTopics);
+    void InitializeNPCText(const Blob &npcText, int headerLines = 1);
+    void InitializeNPCTopics(const Blob &npcTopics, int headerLines = 1);
     void InitializeNPCDist(const Blob &npcDist);
     void InitializeNPCData(const Blob &npcData);
     void InitializeNPCDataMm6(const Blob &npcData);
     void InitializeNPCGreets(const Blob &npcGreets);
     void InitializeNPCGroups(const Blob &npcGroups);
     void InitializeNPCNews(const Blob &npcNews);
+    void InitializeNPCNewsMm6(const Blob &npcNews);
+
+    /**
+     * @param map                       Row in MM6's map table.
+     * @return                          Index of random news of the map in `newsMm6`.
+     */
+    int randomNewsMm6(MapId map) const;
+
     void InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid,
                                   HouseId uLocation2D, MapId uMapId);
     /**
@@ -122,6 +138,7 @@ struct NPCStats {
     IndexedArray<NPCProfession, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST> pProfessions = {};
     std::array<NPCData, 100> pAdditionalNPC = {{}};
     std::array<std::string, 52> pCatchPhrases{};
+    std::vector<NPCNews> newsMm6; // 1-based.
     std::array<std::string, 501> pNPCUnicNames{}; // NPC names from npcdata.txt, 1-based like the data above.
     IndexedArray<NPCProfessionChance, MAP_FIRST, MAP_LAST> pProfessionChance;
     int field_17884 = 0;

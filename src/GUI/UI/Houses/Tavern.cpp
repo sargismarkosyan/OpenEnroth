@@ -15,6 +15,10 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Localization.h"
 #include "Engine/PriceCalculator.h"
+#include "Engine/Random/Random.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Party.h"
 #include "Engine/mm7_data.h"
@@ -32,6 +36,14 @@ void GUIWindow_Tavern::mainDialogue() {
     int pPriceRoom = PriceCalculator::tavernRoomCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
     int pPriceFood = PriceCalculator::tavernFoodCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
     int foodNum = houseTable[houseId()].fPriceMultiplier;
+
+    if (engine->resources()->isMm6()) {
+        std::vector<std::string> optionsText = {localization->format(LSTR_RENT_ROOM_FOR_D_GOLD, pPriceRoom),
+                                                localization->format(LSTR_FILL_PACKS_TO_D_DAYS_FOR_D_GOLD, foodNum, pPriceFood),
+                                                localization->str(LSTR_HAVE_A_DRINK), localization->str(LSTR_TIP_INNKEEPER_MM6)};
+        drawOptions(optionsText, colorTable.PaleCanary, 146, true);
+        return;
+    }
 
     std::vector<std::string> optionsText = {localization->format(LSTR_RENT_ROOM_FOR_D_GOLD, pPriceRoom),
                                             localization->format(LSTR_FILL_PACKS_TO_D_DAYS_FOR_D_GOLD, foodNum, pPriceFood),
@@ -129,6 +141,57 @@ void GUIWindow_Tavern::buyFoodDialogue() {
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }
 
+void GUIWindow_Tavern::drinkDialogue() {
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    _news = 0;
+
+    if (pParty->GetGold() < 1) {
+        engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
+        playHouseSound(houseId(), HOUSE_SOUND_TAVERN_NOT_ENOUGH_GOLD);
+        return;
+    }
+
+    pParty->TakeGold(1);
+    engine->_statusBar->setEvent(LSTR_HIC);
+    playHouseSound(houseId(), HOUSE_SOUND_TAVERN_BUY_FOOD);
+    pParty->tavernDrinksMm6[houseId()] = true;
+
+    Character &character = pParty->activeCharacter();
+    if (grng->random(2)) {
+        character.playReaction(SPEECH_TAVERN_GOT_DRUNK);
+        if (grng->random(3) == 0)
+            character.conditions.set(CONDITION_DRUNK, pParty->GetPlayingTime());
+        return;
+    }
+
+    if (grng->random(4) == 0)
+        character._statBonuses[grng->randomSample(allStatAttributes())] += 5 + grng->random(6);
+    character.playReaction(SPEECH_TAVERN_DRINK);
+}
+
+void GUIWindow_Tavern::tipDialogue() {
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+
+    if (!pParty->tavernDrinksMm6[houseId()]) {
+        engine->_statusBar->setEvent(LSTR_HAVE_A_DRINK_FIRST);
+        return;
+    }
+
+    if (pParty->GetGold() < 1) {
+        engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
+        playHouseSound(houseId(), HOUSE_SOUND_TAVERN_NOT_ENOUGH_GOLD);
+        return;
+    }
+
+    pParty->TakeGold(1);
+    uint16_t &news = pParty->tavernNewsMm6[houseId()];
+    if (!news) {
+        news = pNPCStats->randomNewsMm6(engine->_mm6MapId);
+        pParty->activeCharacter().playReaction(SPEECH_TAVERN_TIP);
+    }
+    _news = news;
+}
+
 void GUIWindow_Tavern::houseDialogueOptionSelected(DialogueId option) {
     _currentDialogue = option;
     if (option == DIALOGUE_TAVERN_ARCOMAGE_RESULT) {
@@ -165,6 +228,12 @@ void GUIWindow_Tavern::houseSpecificDialogue() {
       case DIALOGUE_TAVERN_BUY_FOOD:
         buyFoodDialogue();
         break;
+      case DIALOGUE_TAVERN_DRINK:
+        drinkDialogue();
+        break;
+      case DIALOGUE_TAVERN_TIP:
+        tipDialogue();
+        break;
       case DIALOGUE_LEARN_SKILLS:
         learnSkillsDialogue(colorTable.PaleCanary);
         break;
@@ -172,12 +241,17 @@ void GUIWindow_Tavern::houseSpecificDialogue() {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
         break;
     }
+
+    if (_news > 0 && _news < pNPCStats->newsMm6.size())
+        DrawDialoguePanel(pNPCStats->newsMm6[_news].text);
 }
 
 std::vector<DialogueId> GUIWindow_Tavern::listDialogueOptions() {
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
-        if (houseId() == HOUSE_TAVERN_EMERALD_ISLAND) {
+        if (engine->resources()->isMm6()) {
+            return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_TAVERN_DRINK, DIALOGUE_TAVERN_TIP};
+        } else if (houseId() == HOUSE_TAVERN_EMERALD_ISLAND) {
             return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_LEARN_SKILLS};
         } else {
             return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_LEARN_SKILLS, DIALOGUE_TAVERN_ARCOMAGE_MAIN};
@@ -214,13 +288,13 @@ void GUIWindow_Tavern::updateDialogueOnEscape() {
 }
 
 void rentRoom(HouseId tavern) {
-    assert(isTavern(tavern));
+    assert(houseTable[tavern].uType == HOUSE_TYPE_TAVERN);
 
     window_SpeakInHouse.reset();
     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Rest>();
 
     remainingRestTime = timeUntilDawn() + Duration::fromHours(1);
-    if (tavern == HOUSE_TAVERN_DEYJA || tavern == HOUSE_TAVERN_PIT || tavern == HOUSE_TAVERN_MOUNT_NIGHON)
+    if (!engine->resources()->isMm6() && (tavern == HOUSE_TAVERN_DEYJA || tavern == HOUSE_TAVERN_PIT || tavern == HOUSE_TAVERN_MOUNT_NIGHON))
         remainingRestTime = remainingRestTime + Duration::fromHours(12);
     currentRestType = REST_HEAL;
     pParty->restAndHeal();

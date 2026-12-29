@@ -1,6 +1,8 @@
 #include "MagicGuild.h"
 
+#include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -28,6 +30,7 @@
 #include "Io/Mouse.h"
 
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 
 static constexpr IndexedArray<MagicSchool, HOUSE_TYPE_FIRE_GUILD, HOUSE_TYPE_DARK_GUILD> guildSpellsSchool = {
     {HOUSE_TYPE_FIRE_GUILD,   MAGIC_SCHOOL_FIRE},
@@ -100,16 +103,77 @@ static constexpr IndexedArray<Mastery, HOUSE_FIRST_MAGIC_GUILD, HOUSE_LAST_MAGIC
     {HOUSE_DARK_GUILD_PIT,              MASTERY_GRANDMASTER}
 };
 
+static constexpr int FIRST_SPELLBOOK_MM6 = 300;
+static constexpr int FIRST_MAGIC_GUILD_MM6 = 119;
+static constexpr std::array<int, 22> guildSpellsMm6 = {7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 7, 11, 6, 10, 6, 10, 4, 8, 4, 8}; // MM6.exe 0x4C48B0.
+
+/**
+ * @param houseId                       Guild in MM6 that teaches skills of several schools, or weapon, armor and other skills.
+ * @return                              What the guild offers.
+ */
+static std::vector<DialogueId> combinedGuildOptions(HouseId houseId) {
+    switch (std::to_underlying(houseId)) {
+    case 137:
+    case 138:
+        return {DIALOGUE_GUILD_BUY_BOOKS, DIALOGUE_LEARN_FIRE, DIALOGUE_LEARN_AIR, DIALOGUE_LEARN_WATER, DIALOGUE_LEARN_EARTH};
+    case 139:
+    case 140:
+        return {DIALOGUE_GUILD_BUY_BOOKS, DIALOGUE_LEARN_SPIRIT, DIALOGUE_LEARN_MIND, DIALOGUE_LEARN_BODY};
+    case 141:
+        return {DIALOGUE_LEARN_SWORD, DIALOGUE_LEARN_AXE, DIALOGUE_LEARN_SPEAR, DIALOGUE_LEARN_STAFF, DIALOGUE_LEARN_LEATHER};
+    case 142:
+    case 144:
+        return {DIALOGUE_LEARN_MACE, DIALOGUE_LEARN_BOW, DIALOGUE_LEARN_CHAIN, DIALOGUE_LEARN_SHIELD, DIALOGUE_LEARN_BODYBUILDING};
+    case 143:
+    case 146:
+        return {DIALOGUE_LEARN_CHAIN, DIALOGUE_LEARN_BOW, DIALOGUE_LEARN_SHIELD, DIALOGUE_LEARN_PLATE, DIALOGUE_LEARN_REPAIR};
+    case 145:
+        return {DIALOGUE_LEARN_SWORD, DIALOGUE_LEARN_AXE, DIALOGUE_LEARN_SPEAR, DIALOGUE_LEARN_STAFF, DIALOGUE_LEARN_REPAIR};
+    case 147:
+    case 149:
+    case 151:
+        return {DIALOGUE_LEARN_DAGGER, DIALOGUE_LEARN_MERCHANT, DIALOGUE_LEARN_ITEM_ID, DIALOGUE_LEARN_PERCEPTION, DIALOGUE_LEARN_TRAP_DISARM};
+    case 148:
+    case 150:
+    case 152:
+        return {DIALOGUE_LEARN_LEATHER, DIALOGUE_LEARN_DIPLOMACY, DIALOGUE_LEARN_ITEM_ID, DIALOGUE_LEARN_PERCEPTION, DIALOGUE_LEARN_TRAP_DISARM};
+    default:
+        return {};
+    }
+}
+
+HouseId guildStockId(HouseId houseId) {
+    if (!engine->resources()->isMm6())
+        return houseId;
+    return static_cast<HouseId>(std::to_underlying(houseId) - FIRST_MAGIC_GUILD_MM6 + std::to_underlying(HOUSE_FIRST_MAGIC_GUILD));
+}
+
+bool isGuildMember(const Character &character, HouseId houseId) {
+    if (!engine->resources()->isMm6())
+        return character._achievedAwardsBits[membershipAwardForGuild(houseId)];
+
+    static constexpr std::array<int, 34> awards = { // MM6.exe 0x4C3CB8.
+        74, 74, 72, 72, 75, 75, 73, 73, 78, 78, 77, 77, 76, 76, 79, 79, 80, 80, 64, 64, 65, 65,
+        69, 70, 71, 70, 69, 71, 66, 66, 67, 67, 68, 68
+    };
+    return character._achievedAwardsBits[static_cast<AwardId>(awards[std::to_underlying(houseId) - FIRST_MAGIC_GUILD_MM6])];
+}
+
 void GUIWindow_MagicGuild::mainDialogue() {
     Recti working_window = this->frameRect;
     working_window.x = SIDE_TEXT_BOX_POS_X;
     working_window.w = SIDE_TEXT_BOX_WIDTH;
 
-    if (!pParty->activeCharacter()._achievedAwardsBits[membershipAwardForGuild(houseId())]) {
-        // you must be a member
-        int textHeight = assets->pFontArrus->CalcTextHeight(pNPCTopics[121].pText, working_window.w, 0);
-        DrawTitleText(assets->pFontArrus.get(), 0, (212 - textHeight) / 2 + 101, colorTable.PaleCanary, pNPCTopics[121].pText, 3, working_window);
+    if (!isGuildMember(pParty->activeCharacter(), houseId())) {
+        const std::string &membersOnlyText = pNPCTopics[engine->resources()->isMm6() ? 171 : 121].pText;
+        int textHeight = assets->pFontArrus->CalcTextHeight(membersOnlyText, working_window.w, 0);
+        DrawTitleText(assets->pFontArrus.get(), 0, (212 - textHeight) / 2 + 101, colorTable.PaleCanary, membersOnlyText, 3, working_window);
         pDialogueWindow->pNumPresenceButton = 0;
+        return;
+    }
+
+    if (buildingType() == HOUSE_TYPE_SHADOW_GUILD || buildingType() == HOUSE_TYPE_MERCENARY_GUILD) {
+        learnSkillsDialogue(colorTable.PaleCanary);
         return;
     }
 
@@ -155,9 +219,9 @@ void GUIWindow_MagicGuild::buyBooksDialogue() {
     int itemxind = 0;
 
     for (int pX = 32; pX < 452; pX += 70) { // top row
-        if (pParty->spellBooksInGuilds[houseId()][itemxind].itemId != ITEM_NULL)
+        if (stock()[itemxind].itemId != ITEM_NULL)
             render->DrawQuad2D(shop_ui_items_in_store[itemxind], {pX, 90});
-        if (pParty->spellBooksInGuilds[houseId()][itemxind + 6].itemId != ITEM_NULL)
+        if (stock()[itemxind + 6].itemId != ITEM_NULL)
             render->DrawQuad2D(shop_ui_items_in_store[itemxind + 6], {pX, 250});
 
         ++itemxind;
@@ -165,14 +229,14 @@ void GUIWindow_MagicGuild::buyBooksDialogue() {
 
     if (checkIfPlayerCanInteract()) {
         int itemcount = 0;
-        for (int i = 0; i < itemAmountInShop[buildingType()]; ++i)
-            if (pParty->spellBooksInGuilds[houseId()][i].itemId != ITEM_NULL)
+        for (int i = 0; i < stock().size(); ++i)
+            if (stock()[i].itemId != ITEM_NULL)
                 ++itemcount;
 
         engine->_statusBar->drawForced(localization->str(LSTR_SELECT_THE_ITEM_TO_BUY), colorTable.White);
 
         if (!itemcount) { // shop empty
-            Time nextGenTime = pParty->PartyTimes.guildNextRefreshTime[houseId()];
+            Time nextGenTime = pParty->PartyTimes.guildNextRefreshTime[guildStockId(houseId())];
             DrawShops_next_generation_time_string(nextGenTime - pParty->GetPlayingTime(), working_window);
             return;
         }
@@ -183,7 +247,7 @@ void GUIWindow_MagicGuild::buyBooksDialogue() {
             if (pt.y >= 250)
                 testx += 6;
 
-            Item *item = &pParty->spellBooksInGuilds[houseId()][testx];
+            Item *item = &stock()[testx];
 
             if (item->itemId != ITEM_NULL) {
                 int testpos;
@@ -210,14 +274,14 @@ void GUIWindow_MagicGuild::buyBooksDialogue() {
 void GUIWindow_MagicGuild::houseDialogueOptionSelected(DialogueId option) {
     _currentDialogue = option;
     if (option == DIALOGUE_GUILD_BUY_BOOKS) {
-        if (pParty->PartyTimes.guildNextRefreshTime[houseId()] >= pParty->GetPlayingTime()) {
-            for (int i = 0; i < itemAmountInShop[buildingType()]; ++i)
-                if (pParty->spellBooksInGuilds[houseId()][i].itemId != ITEM_NULL)
-                    shop_ui_items_in_store[i] = assets->getIcon(pParty->spellBooksInGuilds[houseId()][i].GetIconName());
+        if (pParty->PartyTimes.guildNextRefreshTime[guildStockId(houseId())] >= pParty->GetPlayingTime()) {
+            for (int i = 0; i < stock().size(); ++i)
+                if (stock()[i].itemId != ITEM_NULL)
+                    shop_ui_items_in_store[i] = assets->getIcon(stock()[i].GetIconName());
         } else {
             Time nextGenTime = pParty->GetPlayingTime() + Duration::fromDays(houseTable[houseId()].generation_interval_days);
             generateSpellBooksForGuild();
-            pParty->PartyTimes.guildNextRefreshTime[houseId()] = nextGenTime;
+            pParty->PartyTimes.guildNextRefreshTime[guildStockId(houseId())] = nextGenTime;
         }
     } else if (IsSkillLearningDialogue(option)) {
         learnSelectedSkill(GetLearningDialogueSkill(option));
@@ -240,6 +304,9 @@ void GUIWindow_MagicGuild::houseSpecificDialogue() {
 
 std::vector<DialogueId> GUIWindow_MagicGuild::listDialogueOptions() {
     HouseType guildType = buildingType();
+
+    if (guildType > HOUSE_TYPE_DARK_GUILD)
+        return _currentDialogue == DIALOGUE_MAIN ? combinedGuildOptions(houseId()) : std::vector<DialogueId>();
 
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
@@ -266,7 +333,7 @@ void GUIWindow_MagicGuild::houseScreenClick() {
         if (pt.y >= 250)
             testx += 6;
 
-        Item &boughtItem = pParty->spellBooksInGuilds[houseId()][testx];
+        Item &boughtItem = stock()[testx];
         if (boughtItem.itemId != ITEM_NULL) {
             int testpos;
             if (pt.y >= 250) {
@@ -306,7 +373,16 @@ void GUIWindow_MagicGuild::houseScreenClick() {
     }
 }
 
+std::array<Item, 12> &GUIWindow_MagicGuild::stock() const {
+    return pParty->spellBooksInGuilds[guildStockId(houseId())];
+}
+
 void GUIWindow_MagicGuild::generateSpellBooksForGuild() {
+    if (engine->resources()->isMm6()) {
+        generateSpellBooksMm6();
+        return;
+    }
+
     HouseType guildType = buildingType();
 
     // Combined guilds exist only in MM6/MM8 and need to be processed separately
@@ -316,17 +392,35 @@ void GUIWindow_MagicGuild::generateSpellBooksForGuild() {
     Mastery maxMastery = guildSpellsMastery[houseId()];
     Segment<ItemId> spellbooksForGuild = spellbooksForSchool(schoolType, maxMastery);
 
-    for (int i = 0; i < itemAmountInShop[guildType]; ++i) {
+    for (int i = 0; i < stock().size(); ++i) {
         ItemId pItemNum = grng->randomSample(spellbooksForGuild);
 
         if (pItemNum == ITEM_SPELLBOOK_DIVINE_INTERVENTION && !pParty->_questBits[QBIT_DIVINE_INTERVENTION_RETRIEVED])
             pItemNum = ITEM_SPELLBOOK_SUNRAY;
 
-        Item *itemSpellbook = &pParty->spellBooksInGuilds[houseId()][i];
+        Item *itemSpellbook = &stock()[i];
         itemSpellbook->Reset();
         itemSpellbook->itemId = pItemNum;
         itemSpellbook->SetIdentified();
 
         shop_ui_items_in_store[i] = assets->getIcon(pItemTable->items[pItemNum].iconName);
+    }
+}
+
+void GUIWindow_MagicGuild::generateSpellBooksMm6() {
+    int spells = guildSpellsMm6[std::to_underlying(houseId()) - FIRST_MAGIC_GUILD_MM6];
+    for (int i = 0; i < stock().size(); i++) {
+        int school = std::to_underlying(buildingType()) - std::to_underlying(HOUSE_TYPE_FIRE_GUILD);
+        if (buildingType() == HOUSE_TYPE_ELEMENTAL_GUILD) {
+            school = grng->random(4);
+        } else if (buildingType() == HOUSE_TYPE_SELF_GUILD) {
+            school = 4 + grng->random(3);
+        }
+
+        Item &book = stock()[i];
+        book.Reset();
+        book.itemId = static_cast<ItemId>(FIRST_SPELLBOOK_MM6 + 11 * school + grng->random(spells));
+        book.SetIdentified();
+        shop_ui_items_in_store[i] = assets->getIcon(book.GetIconName());
     }
 }

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "GUI/UI/UIHouses.h"
@@ -26,6 +27,13 @@ class GUIWindow_Transport : public GUIWindow_House {
      */
     void depart();
 
+    /**
+     * Asks the stable to fix its prices, for an MM6 quest that wants this from all of them.
+     */
+    void fixPrices();
+
+    [[nodiscard]] bool canFixPrices() const;
+
  private:
     /**
      * @brief                               New function.
@@ -37,6 +45,7 @@ class GUIWindow_Transport : public GUIWindow_House {
     int getTravelTimeTransportDays(int schedule_id);
 
     std::optional<int64_t> _departureTime; // Platform tick count at which the paid party leaves.
+    std::string _reply; // What the keeper answers in the text box.
     int _routeId = 0; // Index into the transport schedule of the route the party paid for.
 };
 

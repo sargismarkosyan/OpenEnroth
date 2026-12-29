@@ -23,6 +23,11 @@ class GUIWindow_Tavern : public GUIWindow_House {
     void arcomageResultDialogue();
     void restDialogue();
     void buyFoodDialogue();
+    void drinkDialogue();
+    void tipDialogue();
+
+ private:
+    int _news = 0; // Index of the news that the innkeeper is telling, 0 if none.
 };
 
 /**

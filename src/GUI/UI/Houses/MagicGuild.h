@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "GUI/UI/UIHouses.h"
@@ -22,4 +23,21 @@ class GUIWindow_MagicGuild : public GUIWindow_House {
 
     void mainDialogue();
     void buyBooksDialogue();
+
+ private:
+    void generateSpellBooksMm6();
+    [[nodiscard]] std::array<Item, 12> &stock() const;
 };
+
+/**
+ * @param houseId                       Magic guild.
+ * @return                              Index of the guild's books and restock time in `Party`.
+ */
+HouseId guildStockId(HouseId houseId);
+
+/**
+ * @param character                     Character to check.
+ * @param houseId                       Magic guild. In MM6 also a mercenary or thieves guild.
+ * @return                              Whether the character may use the guild.
+ */
+bool isGuildMember(const Character &character, HouseId houseId);
