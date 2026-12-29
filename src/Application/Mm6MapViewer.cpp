@@ -73,8 +73,6 @@ void Mm6MapViewer::load() {
 }
 
 void Mm6MapViewer::update() {
-    gameTimer->tick();
-    animTimer->tick();
     onTimer();
     _494035_timed_effects__water_walking_damage__etc(gameTimer->dt());
     Actor::UpdateActorAI();

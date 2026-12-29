@@ -302,9 +302,12 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     while (uGameState == GAME_STATE_PLAYING || uGameState == GAME_STATE_CHANGE_LOCATION) {
         MessageLoopWithWait();
         keyboardInputHandler->GenerateInputActions();
+        gameTimer->tick();
+        animTimer->tick();
 
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
-            current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS) {
+            current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
+            current_screen_type == SCREEN_REST) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -419,6 +422,33 @@ static void processMm6CharacterMessage(UIMessageType msg, int param) {
 }
 
 /**
+ * Handles a message of the rest screen.
+ *
+ * @param msg                           Message.
+ */
+static void processMm6RestMessage(UIMessageType msg) {
+    switch (msg) {
+    case UIMSG_ExitRest:
+        new OnCancel(pButton_RestUI_Exit->rect.topLeft(), {0, 0}, pButton_RestUI_Exit, localization->str(LSTR_EXIT_REST));
+        break;
+    case UIMSG_Rest8Hour:
+        startRestAndHeal();
+        break;
+    case UIMSG_WaitTillDawn:
+        waitTillDawn();
+        break;
+    case UIMSG_Wait1Hour:
+        wait1Hour();
+        break;
+    case UIMSG_Wait5Minutes:
+        wait5Minutes();
+        break;
+    default:
+        break;
+    }
+}
+
+/**
  * @param msg                           Message.
  * @return                              Type of the book that the message opens, or `WINDOW_NULL` for other messages.
  */
@@ -476,6 +506,8 @@ void Game::processMm6Messages() {
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
             current_screen_type = SCREEN_CHEST;
         } else if (msg == UIMSG_Escape) {
+            if (current_screen_type == SCREEN_REST)
+                finishRest();
             pGUIWindow_CurrentChest = nullptr;
             pGUIWindow_CurrentMenu = nullptr;
             current_screen_type = SCREEN_GAME;
@@ -505,6 +537,10 @@ void Game::processMm6Messages() {
             toggleMm6Book(book);
         } else if (msg == UIMSG_ClickBooksBtn && current_screen_type == SCREEN_BOOKS) {
             static_cast<GUIWindow_Book *>(pGUIWindow_CurrentMenu.get())->bookButtonClicked(BookButtonAction(param));
+        } else if (msg == UIMSG_RestWindow && inGame) {
+            openRest();
+        } else if (current_screen_type == SCREEN_REST) {
+            processMm6RestMessage(msg);
         } else if (current_screen_type == SCREEN_CHARACTERS) {
             processMm6CharacterMessage(msg, param);
         }
@@ -804,19 +840,7 @@ void Game::processQueuedMessages() {
                                     gameTimer->setPaused(false);
                                     continue;
                                 case SCREEN_REST: // close rest screen
-                                    if (currentRestType != REST_NONE) {
-                                        Rest(remainingRestTime);
-                                        for (Character &character : pParty->pCharacters)
-                                            character.conditions.reset(CONDITION_SLEEP);
-                                    }
-                                    assets->evict(std::move(rest_ui_sky_frame_current));
-
-                                    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-                                        pOutdoor->UpdateSunlightVectors();
-                                        pOutdoor->UpdateFog();
-                                    }
-                                    remainingRestTime = Duration();
-                                    currentRestType = REST_NONE;
+                                    finishRest();
                                     onEscape();
                                     continue;
                                 case SCREEN_SHOP_INVENTORY:

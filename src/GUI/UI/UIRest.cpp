@@ -1,6 +1,7 @@
 #include <cassert>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -14,6 +15,7 @@
 #include "Engine/Timer.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
@@ -45,7 +47,7 @@ static void prepareToLoadRestUI() {
     }
     gameTimer->setPaused(true);
     if (currentRestType != REST_HEAL)
-        new OnButtonClick({518, 450}, {0, 0}, pBtn_Rest);
+        new OnButtonClick(engine->resources()->isMm6() ? Pointi(525, 399) : Pointi(518, 450), {0, 0}, pBtn_Rest);
     remainingRestTime = Duration();
     currentRestType = REST_NONE;
 }
@@ -57,7 +59,7 @@ static void calculateRequiredFood() {
         foodRequiredToRest = 2;
     }
 
-    if (PartyHasDragon())
+    if (!engine->resources()->isMm6() && PartyHasDragon())
         ++foodRequiredToRest;
 
     if (CheckHiredNPCSpeciality(NPC_PROFESSION_PORTER))
@@ -89,15 +91,23 @@ GUIWindow_Rest::GUIWindow_Rest()
 
     OutdoorLocation::LoadActualSkyFrame();
 
-    pButton_RestUI_Exit = CreateButton({280, 297}, {154, 37}, BUTTON_TYPE_NORMAL, 0, UIMSG_ExitRest, 0, INPUT_ACTION_INVALID, "", {rest_ui_btn_exit});
-    pButton_RestUI_Main = CreateButton("Rest_RestAndHeal", {24, 154}, {225, 37}, BUTTON_TYPE_NORMAL, 0, UIMSG_Rest8Hour, 0, INPUT_ACTION_REST_HEAL, "", {rest_ui_btn_4});
-    pButton_RestUI_WaitUntilDawn = CreateButton("Rest_WaitTillDawn", {61, 232}, {154, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_WaitTillDawn, 0, INPUT_ACTION_REST_WAIT_TILL_DAWN, "", {rest_ui_btn_1});
-    pButton_RestUI_Wait1Hour = CreateButton("Rest_Wait1Hour", {61, 264}, {154, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Wait1Hour, 0, INPUT_ACTION_REST_WAIT_1_HOUR, "", {rest_ui_btn_2});
-    pButton_RestUI_Wait5Minutes = CreateButton({61, 296}, {154, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Wait5Minutes, 0, INPUT_ACTION_REST_WAIT_5_MINUTES, "", {rest_ui_btn_3});
+    bool isMm6 = engine->resources()->isMm6();
+    pButton_RestUI_Exit = CreateButton(isMm6 ? Pointi(283, 308) : Pointi(280, 297), {154, 37}, BUTTON_TYPE_NORMAL, 0, UIMSG_ExitRest, 0, INPUT_ACTION_INVALID, "", {rest_ui_btn_exit});
+    pButton_RestUI_Main = CreateButton("Rest_RestAndHeal", isMm6 ? Pointi(27, 161) : Pointi(24, 154), {225, 37},
+        BUTTON_TYPE_NORMAL, 0, UIMSG_Rest8Hour, 0, INPUT_ACTION_REST_HEAL, "", {rest_ui_btn_4});
+    pButton_RestUI_WaitUntilDawn = CreateButton("Rest_WaitTillDawn", isMm6 ? Pointi(64, 243) : Pointi(61, 232), {154, isMm6 ? 27 : 33},
+        BUTTON_TYPE_NORMAL, 0, UIMSG_WaitTillDawn, 0, INPUT_ACTION_REST_WAIT_TILL_DAWN, "", {rest_ui_btn_1});
+    pButton_RestUI_Wait1Hour = CreateButton("Rest_Wait1Hour", isMm6 ? Pointi(64, 275) : Pointi(61, 264), {154, isMm6 ? 27 : 33},
+        BUTTON_TYPE_NORMAL, 0, UIMSG_Wait1Hour, 0, INPUT_ACTION_REST_WAIT_1_HOUR, "", {rest_ui_btn_2});
+    pButton_RestUI_Wait5Minutes = CreateButton(isMm6 ? Pointi(64, 307) : Pointi(61, 296), {154, isMm6 ? 27 : 33},
+        BUTTON_TYPE_NORMAL, 0, UIMSG_Wait5Minutes, 0, INPUT_ACTION_REST_WAIT_5_MINUTES, "", {rest_ui_btn_3});
 }
 
 void GUIWindow_Rest::Update() {
     GUIButton tmp_button;
+    bool isMm6 = engine->resources()->isMm6();
+    Color textColor = isMm6 ? colorTable.White : colorTable.Diesel;
+    Color shadowColor = isMm6 ? colorTable.Black : colorTable.StarkWhite;
 
     int liveCharacters = 0;
     for (Character &player : pParty->pCharacters)
@@ -116,36 +126,43 @@ void GUIWindow_Rest::Update() {
         if (hourglass_icon_idx >= 120)
             hourglass_icon_idx = 1;
 
-        render->DrawQuad2D(assets->getIcon(fmt::format("hglas{:03}", hourglass_icon_idx)), {267, 159});
+        render->DrawQuad2D(assets->getIcon(fmt::format("hglas{:03}", hourglass_icon_idx)), isMm6 ? Pointi(271, 164) : Pointi(267, 159));
 
-        tmp_button.rect = Recti(24, 154, 171, 37);
+        if (isMm6) {
+            Recti labelRect(42, 161, 141, 37);
+            const std::string &label = localization->str(LSTR_REST_HEAL_8_HOURS);
+            int labelY = (labelRect.h - assets->pFontCreate->CalcTextHeight(label, labelRect.w, 0)) / 2;
+            DrawTitleText(assets->pFontCreate.get(), 0, labelY, textColor, label, 3, labelRect); // Wraps, the Russian text is wider than the button.
+        } else {
+            tmp_button.rect = Recti(24, 154, 171, 37);
+            tmp_button.pParent = pButton_RestUI_WaitUntilDawn->pParent;
+            tmp_button.DrawLabel(localization->str(LSTR_REST_HEAL_8_HOURS), assets->pFontCreate.get(), textColor, shadowColor);
+            tmp_button.pParent = 0;
+        }
+
+        auto str1 = fmt::format("\r{}{}", isMm6 ? 392 : 408, foodRequiredToRest);
+        GUIWindow::DrawText(assets->pFontCreate.get(), {0, isMm6 ? 170 : 164}, textColor, str1, pGUIWindow_CurrentMenu->frameRect, 0, shadowColor);
+
+        pButton_RestUI_WaitUntilDawn->DrawLabel(localization->str(LSTR_WAIT_UNTIL_DAWN), assets->pFontCreate.get(), textColor, shadowColor);
+        pButton_RestUI_Wait1Hour->DrawLabel(localization->str(LSTR_WAIT_1_HOUR), assets->pFontCreate.get(), textColor, shadowColor);
+        pButton_RestUI_Wait5Minutes->DrawLabel(localization->str(LSTR_WAIT_5_MINUTES), assets->pFontCreate.get(), textColor, shadowColor);
+        pButton_RestUI_Exit->DrawLabel(localization->str(LSTR_EXIT_REST), assets->pFontCreate.get(), textColor, shadowColor);
+        tmp_button.rect = isMm6 ? Recti(48, 210, 185, 22) : Recti(45, 199, 185, 30);
+
         tmp_button.pParent = pButton_RestUI_WaitUntilDawn->pParent;
-        tmp_button.DrawLabel(localization->str(LSTR_REST_HEAL_8_HOURS), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
-        tmp_button.pParent = 0;
-
-        auto str1 = fmt::format("\r408{}", foodRequiredToRest);
-        GUIWindow::DrawText(assets->pFontCreate.get(), {0, 164}, colorTable.Diesel, str1, pGUIWindow_CurrentMenu->frameRect, 0, colorTable.StarkWhite);
-
-        pButton_RestUI_WaitUntilDawn->DrawLabel(localization->str(LSTR_WAIT_UNTIL_DAWN), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
-        pButton_RestUI_Wait1Hour->DrawLabel(localization->str(LSTR_WAIT_1_HOUR), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
-        pButton_RestUI_Wait5Minutes->DrawLabel(localization->str(LSTR_WAIT_5_MINUTES), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
-        pButton_RestUI_Exit->DrawLabel(localization->str(LSTR_EXIT_REST), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
-        tmp_button.rect = Recti(45, 199, 185, 30);
-
-        tmp_button.pParent = pButton_RestUI_WaitUntilDawn->pParent;
-        tmp_button.DrawLabel(localization->str(LSTR_WAIT_WITHOUT_HEALING), assets->pFontCreate.get(), colorTable.Diesel, colorTable.StarkWhite);
+        tmp_button.DrawLabel(localization->str(LSTR_WAIT_WITHOUT_HEALING), assets->pFontCreate.get(), textColor, shadowColor);
         tmp_button.pParent = 0;
 
         CivilTime time = pParty->GetPlayingTime().toCivilTime();
 
         std::string str2 = fmt::format("{}:{:02} {}", time.hourAmPm, time.minute, localization->amPm(time.isPm));
-        DrawText(assets->pFontCreate.get(), {368, 168}, colorTable.Diesel, str2, pGUIWindow_CurrentMenu->frameRect, 0, colorTable.StarkWhite);
+        DrawText(assets->pFontCreate.get(), {368, 168}, textColor, str2, pGUIWindow_CurrentMenu->frameRect, 0, shadowColor);
         std::string str3 = fmt::format("{}\r190{}", localization->str(LSTR_DAY_CAPITALIZED), time.day);
-        DrawText(assets->pFontCreate.get(), {350, 190}, colorTable.Diesel, str3, pGUIWindow_CurrentMenu->frameRect, 0, colorTable.StarkWhite);
+        DrawText(assets->pFontCreate.get(), {350, 190}, textColor, str3, pGUIWindow_CurrentMenu->frameRect, 0, shadowColor);
         std::string str4 = fmt::format("{}\r190{}", localization->str(LSTR_MONTH), time.month);
-        DrawText(assets->pFontCreate.get(), {350, 222}, colorTable.Diesel, str4, pGUIWindow_CurrentMenu->frameRect, 0, colorTable.StarkWhite);
+        DrawText(assets->pFontCreate.get(), {350, 222}, textColor, str4, pGUIWindow_CurrentMenu->frameRect, 0, shadowColor);
         std::string str5 = fmt::format("{}\r190{}", localization->str(LSTR_YEAR), time.year);
-        DrawText(assets->pFontCreate.get(), {350, 254}, colorTable.Diesel, str5, pGUIWindow_CurrentMenu->frameRect, 0, colorTable.StarkWhite);
+        DrawText(assets->pFontCreate.get(), {350, 254}, textColor, str5, pGUIWindow_CurrentMenu->frameRect, 0, shadowColor);
         if (currentRestType != REST_NONE)
             Party::restOneFrame();
     } else {
@@ -222,9 +239,8 @@ void startRestAndHeal() {
     } else {
         for (Character &character : pParty->pCharacters)
             character.conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime());
-        MapId mapIdx = engine->_currentLoadedMapId;
-        assert(mapIdx != MAP_INVALID);
-        const MapData &mapData = pMapTable->pInfos[mapIdx];
+        assert(engine->currentMapData());
+        const MapData &mapData = *engine->currentMapData();
 
         // Encounters when resting
         if ((grng->random(100) + 1) <= mapData.encounterChance && !engine->config->debug.NoActors.value()) {
@@ -259,6 +275,22 @@ void startRestAndHeal() {
         for (Character &character : pParty->pCharacters)
             character.conditions.set(CONDITION_SLEEP, Time::fromTicks(1));
     }
+}
+
+void finishRest() {
+    if (currentRestType != REST_NONE) {
+        Rest(remainingRestTime);
+        for (Character &character : pParty->pCharacters)
+            character.conditions.reset(CONDITION_SLEEP);
+    }
+    assets->evict(std::move(rest_ui_sky_frame_current));
+
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+        pOutdoor->UpdateSunlightVectors();
+        pOutdoor->UpdateFog();
+    }
+    remainingRestTime = Duration();
+    currentRestType = REST_NONE;
 }
 
 void wait5Minutes() {

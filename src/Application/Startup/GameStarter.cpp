@@ -403,6 +403,11 @@ void GameStarter::run() {
                 snap("05j_map");
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(3);
+                // Open the rest screen.
+                game->pressGuiButton("Game_Rest");
+                snap("05k_rest");
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);

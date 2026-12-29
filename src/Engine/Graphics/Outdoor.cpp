@@ -44,6 +44,7 @@
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Seasons.h"
 #include "Engine/Data/TileEnumFunctions.h"
@@ -338,6 +339,9 @@ int OutdoorLocation::getNumFoodRequiredToRestInCurrentPos(const Vec3f &pos) {
     ODM_GetFloorLevel(pos, &is_on_water, &floor_face_id);
     if (pParty->isAirborne() || floor_face_id != -1 || is_on_water)
         return 2;
+
+    if (engine->resources()->isMm6() && pTerrain.tileDataByGrid(worldToGrid(pos)).textureName.starts_with("vol"))
+        return 4; // Volcanic ground, it has the same tileset as dirt.
 
     return foodRequiredForTileset(pTerrain.tilesetByPos(pos));
 }

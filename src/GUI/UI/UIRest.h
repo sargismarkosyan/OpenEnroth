@@ -47,6 +47,11 @@ void openRest();
  */
 void startRestAndHeal();
 
+/**
+ * Lets the rest of the resting or waiting time pass and wakes up the party. Doesn't close the rest screen.
+ */
+void finishRest();
+
 void wait5Minutes();
 void wait1Hour();
 void waitTillDawn();
