@@ -12,6 +12,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
 #include "Engine/Tables/MapTable.h"
@@ -53,16 +54,30 @@ std::array<std::string, 11> specialTransferMessageLocationNames = {
  * @return Index of special transfer message, 0 otherwise
  */
 int getSpecialTransferMessageIndex(std::string_view locationName) {
+    if (engine->resources()->isMm6())
+        return ascii::noCaseEquals(locationName, "zddb01.blv") ? 1 : ascii::noCaseEquals(locationName, "zdwj02.blv") ? 2 : 0;
+
     for (unsigned i = 0; i < specialTransferMessageLocationNames.size(); ++i)
         if (ascii::noCaseEquals(locationName, specialTransferMessageLocationNames[i]))
             return i + 1;
     return 0;
 }
 
+/**
+ * @param pictureId                     Id of the picture in a MM6 event.
+ * @return                              Name of the picture.
+ */
+static std::string_view transitionPictureMm6(int pictureId) {
+    static constexpr std::array<std::string_view, 9> pictures = {
+        "", "castle", "dungeon", "idoor", "isecdoor", "istairdn", "istairup", "itrap", "outside"
+    };
+    return pictures[pictureId];
+}
+
 GUIWindow_Transition::GUIWindow_Transition(WindowType windowType, ScreenType screenType) : GUIWindow(windowType, {0, 0}, render->GetRenderDimensions()) {
     gameTimer->setPaused(true);
 
-    _dialogueBackground = dialogueBackground(pParty->alignment);
+    _dialogueBackground = engine->resources()->isMm6() ? assets->getIcon("evpan004") : dialogueBackground(pParty->alignment);
     prev_screen_type = current_screen_type;
     current_screen_type = screenType;
 }
@@ -70,10 +85,34 @@ GUIWindow_Transition::GUIWindow_Transition(WindowType windowType, ScreenType scr
 void GUIWindow_Transition::createButtons(const std::string &okHint, const std::string &cancelHint, UIMessageType confirmMsg, UIMessageType cancelMsg) {
     this->sHint = okHint;
 
+    if (engine->resources()->isMm6()) {
+        pBtn_ExitCancel = CreateButton("Transition_No", {566, 313}, {75, 33}, BUTTON_TYPE_NORMAL, 0, cancelMsg, 0, INPUT_ACTION_TRANSITION_NO, cancelHint, {ui_buttdesc2});
+        pBtn_YES = CreateButton("Transition_Yes", {486, 313}, {75, 33}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 0, INPUT_ACTION_TRANSITION_YES, okHint, {ui_buttyes2});
+        CreateButton({525, 34}, {63, 73}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INTERACT, okHint);
+        CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INVALID, okHint);
+        return;
+    }
+
     pBtn_ExitCancel = CreateButton("Transition_No", {556, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, cancelMsg, 0, INPUT_ACTION_TRANSITION_NO, cancelHint, {ui_buttdesc2});
     pBtn_YES = CreateButton("Transition_Yes", {476, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 0, INPUT_ACTION_TRANSITION_YES, okHint, {ui_buttyes2});
     CreateButton({pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]}, {63, 73}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INTERACT, okHint);
     CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INVALID, okHint);
+}
+
+void GUIWindow_Transition::drawMm6Panel(std::string_view title, std::string_view text) {
+    render->DrawQuad2D(_dialogueBackground, {481, 0});
+    render->DrawQuad2D(_transitionIcon, {525, 34});
+    render->DrawQuad2D(assets->getIcon("buttyes1"), {486, 313});
+    render->DrawQuad2D(ui_exit_cancel_button_background, {566, 313});
+
+    Recti window = pPrimaryWindow->frameRect;
+    window.x = 493;
+    window.w = 126;
+    DrawTitleText(assets->pFontCreate.get(), 0, 2, colorTable.White, title, 3, window);
+    window.x = SIDE_TEXT_BOX_POS_X;
+    window.w = SIDE_TEXT_BOX_WIDTH;
+    int textHeight = assets->pFontCreate->CalcTextHeight(text, window.w, 0);
+    DrawTitleText(assets->pFontCreate.get(), 0, (212 - textHeight) / 2 + 101, colorTable.White, text, 3, window);
 }
 
 GUIWindow_Transition::~GUIWindow_Transition() {
@@ -88,8 +127,8 @@ GUIWindow_Travel::GUIWindow_Travel() : GUIWindow_Transition(WINDOW_TRAVEL, SCREE
 
     _transitionIcon = assets->getIcon("outside");
 
-    if (engine->_currentLoadedMapId != MAP_INVALID) {
-        hint = localization->format(LSTR_LEAVE_S, pMapTable->pInfos[engine->_currentLoadedMapId].name);
+    if (const MapData *map = engine->currentMapData()) {
+        hint = localization->format(LSTR_LEAVE_S, map->name);
     } else {
         hint = localization->str(LSTR_EXIT_DIALOGUE);
     }
@@ -99,6 +138,12 @@ GUIWindow_Travel::GUIWindow_Travel() : GUIWindow_Transition(WINDOW_TRAVEL, SCREE
 
 void GUIWindow_Travel::Update() {
     MapId destinationMap = pOutdoor->getTravelDestination(pParty->pos.x, pParty->pos.y).map();
+    if (engine->resources()->isMm6()) {
+        const std::string &name = pMapTable->pInfos[destinationMap].name;
+        drawMm6Panel(name, fmt::format("{}\n \n{}", localization->format(LSTR_IT_WILL_TAKE_D_DAYS_TO_TRAVEL_TO_S, getTravelTime(), name),
+                                       localization->format(LSTR_DO_YOU_WISH_TO_LEAVE_S_1, engine->currentMapData()->name)));
+        return;
+    }
 
     render->DrawQuad2D(_dialogueBackground, {477, 0});
     render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
@@ -129,14 +174,19 @@ void GUIWindow_Travel::Update() {
 //----- (00444839) --------------------------------------------------------
 GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, unsigned exit_pic_id, const MapDestination &destination, std::string_view locationName,
                                                      EvtContinuation continuation)
-    : GUIWindow_Transition(WINDOW_INDOOR_ENTRY_EXIT, SCREEN_INPUT_BLV), _destination(destination), _continuation(continuation) {
+    : GUIWindow_Transition(WINDOW_INDOOR_ENTRY_EXIT, SCREEN_INPUT_BLV), _house(transitionHouse), _destination(destination), _continuation(continuation) {
     std::string hint;
 
     _transitionStringId = std::to_underlying(transitionHouse); // TODO(Nik-RE-dev): is this correct?
 
     _mapName = locationName;
 
-    _transitionIcon = assets->getIcon(pHouse_ExitPictures[exit_pic_id]);
+    if (engine->resources()->isMm6()) {
+        _transitionIcon = assets->getIcon(transitionPictureMm6(exit_pic_id));
+        _dialogueBackground = assets->getIcon(fmt::format("evpan{:03}", houseRoom(houseTable[transitionHouse].uAnimationID).field_4));
+    } else {
+        _transitionIcon = assets->getIcon(pHouse_ExitPictures[exit_pic_id]);
+    }
 
     // animation or special transfer message
     if (transitionHouse != HOUSE_INVALID || getSpecialTransferMessageIndex(locationName)) {
@@ -146,7 +196,7 @@ GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, un
 
         std::string destMap = std::string(locationName);
         if (locationName[0] == '0')
-            destMap = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+            destMap = engine->currentMapData()->fileName;
         if (pMapTable->GetMapInfo(destMap) != MAP_INVALID) {
             hint = localization->format(LSTR_ENTER_S, pMapTable->pInfos[pMapTable->GetMapInfo(destMap)].name);
         } else {
@@ -158,8 +208,8 @@ GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, un
         if (getSpecialTransferMessageIndex(locationName))
             _transitionStringId = getSpecialTransferMessageIndex(locationName);
     } else if (!getSpecialTransferMessageIndex(locationName)) { // transfer to outdoors - no special message
-        if (engine->_currentLoadedMapId != MAP_INVALID) {
-            hint = localization->format(LSTR_LEAVE_S, pMapTable->pInfos[engine->_currentLoadedMapId].name);
+        if (const MapData *map = engine->currentMapData()) {
+            hint = localization->format(LSTR_LEAVE_S, map->name);
         } else {
             hint = localization->str(LSTR_EXIT_DIALOGUE);
         }
@@ -171,7 +221,24 @@ GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, un
     createButtons(hint, localization->str(LSTR_CANCEL), UIMSG_OnIndoorEntryExit, UIMSG_CancelIndoorEntryExit);
 }
 
+void GUIWindow_IndoorEntryExit::playMm6AnswerSound(bool isEntering) const {
+    bool isKnownInIronfist = _house == HouseId(153) && pParty->_questBits[static_cast<QuestBit>(95)];
+    if (isEntering) {
+        playHouseSound(_house, static_cast<HouseSoundType>(isKnownInIronfist ? 3 : 2));
+    } else if (_house == HouseId(153)) {
+        playHouseSound(_house, static_cast<HouseSoundType>(3));
+    }
+}
+
 void GUIWindow_IndoorEntryExit::Update() {
+    if (engine->resources()->isMm6()) {
+        const std::string &here = engine->currentMapData()->name;
+        bool isEntering = _transitionStringId && !_mapName.starts_with('0');
+        drawMm6Panel(isEntering ? pMapTable->pInfos[pMapTable->GetMapInfo(_mapName)].name : here,
+                     _transitionStringId ? pTransitionStrings[_transitionStringId] : localization->format(LSTR_DO_YOU_WISH_TO_LEAVE_S_2, here));
+        return;
+    }
+
     render->DrawQuad2D(_dialogueBackground, {477, 0});
     render->DrawQuad2D(game_ui_evtnpc, {pNPCPortraits_x[0][0] - 4, pNPCPortraits_y[0][0] - 4});
     render->DrawQuad2D(_transitionIcon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});

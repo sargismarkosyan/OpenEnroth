@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <array>
 #include <memory>
 
 class GraphicsImage;
@@ -26,6 +27,9 @@ class GUIProgressBar {
         return 100 * uProgressCurrent / uProgressMax;
     }
 
+ private:
+    void drawMm6();
+
  protected:
     int uX = 0;
     int uY = 0;
@@ -39,6 +43,7 @@ class GUIProgressBar {
     std::shared_ptr<GraphicsImage> progressbar_dungeon; // struct Texture_MM7 pBardata;
     std::shared_ptr<GraphicsImage> progressbar_loading; // struct Texture_MM7 pLoadingProgress;
     std::shared_ptr<GraphicsImage> loading_bg;
+    std::array<std::shared_ptr<GraphicsImage>, 5> _mm6Pictures; // Two of the sorceress, two of the demon, fireball.
     int turnHourIconId = 0;
 };
 

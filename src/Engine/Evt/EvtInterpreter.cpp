@@ -263,7 +263,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             }
 
-            if (!engine->resources()->isMm6()) // TODO(sargism): Show the loading bar.
+            if (!engine->resources()->isMm6()) // MM6 shows the bar when the map loads.
                 pGameLoadingUI_ProgressBar->Initialize(_context.source == EVT_SOURCE_GLOBAL ? GUIProgressBar::TYPE_Fullscreen : GUIProgressBar::TYPE_Box);
             startMapTransition(destination);
 

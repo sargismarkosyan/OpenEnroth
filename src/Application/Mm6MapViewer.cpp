@@ -77,10 +77,15 @@ void Mm6MapViewer::load(bool restorePartyPosition) {
 
     if (!restorePartyPosition)
         pParty->uCurrentHour = 9;
+    pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Fullscreen);
     loadMap({}, 0, restorePartyPosition);
 }
 
 void Mm6MapViewer::update() {
+    if (uGameState == GAME_STATE_CHANGE_LOCATION) {
+        changeMap();
+        return;
+    }
     if (gameTimer->isTurnBased() && !pParty->bTurnBasedModeOn)
         gameTimer->setTurnBased(false);
     if (gameTimer->isPaused()) // A target is being picked.
@@ -98,8 +103,7 @@ void Mm6MapViewer::update() {
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         BLV_UpdateUserInputAndOther();
     } else {
-        ODM_ProcessPartyActions();
-        UpdateActors_ODM();
+        ODM_UpdateUserInputAndOther();
     }
     checkDecorationEvents();
     evaluateAoeDamage();
@@ -110,11 +114,13 @@ void Mm6MapViewer::update() {
 
 void Mm6MapViewer::changeMap() {
     saveCurrentMapDelta();
+    pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
     MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
     _mapName = pMapTable->pInfos[destination.map()].fileName;
     _mapName.resize(_mapName.rfind('.'));
     loadMap(destination, currentLocationInfo().reputation);
     uGameState = GAME_STATE_PLAYING;
+    gameTimer->setPaused(false);
 }
 
 void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bool restorePartyPosition) {
@@ -134,7 +140,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     pSpriteFrameTable->resetLoadedSprites();
     pTextureFrameTable->resetLoadedTextures();
     pAudioPlayer->stopSounds();
-    pGameLoadingUI_ProgressBar->Release();
+    pGameLoadingUI_ProgressBar->Progress();
     if (pParty->bTurnBasedModeOn) {
         pTurnEngine->End(false);
         pParty->bTurnBasedModeOn = false;
@@ -152,6 +158,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     MapId mapId = engine->_mm6MapId = pMapTable->GetMapInfo(fmt::format("{}.{}", _mapName, indoor ? "blv" : "odm"));
     rememberTownMm6();
     loadMapEventsAndStrings(mapId); // Before the map, faces look up whether their event is only a hint.
+    pGameLoadingUI_ProgressBar->Progress();
 
     if (indoor) {
         loadIndoor(indoor);
@@ -160,7 +167,9 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
     }
     if (!restorePartyPosition)
         currentLocationInfo().reputation = reputation; // MM6 has one reputation for the whole world. Saves have it with the map.
+    pGameLoadingUI_ProgressBar->Progress();
     createPeople();
+    pGameLoadingUI_ProgressBar->Progress();
 
     if (!restorePartyPosition) {
         engine->_currentLoadedMapId = mapId;
@@ -180,7 +189,10 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, int reputation, bo
         pLevelDecorations[i].uCog = i; // Same as with faces.
     initDecorationEvents();
     viewparams->_443365();
+    pGameLoadingUI_ProgressBar->Progress();
     PlayLevelMusic();
+    pGameLoadingUI_ProgressBar->Progress();
+    pGameLoadingUI_ProgressBar->Release();
     onMapLoad();
 }
 
@@ -196,9 +208,11 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
     auto location = std::make_unique<IndoorLocation_MM7>();
     BlobInputStream stream(blob);
     deserializeMm6(stream, location.get());
+    pGameLoadingUI_ProgressBar->Progress();
 
     uCurrentlyLoadedLevelType = LEVEL_INDOOR;
     reconstruct(*location, pIndoor, tags::context<std::string_view>(_mapName));
+    pGameLoadingUI_ProgressBar->Progress();
 
     bool loadedFromSavedDelta = false;
     std::string deltaKey = fmt::format("{}.dlv", ascii::toLower(_mapName));
@@ -252,9 +266,11 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     auto location = std::make_unique<OutdoorLocation_MM7>();
     BlobInputStream stream(blob);
     deserializeMm6(stream, location.get());
+    pGameLoadingUI_ProgressBar->Progress();
 
     uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
     reconstruct(*location, pOutdoor, tags::context<std::string_view>(_mapName));
+    pGameLoadingUI_ProgressBar->Progress();
     if (pOutdoor->sky_texture_filename.empty())
         pOutdoor->sky_texture_filename = "plansky1"; // TODO(sargism): Find out how MM6 picks the sky for such maps.
     viewparams->location_minimap = assets->getIcon(_mapName);

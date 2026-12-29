@@ -256,7 +256,30 @@ bool OutdoorLocation::Initialize(std::string_view filename, int days_played,
     return false;
 }
 
+/**
+ * @param partyX                        Party position, can be outside of the map.
+ * @param partyY                        Party position, can be outside of the map.
+ * @return                              Where the party gets to if it walks on from there. MM6 maps are named after their
+ *                                      place on the world map, from "outa1" in the north west to "oute3" in the south east.
+ */
+static MapDestination travelDestinationMm6(int partyX, int partyY) {
+    int dx = (partyX > maxPartyAxisDistance) - (partyX < -maxPartyAxisDistance);
+    int dy = (partyY > maxPartyAxisDistance) - (partyY < -maxPartyAxisDistance);
+    const std::string &here = engine->currentMapData()->fileName;
+    char column = ascii::toLower(here[3]) + dx;
+    char row = here[4] - dy;
+    if ((!dx && !dy) || column < 'a' || column > 'e' || row < '1' || row > '3')
+        return {};
+
+    uDefaultTravelTime_ByFoot = 5;
+    Vec3f pos(partyX - dx * 2 * maxPartyAxisDistance, partyY - dy * 2 * maxPartyAxisDistance, 0);
+    return MapDestination(pMapTable->GetMapInfo(fmt::format("out{}{}.odm", column, row)), PartyPlacement(pos, -1, 0, 0));
+}
+
 MapDestination OutdoorLocation::getTravelDestination(int partyX, int partyY) {
+    if (engine->resources()->isMm6())
+        return travelDestinationMm6(partyX, partyY);
+
     int direction;
     MapId currentMap = engine->_currentLoadedMapId;
     MapId destinationMap;

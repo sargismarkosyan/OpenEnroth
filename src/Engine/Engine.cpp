@@ -977,9 +977,7 @@ void Engine::SecondaryInitialization() {
     initializeQuests(engine->resources()->eventsText("quests.txt"));
     initializeAutonotes(engine->resources()->eventsText("autonote.txt"), isMm6);
     initializeMerchants(engine->resources()->eventsText("merchant.txt"));
-    if (!isMm6) {
-        initializeTransitions(engine->resources()->eventsText("trans.txt"));
-    }
+    initializeTransitions(engine->resources()->eventsText("trans.txt"));
     initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
     engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), isMm6);
 
@@ -1633,7 +1631,7 @@ void startMapTransition(const MapDestination &destination) {
 
     // pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_None);
 
-    if (engine->_currentLoadedMapId != destination.map() && !engine->resources()->isMm6()) // TODO(sargism): Save MM6 games.
+    if ((engine->resources()->isMm6() ? engine->_mm6MapId : engine->_currentLoadedMapId) != destination.map())
         autoSave();
 
     uGameState = GAME_STATE_CHANGE_LOCATION;
