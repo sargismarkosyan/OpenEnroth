@@ -1280,7 +1280,7 @@ void reconstruct(const MonsterData_MM6 &src, MonsterData *dst) {
     dst->monsterRadius = src.monsterRadius;
     dst->movementSpeed = src.movementSpeed;
     dst->toHitRadius = src.toHitRadius;
-    dst->tintColor = colorTable.White;
+    dst->tintColor = Color(); // No tint.
     reconstruct(src.soundSampleIds, &dst->soundSampleIds, tags::cast<uint16_t, SoundId>);
     reconstruct(src.internalMonsterName, &dst->internalMonsterName);
     reconstruct(src.spriteNames, &dst->spriteNames);

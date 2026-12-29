@@ -4,6 +4,7 @@
 #include <cassert>
 #include <array>
 #include <map>
+#include <ranges>
 #include <string>
 
 #include "Engine/Tables/MonsterTable.h"
@@ -19,7 +20,21 @@
 
 MapTable *pMapTable;
 
-void MapTable::Initialize(const Blob &mapStats, const MonsterTable &monsterTable) {
+/**
+ * @param tokens                        Cells of a row of MM6's `mapstats.txt`.
+ * @return                              The same row with the columns of MM7's `mapstats.txt`. Columns that MM6 doesn't
+ *                                      have are set to 0.
+ */
+static std::array<std::string_view, 30> mm6ToMm7Columns(const std::array<std::string_view, 28> &tokens) {
+    std::array<std::string_view, 30> result;
+    result.fill("0");
+    std::ranges::copy(tokens | std::views::take(5), result.begin());
+    result[6] = tokens[5]; // Respawn interval. Perception difficulty, alert days and stealing fine are MM7 only.
+    std::ranges::copy(tokens | std::views::drop(6) | std::views::take(20), result.begin() + 9);
+    return result;
+}
+
+void MapTable::Initialize(const Blob &mapStats, const MonsterTable &monsterTable, bool isMm6) {
     // mapstats.txt table structure: map id | name (localized) | file name | ... |
     //                               map designer (set only in mm6, not used) | dev notes | parent map (not used).
     static const std::map<std::string, uint8_t, ascii::NoCaseLess> eaxEnvMap = {
@@ -95,7 +110,14 @@ void MapTable::Initialize(const Blob &mapStats, const MonsterTable &monsterTable
     };
 
     for (std::string_view line : split(mapStats.str()).by("\r\n").drop(3).skip("")) {
-        std::array<std::string_view, 30> tokens = split(line).by('\t');
+        std::array<std::string_view, 30> tokens;
+        if (isMm6) {
+            tokens = mm6ToMm7Columns(split(line).by('\t'));
+            if (tokens[0].empty())
+                continue; // MM6's table ends with empty rows.
+        } else {
+            tokens = split(line).by('\t');
+        }
         MapId mapId = static_cast<MapId>(fromString<int>(tokens[0]));
         MapData &info = pInfos[mapId];
         info.name = unquote(tokens[1]);

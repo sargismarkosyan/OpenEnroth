@@ -1905,6 +1905,7 @@ void OpenGLRenderer::DrawBillboards() {
 
         offset += (3 * cnt);
     }
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     billbshader.unuse();
     _billboardBuffer.unbind();

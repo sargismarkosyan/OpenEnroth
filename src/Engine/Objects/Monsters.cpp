@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -243,9 +244,27 @@ void MonsterStats::InitializePlacements(const Blob &placements) {
     }
 }
 
+/**
+ * @param tokens                        Cells of a row of MM6's `monsters.txt`.
+ * @return                              The same row with the columns of MM7's `monsters.txt`. MM6 has no second spell
+ *                                      and fewer resistances, the magic one stands in for mind, spirit, body, light
+ *                                      and dark.
+ */
+static std::array<std::string_view, 39> mm6ToMm7Columns(const std::array<std::string_view, 33> &tokens) {
+    std::array<std::string_view, 39> result;
+    std::ranges::copy(tokens | std::views::take(26), result.begin());
+    std::swap(result[1], result[2]); // MM6 has the internal name first.
+    result[26] = result[27] = "0";
+    std::ranges::copy(tokens | std::views::drop(26) | std::views::take(4), result.begin() + 28); // Fire, electricity, cold, poison.
+    std::fill_n(result.begin() + 32, 5, tokens[31]);
+    result[37] = tokens[30];
+    result[38] = tokens[32];
+    return result;
+}
+
 // TODO(captainurist): move to Engine/Tables?
 //----- (0045501E) --------------------------------------------------------
-void MonsterStats::Initialize(const Blob &monsters) {
+void MonsterStats::Initialize(const Blob &monsters, bool isMm6) {
     // monsters.txt table structure: id | name (localized) | internal name | level | hp | ac | exp | treasure |
     //                               blood splat | flying | movement | ai | hostility | speed | recovery |
     //                               attack prefs | special attack | a1 type | a1 dmg | a1 missile |
@@ -503,7 +522,12 @@ void MonsterStats::Initialize(const Blob &monsters) {
     };
 
     for (std::string_view line : split(monsters.str()).by("\r\n").drop(4).skip("")) {
-        std::array<std::string_view, 39> tokens = split(line).by('\t');
+        std::array<std::string_view, 39> tokens;
+        if (isMm6) {
+            tokens = mm6ToMm7Columns(split(line).by('\t'));
+        } else {
+            tokens = split(line).by('\t');
+        }
 
         MonsterId id = static_cast<MonsterId>(fromString<int>(tokens[0]));
         MonsterInfo &info = infos[id];

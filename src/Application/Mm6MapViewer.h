@@ -4,7 +4,8 @@
 #include <string_view>
 
 /**
- * Lets the player walk around in an MM6 outdoor map. There are no monsters, no events and no game UI.
+ * Lets the player walk around in an MM6 outdoor map. People and monsters are there, but nobody
+ * fights. There are no events and no game UI.
  */
 class Mm6MapViewer {
  public:
@@ -22,6 +23,7 @@ class Mm6MapViewer {
 
  private:
     void loadMap();
+    void loadActors();
 
  private:
     std::string _mapName;

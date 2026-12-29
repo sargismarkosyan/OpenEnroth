@@ -71,16 +71,16 @@ void deserialize(const Blob &src, IconFrameTable *dst) {
 void deserialize(const Blob &src, MonsterTable *dst) {
     std::vector<MonsterData> monsters;
 
-    deserialize(src, &monsters, tags::append, tags::each, tags::via<MonsterData_MM7>);
+    deserializeRecords<MonsterData_MM6, MonsterData_MM7>(src, &monsters);
 
-    if (monsters.size() != 277)
-        throw Exception("Invalid monster list size, expected {}, got {}", 277, monsters.size());
-    monsters.pop_back(); // Last one is unused.
+    if (monsters.size() != 173 && monsters.size() != 277)
+        throw Exception("Invalid monster list size, expected {} for MM6 or {} for MM7, got {}", 173, 277, monsters.size());
+    if (monsters.size() == 277)
+        monsters.pop_back(); // Last one is unused.
 
-    assert(monsters.size() == dst->monsters.size());
     dst->monsters.fill(MonsterData());
-    for (size_t i = 0; MonsterId index : dst->monsters.indices())
-        dst->monsters[index] = monsters[i++];
+    for (size_t i = 0; i < monsters.size(); i++)
+        dst->monsters[static_cast<MonsterId>(i + 1)] = monsters[i]; // For MM6 these are MM6 ids, not the ones in MonsterId.
 }
 
 void deserialize(const Blob &src, ObjectTable *dst) {

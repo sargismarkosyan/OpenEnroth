@@ -78,7 +78,11 @@ struct MonsterInfo {
 };
 
 struct MonsterStats {
-    void Initialize(const Blob &monsters);
+    /**
+     * @param monsters                  Contents of `monsters.txt`.
+     * @param isMm6                     Whether it's the MM6 table, which has other columns.
+     */
+    void Initialize(const Blob &monsters, bool isMm6 = false);
     void InitializePlacements(const Blob &placements);
 
     IndexedArray<MonsterInfo, MONSTER_FIRST, MONSTER_LAST> infos;

@@ -776,6 +776,22 @@ void snapshot(const ActorJob &src, ActorJob_MM7 *dst);
 void reconstruct(const ActorJob_MM7 &src, ActorJob *dst);
 
 
+struct Actor_MM6 {
+    std::array<char, 32> name;
+    std::array<uint8_t, 20> field_20;
+    uint8_t monsterId; // Row in MM6's monsters.txt.
+    std::array<uint8_t, 73> field_35;
+    Vec3s pos;
+    std::array<uint8_t, 14> field_84;
+    Vec3s initialPosition;
+    Vec3s guardingPosition;
+    uint16_t tetherDistance;
+    std::array<uint8_t, 388> field_A0;
+};
+static_assert(sizeof(Actor_MM6) == 0x224);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM6)
+
+
 struct Actor_MM7 {
     std::array<char, 32> name; // In MM7 this was an actor name as displayed in the status bar, but not in popups
                                // (popups take actor names from the data tables). We don't use this field in OE and

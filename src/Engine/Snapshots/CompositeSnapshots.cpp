@@ -788,6 +788,14 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
     deserialize(src, &dst->weather);
 }
 
+void deserialize(InputStream &src, OutdoorDelta_MM6 *dst) {
+    deserialize(src, &dst->respawnCount);
+    deserialize(src, &dst->lastRespawnDay);
+    deserialize(src, &dst->fullyRevealedCells);
+    deserialize(src, &dst->partiallyRevealedCells);
+    deserialize(src, &dst->actors);
+}
+
 void snapshot(const SaveGame &src, SaveGame_MM7 *dst) {
     snapshot(src.header, &dst->header);
     snapshot(src.party, &dst->party);

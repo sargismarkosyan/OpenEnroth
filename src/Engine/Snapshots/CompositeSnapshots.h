@@ -119,6 +119,16 @@ void deserialize(InputStream &src, OutdoorLocation_MM7 *dst);
  */
 void deserializeMm6(InputStream &src, OutdoorLocation_MM7 *dst);
 
+struct OutdoorDelta_MM6 {
+    int32_t respawnCount;
+    int32_t lastRespawnDay;
+    std::array<std::array<uint8_t, 11>, 88> fullyRevealedCells;
+    std::array<std::array<uint8_t, 11>, 88> partiallyRevealedCells;
+    std::vector<Actor_MM6> actors; // TODO(sargism): Items on the ground and chests come next, they are not read yet.
+};
+
+void deserialize(InputStream &src, OutdoorDelta_MM6 *dst);
+
 struct OutdoorDelta_MM7 {
     LocationHeader_MM7 header;
     std::array<std::array<uint8_t, 11>, 88> fullyRevealedCells;

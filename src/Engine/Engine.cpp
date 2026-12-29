@@ -883,8 +883,7 @@ void Engine::MM7_Initialize() {
     deserialize(engine->resources()->eventsData("dobjlist.bin"), pObjectTable);
 
     pMonsterTable = new MonsterTable;
-    if (!engine->resources()->isMm6()) // TODO(sargism): MM6 has other monsters, and they don't fit into MonsterId.
-        deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterTable);
+    deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterTable);
 
     pOverlayTable = std::make_unique<OverlayTable>();
     deserialize(engine->resources()->eventsData("doverlay.bin"), pOverlayTable.get());

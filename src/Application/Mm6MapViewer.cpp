@@ -1,9 +1,12 @@
 #include "Mm6MapViewer.h"
 
+#include <algorithm>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/AssetsManager.h"
@@ -11,13 +14,21 @@
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Timer.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/MonsterTable.h"
 
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
@@ -28,6 +39,8 @@
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/Logger/Logger.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobInputStream.h"
@@ -59,7 +72,10 @@ void Mm6MapViewer::run(bool exitAfterStart) {
 
         gameTimer->tick();
         animTimer->tick();
+        Actor::UpdateActorAI();
         ODM_ProcessPartyActions();
+        UpdateActors_ODM();
+        pAudioPlayer->UpdateSounds();
 
         engine->drawWorld();
         render->flushAndScale();
@@ -100,7 +116,45 @@ void Mm6MapViewer::loadMap() {
     if (std::optional<PartyPlacement> placement = placementForStartPoint(MAP_START_POINT_PARTY))
         placeParty(*placement);
 
+    loadActors();
+
     pWeather->Initialize();
     pOutdoor->UpdateSunlightVectors();
-    MM_INFO("Loaded MM6 map '{}': {} models, {} faces.", _mapName, pOutdoor->pBModels.size(), pOutdoor->faces.size());
+    MM_INFO("Loaded MM6 map '{}': {} models, {} faces, {} actors.", _mapName, pOutdoor->pBModels.size(), pOutdoor->faces.size(), pActors.size());
+}
+
+void Mm6MapViewer::loadActors() {
+    pMapTable = new MapTable();
+    pMapTable->Initialize(engine->resources()->eventsText("mapstats.txt"), *pMonsterTable, true);
+    pMonsterStats = new MonsterStats();
+    pMonsterStats->Initialize(engine->resources()->eventsText("monsters.txt"), true);
+    pHostilityTable = new HostilityTable(); // TODO(sargism): Everyone is friendly, there is no combat yet.
+
+    OutdoorDelta_MM6 delta;
+    BlobInputStream stream(lod::decodeMaybeCompressed(pGames_LOD->read(fmt::format("{}.ddm", _mapName))));
+    deserialize(stream, &delta);
+
+    for (const Actor_MM6 &src : delta.actors) {
+        Actor *actor = AllocateActor();
+        if (!actor)
+            break;
+
+        actor->monsterId = static_cast<MonsterId>(src.monsterId);
+        actor->monsterInfo = pMonsterStats->infos[actor->monsterId];
+        actor->pos = actor->initialPosition = src.initialPosition.toFloat();
+        actor->guardingPosition = src.guardingPosition.toFloat();
+        actor->tetherDistance = src.tetherDistance;
+        actor->hostilityGroup = monsterTypeForMonsterId(actor->monsterId);
+        actor->PrepareSprites(0);
+    }
+
+    std::vector<SpawnPoint> spawns;
+    std::ranges::copy_if(pOutdoor->pSpawnPoints, std::back_inserter(spawns), [] (const SpawnPoint &spawn) {
+        return spawn.type == OBJECT_Actor; // TODO(sargism): Treasure needs the item table.
+    });
+    spawnAtSpawnPoints(pMapTable->pInfos[pMapTable->GetMapInfo(fmt::format("{}.odm", _mapName))], spawns);
+
+    ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
+    ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
+    Actor::InitializeActors();
 }
