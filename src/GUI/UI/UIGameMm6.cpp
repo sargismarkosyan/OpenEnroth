@@ -26,12 +26,12 @@
 #include "Utility/String/Format.h"
 
 // Everything below is at the same place as in MM6.exe.
-static constexpr std::array<int, 4> PORTRAIT_X = {22, 135, 248, 360};
+static constexpr std::array<int, 4> PORTRAIT_X = {22, 135, 248, 361}; // The 4th is at 360 in MM6.exe, off center in its stone frame.
 static constexpr std::array<int, 4> BARS_X = {93, 206, 319, 431};
-static constexpr std::array<int, 4> SELECTION_X = {50, 163, 276, 388}; // Center of the ring.
+static constexpr std::array<int, 4> SELECTION_X = {51, 164, 277, 390}; // Center of the ring.
 static constexpr std::array<InputAction, 4> SELECT_ACTIONS = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2, INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4};
 static constexpr int PORTRAIT_Y = 383;
-static constexpr int SELECTION_BOTTOM = 467;
+static constexpr int SELECTION_BOTTOM = 468;
 
 /**
  * Draws a health or a mana bar.
@@ -119,7 +119,7 @@ void GUIWindow_Mm6Game::Update() {
     if (pParty->hasActiveCharacter()) {
         const SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite("aframe1"), animTimer->time());
         if (const std::shared_ptr<GraphicsImage> &ring = frame->sprites[0])
-            render->DrawQuad2D(ring, {SELECTION_X[pParty->activeCharacterIndex()] - ring->width() / 2, SELECTION_BOTTOM - ring->height()});
+            render->DrawImage(ring, Recti({SELECTION_X[pParty->activeCharacterIndex()] - ring->width() / 2, SELECTION_BOTTOM - ring->height()}, ring->size()), frame->paletteId);
     }
 }
 
@@ -156,7 +156,7 @@ void GUIWindow_Mm6Game::drawCharacter(int index) {
     if (character.CanAct() && !character.timeToRecovery) {
         const std::shared_ptr<GraphicsImage> &gem = pParty->GetRedAlert() ? game_ui_player_alert_red :
             pParty->GetYellowAlert() ? game_ui_player_alert_yellow : game_ui_player_alert_green;
-        render->DrawQuad2D(gem, {PORTRAIT_X[index] + 56, 378});
+        render->DrawQuad2D(gem, {BARS_X[index] - 15, 378});
     }
 
     if (character.health > 0) {
