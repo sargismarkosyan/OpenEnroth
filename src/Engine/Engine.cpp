@@ -967,10 +967,10 @@ void Engine::SecondaryInitialization() {
         pNPCStats->Initialize(engine->resources());
     }
 
+    initializeAwards(engine->resources()->eventsText("awards.txt"), isMm6);
     if (!isMm6) {
         initializeQuests(engine->resources()->eventsText("quests.txt"));
         initializeAutonotes(engine->resources()->eventsText("autonote.txt"));
-        initializeAwards(engine->resources()->eventsText("awards.txt"));
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
         initializeMerchants(engine->resources()->eventsText("merchant.txt"));
         initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));

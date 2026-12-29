@@ -375,6 +375,20 @@ void GameStarter::run() {
                 game->pressGuiButton("PartyCreation_OK");
                 game->tick(10);
                 snap("05_in_game");
+                // Open the character screen by clicking the active portrait, look at every tab and at the rings.
+                game->pressGuiButton("Game_Character1");
+                game->tick(2);
+                snap("05b_stats");
+                game->pressAndReleaseKey(PlatformKey::KEY_S);
+                snap("05c_skills");
+                game->pressAndReleaseKey(PlatformKey::KEY_I);
+                snap("05d_inventory");
+                game->pressAndReleaseKey(PlatformKey::KEY_A);
+                snap("05e_awards");
+                game->pressAndReleaseButton(BUTTON_LEFT, 615, 315);
+                snap("05f_rings");
+                game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game->tick(3);
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);

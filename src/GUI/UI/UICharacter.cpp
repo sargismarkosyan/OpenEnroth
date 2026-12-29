@@ -180,6 +180,13 @@ static std::shared_ptr<GraphicsImage> scrollstop;
 
 Recti savedInventoryLeftClickButtonRect;
 
+/**
+ * @return                              Where the backgrounds of the stats, skills and awards are drawn.
+ */
+static Pointi tabBackgroundTopLeft() {
+    return engine->resources()->isMm6() ? Pointi(17, 14) : Pointi(8, 8);
+}
+
 GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
     : GUIWindow(WINDOW_CHARACTER_RECORD, {0, 0}, render->GetRenderDimensions()) {
     gameTimer->setPaused(true);
@@ -187,28 +194,18 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
     CharacterUI_LoadPaperdollTextures();
     current_screen_type = screen;
 
-    pCharacterScreen_StatsBtn = CreateButton(pViewport.topLeft() + Pointi(12, 308),
-                                             paperdoll_dbrds[9]->size(), BUTTON_TYPE_NORMAL, 0,
-                                             UIMSG_ClickStatsBtn, 0, INPUT_ACTION_OPEN_STATS, localization->str(LSTR_STATS),
-                                             {{paperdoll_dbrds[10], paperdoll_dbrds[9]}});
-    pCharacterScreen_SkillsBtn = CreateButton(pViewport.topLeft() + Pointi(102, 308),
-                                              paperdoll_dbrds[7]->size(), BUTTON_TYPE_NORMAL, 0,
-                                              UIMSG_ClickSkillsBtn, 0, INPUT_ACTION_OPEN_SKILLS, localization->str(LSTR_SKILLS),
-                                              {{paperdoll_dbrds[8], paperdoll_dbrds[7]}});
-    pCharacterScreen_InventoryBtn = CreateButton(pViewport.topLeft() + Pointi(192, 308),
-                                                 paperdoll_dbrds[5]->size(), BUTTON_TYPE_NORMAL, 0,
-                                                 UIMSG_ClickInventoryBtn, 0, INPUT_ACTION_OPEN_INVENTORY,
-                                                 localization->str(LSTR_INVENTORY),
-                                                 {{paperdoll_dbrds[6], paperdoll_dbrds[5]}});
-    pCharacterScreen_AwardsBtn = CreateButton(pViewport.topLeft() + Pointi(282, 308),
-                                              paperdoll_dbrds[3]->size(), BUTTON_TYPE_NORMAL, 0,
-                                              UIMSG_ClickAwardsBtn, 0, INPUT_ACTION_OPEN_AWARDS, localization->str(LSTR_AWARDS),
-                                              {{paperdoll_dbrds[4], paperdoll_dbrds[3]}});
-    pCharacterScreen_ExitBtn = CreateButton(pViewport.topLeft() + Pointi(371, 308),
-                                            paperdoll_dbrds[1]->size(), BUTTON_TYPE_NORMAL, 0,
-                                            UIMSG_ClickExitCharacterWindowBtn, 0, INPUT_ACTION_INVALID,
-                                            localization->str(LSTR_EXIT_DIALOGUE),
-                                            {{paperdoll_dbrds[2], paperdoll_dbrds[1]}});
+    bool isMm6 = engine->resources()->isMm6();
+    auto createTabButton = [&] (int index, std::string_view mm6Name, int mm7X, UIMessageType msg, InputAction action, LstrId hint) {
+        Pointi pos = isMm6 ? Pointi(22 + 93 * index, 318) : pViewport.topLeft() + Pointi(mm7X, 308);
+        std::shared_ptr<GraphicsImage> normal = isMm6 ? assets->getIcon(fmt::format("{}1", mm6Name)) : paperdoll_dbrds[10 - 2 * index];
+        std::shared_ptr<GraphicsImage> pressed = isMm6 ? assets->getIcon(fmt::format("{}2", mm6Name)) : paperdoll_dbrds[9 - 2 * index];
+        return CreateButton(pos, pressed->size(), BUTTON_TYPE_NORMAL, 0, msg, 0, action, localization->str(hint), {normal, pressed});
+    };
+    pCharacterScreen_StatsBtn = createTabButton(0, "buttsta", 12, UIMSG_ClickStatsBtn, INPUT_ACTION_OPEN_STATS, LSTR_STATS);
+    pCharacterScreen_SkillsBtn = createTabButton(1, "buttski", 102, UIMSG_ClickSkillsBtn, INPUT_ACTION_OPEN_SKILLS, LSTR_SKILLS);
+    pCharacterScreen_InventoryBtn = createTabButton(2, "buttinv", 192, UIMSG_ClickInventoryBtn, INPUT_ACTION_OPEN_INVENTORY, LSTR_INVENTORY);
+    pCharacterScreen_AwardsBtn = createTabButton(3, "buttawa", 282, UIMSG_ClickAwardsBtn, INPUT_ACTION_OPEN_AWARDS, LSTR_AWARDS);
+    pCharacterScreen_ExitBtn = createTabButton(4, "buttexi", 371, UIMSG_ClickExitCharacterWindowBtn, INPUT_ACTION_INVALID, LSTR_EXIT_DIALOGUE);
     CreateButton({0, 0}, {476, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_InventoryLeftClick, 0);
     pCharacterScreen_DetalizBtn = CreateButton({600, 300}, {30, 30}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_ChangeDetaliz, 0, INPUT_ACTION_INVALID, localization->str(LSTR_DETAIL_TOGGLE));
@@ -221,7 +218,8 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
     ui_character_skills_background = assets->getIcon("fr_skill");
     ui_character_awards_background = assets->getIcon("fr_award");
     ui_character_stats_background = assets->getIcon("fr_stats");
-    ui_character_inventory_background_strip = assets->getIcon("fr_strip");
+    if (!isMm6)
+        ui_character_inventory_background_strip = assets->getIcon("fr_strip");
 
     scrollstop = assets->getIcon("con_x");
 }
@@ -243,15 +241,16 @@ void GUIWindow_CharacterRecord::releaseAwardsScrollBar() {
 void GUIWindow_CharacterRecord::createAwardsScrollBar() {
     if (!_awardsScrollBarCreated) {
         _awardsScrollBarCreated = true;
+        bool isMm6 = engine->resources()->isMm6();
         for (GUIButton *pButton : pGUIWindow_CurrentMenu->vButtons) {
             if (pButton->msg == UIMSG_InventoryLeftClick) {
                 savedInventoryLeftClickButtonRect = pButton->rect;
                 pButton->rect = {};
             }
         }
-        pBtn_Up = pGUIWindow_CurrentMenu->CreateButton({438, 46}, ui_ar_up_up->size(), BUTTON_TYPE_NORMAL, 0,
+        pBtn_Up = pGUIWindow_CurrentMenu->CreateButton(isMm6 ? Pointi(440, 45) : Pointi(438, 46), ui_ar_up_up->size(), BUTTON_TYPE_NORMAL, 0,
                                                        UIMSG_ClickAwardsUpBtn, 0, INPUT_ACTION_INVALID, "", {{ui_ar_up_up, ui_ar_up_dn}});
-        pBtn_Down = pGUIWindow_CurrentMenu->CreateButton({438, 292}, ui_ar_dn_up->size(), BUTTON_TYPE_NORMAL, 0,
+        pBtn_Down = pGUIWindow_CurrentMenu->CreateButton(isMm6 ? Pointi(440, 294) : Pointi(438, 292), ui_ar_dn_up->size(), BUTTON_TYPE_NORMAL, 0,
                                                          UIMSG_ClickAwardsDownBtn, 0, INPUT_ACTION_INVALID, "", {{ui_ar_dn_up, ui_ar_dn_dn}});
         pBtn_Scroll = pGUIWindow_CurrentMenu->CreateButton({440, 62}, {16, 232}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickAwardScrollBar, 0, INPUT_ACTION_INVALID, "");
     }
@@ -261,13 +260,18 @@ void GUIWindow_CharacterRecord::Update() {
     if (!pParty->hasActiveCharacter())
         return;
     auto player = &pParty->activeCharacter();
+    bool isMm6 = engine->resources()->isMm6();
+    GUIButton *currentTab = nullptr;
+
+    if (isMm6)
+        draw_leather();
 
     switch (current_character_screen_window) {
         case WINDOW_CHARACTER_STATS: {
             CharacterUI_ReleaseButtons();
             releaseAwardsScrollBar();
             CharacterUI_StatsTab_Draw(player);
-            render->DrawQuad2D(assets->getIcon("ib-cd1-d"), pCharacterScreen_StatsBtn->rect.topLeft());
+            currentTab = pCharacterScreen_StatsBtn;
             break;
         }
         case WINDOW_CHARACTER_SKILLS: {
@@ -277,26 +281,33 @@ void GUIWindow_CharacterRecord::Update() {
             }
             releaseAwardsScrollBar();
             CharacterUI_SkillsTab_Draw(player);
-            render->DrawQuad2D(assets->getIcon("ib-cd2-d"), pCharacterScreen_SkillsBtn->rect.topLeft());
+            currentTab = pCharacterScreen_SkillsBtn;
             break;
         }
         case WINDOW_CHARACTER_AWARDS: {
             CharacterUI_ReleaseButtons();
             createAwardsScrollBar();
             CharacterUI_AwardsTab_Draw(player);
-            render->DrawQuad2D(assets->getIcon("ib-cd4-d"), pCharacterScreen_AwardsBtn->rect.topLeft());
+            currentTab = pCharacterScreen_AwardsBtn;
             break;
         }
         case WINDOW_CHARACTER_INVENTORY: {
             CharacterUI_ReleaseButtons();
             releaseAwardsScrollBar();
             CharacterUI_InventoryTab_Draw(player, false);
-            render->DrawQuad2D(assets->getIcon("ib-cd3-d"), pCharacterScreen_InventoryBtn->rect.topLeft());
+            currentTab = pCharacterScreen_InventoryBtn;
             break;
         }
         default:
             assert(false);
             break;
+    }
+
+    if (isMm6) { // Doesn't highlight the current tab.
+        for (GUIButton *button : {pCharacterScreen_StatsBtn, pCharacterScreen_SkillsBtn, pCharacterScreen_InventoryBtn, pCharacterScreen_AwardsBtn, pCharacterScreen_ExitBtn})
+            render->DrawQuad2D(button->vTextures[0], button->rect.topLeft());
+    } else {
+        render->DrawQuad2D(currentTab->vTextures[1], currentTab->rect.topLeft());
     }
 
     if (bRingsShownInCharScreen) {
@@ -342,9 +353,11 @@ void GUIWindow_CharacterRecord::ShowAwardsTab() {
 }
 
 void GUIWindow_CharacterRecord::ToggleRingsOverlay() {
-    int x, y, w, h;
-
     bRingsShownInCharScreen ^= 1;
+    if (engine->resources()->isMm6()) // The button stays where it is.
+        return;
+
+    int x, y, w, h;
     pCharacterScreen_DetalizBtn->Release();
     pCharacterScreen_DollBtn->Release();
     if (bRingsShownInCharScreen) {
@@ -386,7 +399,8 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
     Pointi pt = mouse->position();
 
     auto str = fmt::format("{}\r{:03}{}", skill_group_name, right_margin, localization->str(LSTR_LEVEL));
-    GUIWindow::DrawText(assets->pFontArrus.get(), {x, y}, ui_character_header_text_color, str, pGUIWindow_CurrentMenu->frameRect);
+    int titleY = engine->resources()->isMm6() ? y - 3 : y; // The small Russian font has a lower line height.
+    GUIWindow::DrawText(assets->pFontArrus.get(), {x, titleY}, ui_character_header_text_color, str, pGUIWindow_CurrentMenu->frameRect);
 
     int num_skills_drawn = 0;
     for (Skill skill : skill_list) {
@@ -449,11 +463,16 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
 
 //----- (00419719) --------------------------------------------------------
 void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_Draw(Character *player) {
-    render->DrawQuad2D(ui_character_skills_background, {8, 8});
+    render->DrawQuad2D(ui_character_skills_background, tabBackgroundTopLeft());
+
+    std::string title = localization->str(LSTR_SKILLS_FOR) + " ";
+    std::string points = fmt::format("{}: {}", localization->str(LSTR_SKILL_POINTS), player->uSkillPoints);
+    if (assets->pFontArrus->GetLineWidth(title + player->name) + assets->pFontArrus->GetLineWidth(points) > 430)
+        title.clear(); // Russian texts are too long for one line.
 
     auto str = fmt::format(
-        "{} {::}{}\f00000\r177{}: {::}{}\f00000", // ^Pv[]
-                     localization->str(LSTR_SKILLS_FOR),
+        "{}{::}{}\f00000\r177{}: {::}{}\f00000", // ^Pv[]
+                     title,
                      ui_character_header_text_color.tag(), player->name,
                      localization->str(LSTR_SKILL_POINTS),
                      player->uSkillPoints ? ui_character_bonus_text_color.tag()
@@ -476,6 +495,20 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_Draw(Character *player) {
 
 std::string GUIWindow_CharacterRecord::getAchievedAwardsString(int idx) {
     std::string str;
+
+    if (engine->resources()->isMm6()) {
+        const std::string &text = pAwards[_achievedAwardsList[idx]].pText;
+        switch (std::to_underlying(_achievedAwardsList[idx])) {
+        case 81: return fmt::sprintf(text, pParty->uNumBountiesCollected);
+        case 82: return fmt::sprintf(text, pParty->uNumDeaths);
+        case 83: return fmt::sprintf(text, pParty->uNumPrisonTerms);
+        case 84: return fmt::sprintf(text, pParty->uNumArenaWins[ARENA_LEVEL_PAGE]);
+        case 85: return fmt::sprintf(text, pParty->uNumArenaWins[ARENA_LEVEL_SQUIRE]);
+        case 86: return fmt::sprintf(text, pParty->uNumArenaWins[ARENA_LEVEL_KNIGHT]);
+        case 87: return fmt::sprintf(text, pParty->uNumArenaWins[ARENA_LEVEL_LORD]);
+        default: return text;
+        }
+    }
 
     // TODO(captainurist): fmt can throw
     switch (_achievedAwardsList[idx]) {
@@ -542,7 +575,7 @@ void GUIWindow_CharacterRecord::CharacterUI_AwardsTab_Draw(Character *player) {
     Recti window(12, 48, 424, 290);
     int stopPos = 0;
 
-    render->DrawQuad2D(ui_character_awards_background, {8, 8});
+    render->DrawQuad2D(ui_character_awards_background, tabBackgroundTopLeft());
 
     std::string str = fmt::format("{} {::}{}\f00000", localization->str(LSTR_AWARDS_FOR),
                                   ui_character_header_text_color.tag(), NameAndTitle(player->name, player->classType));
@@ -573,7 +606,12 @@ void GUIWindow_CharacterRecord::CharacterUI_AwardsTab_Draw(Character *player) {
             stopPos = 211;
         }
     }
-    render->DrawQuad2D(scrollstop, {439, 65 + stopPos});
+    if (engine->resources()->isMm6()) { // Has no mark for the position.
+        render->DrawQuad2D(pBtn_Up->vTextures[0], pBtn_Up->rect.topLeft());
+        render->DrawQuad2D(pBtn_Down->vTextures[0], pBtn_Down->rect.topLeft());
+    } else {
+        render->DrawQuad2D(scrollstop, {439, 65 + stopPos});
+    }
 }
 
 //----- (0041A2C1) --------------------------------------------------------
@@ -591,7 +629,7 @@ void draw_leather() {
 
 //----- (0041A2D1) --------------------------------------------------------
 void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
-    render->DrawQuad2D(ui_character_inventory_background, {8, 8});
+    render->DrawQuad2D(ui_character_inventory_background, engine->resources()->isMm6() ? packGridTopLeft() : Pointi(8, 8));
 
     if (Cover_Strip && !engine->resources()->isMm6()) { // MM6 has no such picture.
         ui_character_inventory_background_strip = assets->getIcon("fr_strip");
@@ -696,7 +734,9 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
 }
 
 void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
-    render->DrawQuad2D(ui_character_stats_background, {8, 8});
+    render->DrawQuad2D(ui_character_stats_background, tabBackgroundTopLeft());
+
+    bool isMm6 = engine->resources()->isMm6();
 
     auto str1 =
         fmt::format("{::}{}\f00000\r180{}: {::}{}\f00000\n\n\n",
@@ -717,7 +757,7 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
         }
     };
 
-    int pY = 53;
+    int pY = isMm6 ? 57 : 53;
     GUIWindow::DrawText(assets->pFontArrus.get(), {26, pY}, colorTable.White,
                                      formatLeftCol(LSTR_MIGHT, player->GetActualMight(), player->GetBaseMight()), pGUIWindow_CurrentMenu->frameRect);
 
@@ -742,7 +782,7 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     GUIWindow::DrawText(assets->pFontArrus.get(), {26, pY}, colorTable.White,
                                      formatLeftCol(LSTR_LUCK, player->GetActualLuck(), player->GetBaseLuck()), pGUIWindow_CurrentMenu->frameRect);
 
-    pY += 2 * assets->pFontArrus->GetHeight() + 5;
+    pY += 2 * assets->pFontArrus->GetHeight() + (isMm6 ? 1 : 5);
     GUIWindow::DrawText(assets->pFontArrus.get(), {26, pY}, colorTable.White,
                                      formatLeftCol(LSTR_HIT_POINTS, player->health, player->GetMaxHealth()), pGUIWindow_CurrentMenu->frameRect);
     pY += assets->pFontArrus->GetHeight() - 2;
@@ -768,23 +808,24 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {26, pY}, colorTable.White, str13, 226, 0);
 
     // Right column
-    auto formatRightCol = [] (LstrId lstr, int current, int max, bool immune = false) {
+    auto formatRightCol = [&] (LstrId lstr, int current, int max, bool immune = false) {
         Color color16 = UI_GetHealthManaAndOtherQualitiesStringColor(current, max);
         if (immune) {
             return fmt::format("{}{::}\r180{}\n", localization->str(lstr), color16.tag(), localization->str(LSTR_IMMUNE));
         } else if (current < 100 && max < 100) {
-            return fmt::format("{}{::}\t110{}\f00000 / {}\n", localization->str(lstr), color16.tag(), current, max);
+            return fmt::format("{}{::}\t{}{}\f00000 / {}\n", localization->str(lstr), color16.tag(), isMm6 && (lstr == LSTR_AGE || lstr == LSTR_LEVEL) ? 100 : 110, current, max);
         } else {
             return fmt::format("{}{::}\r180{}\f00000 / {}\n", localization->str(lstr), color16.tag(), current, max);
         }
     };
 
-    pY = 50;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    int rightX = isMm6 ? 273 : 266;
+    pY = isMm6 ? 54 : 50;
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_AGE, player->GetActualAge(), player->GetBaseAge()), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_LEVEL, player->GetActualLevel(), player->GetBaseLevel()), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
@@ -792,20 +833,20 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
         fmt::format("{}\r180{::}{}\f00000\n\n",
                     localization->str(player->experience <= 9999999 ? LSTR_EXPERIENCE : LSTR_EXP),
                     player->GetExperienceDisplayColor().tag(), player->experience);
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, str16, pGUIWindow_CurrentMenu->frameRect);
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White, str16, pGUIWindow_CurrentMenu->frameRect);
 
     pY += 2 * assets->pFontArrus->GetHeight();
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      fmt::format("{}\t100{:+}\n", localization->str(LSTR_ATTACK), player->GetActualAttack(false)), pGUIWindow_CurrentMenu->frameRect);
     pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      fmt::format("{}\t100 {}\n", localization->str(LSTR_DAMAGE), player->GetMeleeDamageString()), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      fmt::format("{}\t100{:+}\n", localization->str(LSTR_SHOOT), player->GetRangedAttack()), pGUIWindow_CurrentMenu->frameRect);
     pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White,
+    GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      fmt::format("{}\t100 {}\n\n", localization->str(LSTR_DAMAGE), player->GetRangedDamageString()), pGUIWindow_CurrentMenu->frameRect);
 
     auto formatResistance = [&] (LstrId lstr, DamageType damageType) {
@@ -813,23 +854,21 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
         return formatRightCol(lstr, player->GetActualResistance(resistance), player->GetBaseResistance(resistance), player->isImmuneTo(damageType));
     };
 
-    pY += 2 * assets->pFontArrus->GetHeight() - 4;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_FIRE, DAMAGE_FIRE), pGUIWindow_CurrentMenu->frameRect);
+    using ResistanceRow = std::pair<LstrId, DamageType>;
+    static constexpr std::initializer_list<ResistanceRow> mm7Resistances = {
+        {LSTR_FIRE, DAMAGE_FIRE}, {LSTR_AIR, DAMAGE_AIR}, {LSTR_WATER, DAMAGE_WATER},
+        {LSTR_EARTH, DAMAGE_EARTH}, {LSTR_MIND, DAMAGE_MIND}, {LSTR_BODY, DAMAGE_BODY}
+    };
+    static constexpr std::initializer_list<ResistanceRow> mm6Resistances = {
+        {LSTR_FIRE, DAMAGE_FIRE}, {LSTR_ELECTRICITY, DAMAGE_AIR}, {LSTR_COLD, DAMAGE_WATER},
+        {LSTR_POISON, DAMAGE_BODY}, {LSTR_MAGIC, DAMAGE_MIND}
+    };
 
-    pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_AIR, DAMAGE_AIR), pGUIWindow_CurrentMenu->frameRect);
-
-    pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_WATER, DAMAGE_WATER), pGUIWindow_CurrentMenu->frameRect);
-
-    pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_EARTH, DAMAGE_EARTH), pGUIWindow_CurrentMenu->frameRect);
-
-    pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_MIND, DAMAGE_MIND), pGUIWindow_CurrentMenu->frameRect);
-
-    pY += assets->pFontArrus->GetHeight() - 2;
-    GUIWindow::DrawText(assets->pFontArrus.get(), {266, pY}, colorTable.White, formatResistance(LSTR_BODY, DAMAGE_BODY), pGUIWindow_CurrentMenu->frameRect);
+    pY += 2 * assets->pFontArrus->GetHeight() + (isMm6 ? 1 : -4);
+    for (auto [name, damageType] : isMm6 ? mm6Resistances : mm7Resistances) {
+        GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White, formatResistance(name, damageType), pGUIWindow_CurrentMenu->frameRect);
+        pY += assets->pFontArrus->GetHeight() - 2;
+    }
 }
 
 void GUIWindow_CharacterRecord::fillAwardsData() {

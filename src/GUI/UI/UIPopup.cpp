@@ -25,6 +25,7 @@
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Timer.h"
 #include "Engine/Conditions.h"
@@ -1108,16 +1109,14 @@ void CharacterUI_StatsTab_ShowHint() {
     std::string pHourWord;
     std::string pDayWord;
 
+    bool isMm6 = engine->resources()->isMm6();
     Pointi pt = mouse->position();
     for (pStringNum = 0; pStringNum < stat_string_coord.size(); ++pStringNum) {
-        if (pt.x >= stat_string_coord[pStringNum].x &&
-            pt.x <= stat_string_coord[pStringNum].x +
-                        stat_string_coord[pStringNum].width) {
-            if (pt.y >= stat_string_coord[pStringNum].y &&
-                pt.y <= stat_string_coord[pStringNum].y +
-                            stat_string_coord[pStringNum].height)
-                break;
-        }
+        stat_coord coord = stat_string_coord[pStringNum];
+        if (isMm6 && pStringNum >= 19 && pStringNum <= 24)
+            coord.y = 216 + 17 * (pStringNum - 19); // MM6 has 5 resistances, lower and closer together.
+        if (pt.x >= coord.x && pt.x <= coord.x + coord.width && pt.y >= coord.y && pt.y <= coord.y + coord.height)
+            break;
     }
 
     switch (pStringNum) {
@@ -1244,23 +1243,28 @@ void CharacterUI_StatsTab_ShowHint() {
             break;
 
         case 20: // Air Resistance
-            CharacterUI_DrawTooltip(localization->str(LSTR_AIR), localization->airResistanceDescription());
+            CharacterUI_DrawTooltip(localization->str(isMm6 ? LSTR_ELECTRICITY : LSTR_AIR), localization->airResistanceDescription());
             break;
 
         case 21: // Water Resistance
-            CharacterUI_DrawTooltip(localization->str(LSTR_WATER), localization->waterResistanceDescription());
+            CharacterUI_DrawTooltip(localization->str(isMm6 ? LSTR_COLD : LSTR_WATER), localization->waterResistanceDescription());
             break;
 
         case 22: // Earth Resistance
-            CharacterUI_DrawTooltip(localization->str(LSTR_EARTH), localization->earthResistanceDescription());
+            if (isMm6) {
+                CharacterUI_DrawTooltip(localization->str(LSTR_POISON), localization->bodyResistanceDescription());
+            } else {
+                CharacterUI_DrawTooltip(localization->str(LSTR_EARTH), localization->earthResistanceDescription());
+            }
             break;
 
         case 23: // Mind Resistance
-            CharacterUI_DrawTooltip(localization->str(LSTR_MIND), localization->mindResistanceDescription());
+            CharacterUI_DrawTooltip(localization->str(isMm6 ? LSTR_MAGIC : LSTR_MIND), localization->mindResistanceDescription());
             break;
 
         case 24: // Body Resistance
-            CharacterUI_DrawTooltip(localization->str(LSTR_BODY), localization->bodyResistanceDescription());
+            if (!isMm6)
+                CharacterUI_DrawTooltip(localization->str(LSTR_BODY), localization->bodyResistanceDescription());
             break;
 
         case 25: // Skill Points
@@ -2048,7 +2052,8 @@ void Inventory_ItemPopupAndAlchemy() {
 
     CombinedSkillValue alchemySkill = pParty->activeCharacter().getActualSkillValue(SKILL_ALCHEMY);
 
-    if (pParty->pPickedItem.itemId == ITEM_POTION_BOTTLE) {
+    // TODO(sargism): Mix potions in MM6, their ids are different.
+    if (pParty->pPickedItem.itemId == ITEM_POTION_BOTTLE || engine->resources()->isMm6()) {
         GameUI_DrawItemInfo(entry.get());
         return;
     }

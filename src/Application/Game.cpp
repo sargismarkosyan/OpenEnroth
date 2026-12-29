@@ -303,7 +303,8 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         MessageLoopWithWait();
         keyboardInputHandler->GenerateInputActions();
 
-        if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY) {
+        if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
+            current_screen_type == SCREEN_CHARACTERS) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -343,6 +344,80 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     current_screen_type = SCREEN_GAME;
 }
 
+/**
+ * Spends skill points of the active character to raise a skill by one level.
+ *
+ * @param skill                         Skill to raise.
+ */
+static void raiseSkill(Skill skill) {
+    Character *character = &pParty->activeCharacter();
+    CombinedSkillValue skillValue = character->getSkillValue(skill);
+    int cost = skillValue.level() + 1;
+
+    if (character->uSkillPoints < cost) {
+        engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_SKILL_POINTS);
+    } else if (skillValue.level() < skills_max_level[skill]) {
+        character->setSkillValue(skill, CombinedSkillValue::increaseLevel(skillValue));
+        character->uSkillPoints -= cost;
+        character->playReaction(SPEECH_SKILL_INCREASE);
+        pAudioPlayer->playUISound(SOUND_quest);
+    } else {
+        engine->_statusBar->setEvent(LSTR_YOU_HAVE_ALREADY_MASTERED_THIS_SKILL);
+    }
+}
+
+/**
+ * Handles a message of the MM6 character screen.
+ *
+ * @param msg                           Message.
+ * @param param                         Its parameter.
+ */
+static void processMm6CharacterMessage(UIMessageType msg, int param) {
+    GUIWindow_CharacterRecord *window = static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    switch (msg) {
+    case UIMSG_ClickStatsBtn:
+        window->ShowStatsTab();
+        break;
+    case UIMSG_ClickSkillsBtn:
+        window->ShowSkillsTab();
+        break;
+    case UIMSG_ClickInventoryBtn:
+        window->ShowInventoryTab();
+        break;
+    case UIMSG_ClickAwardsBtn:
+        window->ShowAwardsTab();
+        break;
+    case UIMSG_ClickExitCharacterWindowBtn:
+        new OnCancel2(pCharacterScreen_ExitBtn->rect.topLeft(), {0, 0}, pCharacterScreen_ExitBtn);
+        break;
+    case UIMSG_ClickAwardsUpBtn:
+        new OnButtonClick3(WINDOW_CHARACTER_AWARDS, pBtn_Up->rect.topLeft(), {0, 0}, pBtn_Up);
+        window->clickAwardsUp();
+        break;
+    case UIMSG_ClickAwardsDownBtn:
+        new OnButtonClick3(WINDOW_CHARACTER_AWARDS, pBtn_Down->rect.topLeft(), {0, 0}, pBtn_Down);
+        window->clickAwardsDown();
+        break;
+    case UIMSG_ClickAwardScrollBar:
+        window->clickAwardsScroll(mouse->position().y);
+        break;
+    case UIMSG_ChangeDetaliz:
+        window->ToggleRingsOverlay();
+        break;
+    case UIMSG_ClickPaperdoll:
+        OnPaperdollLeftClick();
+        break;
+    case UIMSG_InventoryLeftClick:
+        pParty->activeCharacter().OnInventoryLeftClick();
+        break;
+    case UIMSG_SkillUp:
+        raiseSkill(static_cast<Skill>(param));
+        break;
+    default:
+        break;
+    }
+}
+
 void Game::processMm6Messages() {
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg = UIMSG_0;
@@ -360,6 +435,7 @@ void Game::processMm6Messages() {
             current_screen_type = SCREEN_CHEST;
         } else if (msg == UIMSG_Escape) {
             pGUIWindow_CurrentChest = nullptr;
+            pGUIWindow_CurrentMenu = nullptr;
             current_screen_type = SCREEN_GAME;
             gameTimer->setPaused(false);
         } else if (msg == UIMSG_Game_Action && inGame) {
@@ -376,12 +452,18 @@ void Game::processMm6Messages() {
             setMinimapZoom(viewparams->uMinimapZoom * 2);
         } else if (msg == UIMSG_ClickZoomOutBtn && inGame) {
             setMinimapZoom(viewparams->uMinimapZoom / 2);
-        } else if (msg == UIMSG_SelectCharacter && pParty->hasActiveCharacter() && !(inGame && param == pParty->activeCharacterIndex())) {
-            GameUI_OnPlayerPortraitLeftClick(param); // TODO(sargism): Open the character screen on the 2nd click in the game.
+        } else if (msg == UIMSG_SelectCharacter && pParty->hasActiveCharacter()) {
+            GameUI_OnPlayerPortraitLeftClick(param);
         } else if (msg == UIMSG_CycleCharacters && pParty->hasActiveCharacter()) {
             pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
+        } else if (msg == UIMSG_OpenInventory && inGame && pParty->hasActiveCharacter()) {
+            pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
+            static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowInventoryTab();
+        } else if (current_screen_type == SCREEN_CHARACTERS) {
+            processMm6CharacterMessage(msg, param);
         }
     }
+    engine->_messageQueue->swapFrames();
 }
 
 std::unique_ptr<GraphicsImage> gamma_preview_image; // 506E40
@@ -1190,24 +1272,8 @@ void Game::processQueuedMessages() {
                 OnPaperdollLeftClick();
                 continue;
             case UIMSG_SkillUp:
-            {
-                Skill skill = static_cast<Skill>(uMessageParam);
-                Character *character = &pParty->activeCharacter();
-                CombinedSkillValue skillValue = character->getSkillValue(skill);
-                int cost = skillValue.level() + 1;
-
-                if (character->uSkillPoints < cost) {
-                    engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_SKILL_POINTS);
-                } else if (skillValue.level() < skills_max_level[skill]) {
-                    character->setSkillValue(skill, CombinedSkillValue::increaseLevel(skillValue));
-                    character->uSkillPoints -= cost;
-                    character->playReaction(SPEECH_SKILL_INCREASE);
-                    pAudioPlayer->playUISound(SOUND_quest);
-                } else {
-                    engine->_statusBar->setEvent(LSTR_YOU_HAVE_ALREADY_MASTERED_THIS_SKILL);
-                }
+                raiseSkill(static_cast<Skill>(uMessageParam));
                 continue;
-            }
             case UIMSG_ClickStatsBtn:
                 ((GUIWindow_CharacterRecord *)pGUIWindow_CurrentMenu.get())->ShowStatsTab();
                 continue;

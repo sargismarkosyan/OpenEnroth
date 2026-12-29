@@ -83,8 +83,8 @@ static Palette maskedPalette(const LodImage &image, const ResourceMask &mask, bo
     case MASK_DEFAULT:
         if (image.zeroIsTransparent) {
             result.colors[0] = Color();
-        } else if (isMm6 && result.colors[0].r == 0 && result.colors[0].g >= 250 && result.colors[0].b >= 250) {
-            // MM6 icons often use cyan (0, 252, 252) or (0, 255, 255) at palette index 0 without setting flag 0x200.
+        } else if (isMm6 && result.colors[0].r == 0 && result.colors[0].g >= 250 && result.colors[0].b >= 240) {
+            // MM6 icons often use cyan, from (0, 255, 246) to (0, 255, 255), at palette index 0 without setting flag 0x200.
             result.colors[0] = Color();
         }
         break;

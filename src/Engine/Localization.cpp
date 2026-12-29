@@ -484,10 +484,16 @@ void Localization::initializeAttributeNames() {
     _fireResDescription = statsDescs[19];
     _airResDescription = statsDescs[20];
     _waterResDescription = statsDescs[21];
-    _earthResDescription = statsDescs[22];
-    _mindResDescription = statsDescs[23];
-    _bodyResDescription = statsDescs[24];
-    _skillPointsDescription = statsDescs[25];
+    if (engine->resources()->isMm6()) {
+        _bodyResDescription = statsDescs[22]; // Poison.
+        _mindResDescription = statsDescs[23]; // Magic.
+        _skillPointsDescription = statsDescs[24];
+    } else {
+        _earthResDescription = statsDescs[22];
+        _mindResDescription = statsDescs[23];
+        _bodyResDescription = statsDescs[24];
+        _skillPointsDescription = statsDescs[25];
+    }
 }
 
 //----- (00410AF5) --------------------------------------------------------

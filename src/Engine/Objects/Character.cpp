@@ -656,6 +656,9 @@ bool Character::CanSteal() const {
 
 //----- (00492C4E) --------------------------------------------------------
 bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
+    if (engine->resources()->isMm6())
+        return true;
+
     switch (uItemID) {
         case ITEM_RELIC_ETHRICS_STAFF:
         case ITEM_RELIC_OLD_NICK:
@@ -2189,6 +2192,8 @@ int Character::GetBaseResistance(Attribute a2) const {
             assert(false);
             return 0;
     }
+    if (engine->resources()->isMm6())
+        racialBonus = 0;
     v7 = GetItemsBonus(a2) + racialBonus;
     result = v7 + *resStat;
     if (classType == CLASS_LICH && result > 200)
@@ -3841,6 +3846,11 @@ static void useOtherItem(int targetCharacter) {
 void Character::useItem(int targetCharacter, bool isPortraitClick) {
     if (pParty->bTurnBasedModeOn && (pTurnEngine->turn_stage == TE_WAIT || pTurnEngine->turn_stage == TE_MOVEMENT))
         return;
+
+    if (engine->resources()->isMm6()) { // TODO(sargism): Use MM6 items, their ids and spells are different.
+        pAudioPlayer->playUISound(SOUND_error);
+        return;
+    }
 
     if (pParty->pPickedItem.isReagent()) {
         useReagent(this, targetCharacter);

@@ -4,6 +4,7 @@
 #include <cassert>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -16,6 +17,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ItemTable.h"
 
 #include "GUI/GUIButton.h"
@@ -359,7 +361,135 @@ std::shared_ptr<GraphicsImage> ui_character_inventory_paperdoll_rings_background
 
 std::array<std::shared_ptr<GraphicsImage>, 16> paperdoll_dbrds;
 
+/**
+ * Draws the character and the equipment in MM6. Pictures of items are at the same place for everyone.
+ *
+ * @param player                        Character to draw.
+ */
+static void drawMm6Paperdoll(Character *player) {
+    struct FacePositions {
+        Pointi body;
+        Pointi leftArm;
+        Pointi leftArmTwoHanded;
+    };
+    static constexpr std::array<FacePositions, 12> facePositions = {{
+        {{495, 52}, {587, 106}, {513, 104}}, {{495, 53}, {579, 100}, {513, 99}}, {{495, 52}, {574, 107}, {513, 103}},
+        {{495, 52}, {588, 102}, {513, 102}}, {{495, 52}, {592, 102}, {513, 100}}, {{495, 52}, {584, 105}, {513, 104}},
+        {{494, 53}, {582, 100}, {513, 107}}, {{495, 51}, {585, 104}, {513, 106}}, {{497, 52}, {585, 104}, {513, 105}},
+        {{493, 52}, {583, 103}, {513, 104}}, {{495, 52}, {586, 102}, {513, 107}}, {{495, 51}, {584, 101}, {513, 101}}
+    }};
+
+    struct ArmorPicture {
+        std::string_view name;
+        Pointi body;
+        Pointi sleeve;
+        Pointi sleeveTwoHanded;
+    };
+    static constexpr std::array<ArmorPicture, 13> armorPictures = {{
+        {"lr1", {534, 98}, {569, 98}, {563, 98}}, {"lr2", {516, 94}, {568, 96}, {568, 96}},
+        {"lr3", {514, 93}, {569, 97}, {569, 99}}, {"lr4", {510, 92}, {569, 96}, {572, 95}},
+        {"lr5", {525, 93}, {577, 96}, {566, 97}}, {"chn1", {523, 92}, {577, 96}, {565, 95}},
+        {"chn2", {521, 91}, {576, 95}, {564, 94}}, {"chn3", {506, 94}, {568, 95}, {568, 94}},
+        {"chn4", {508, 94}, {569, 97}, {568, 97}}, {"chn5", {497, 94}, {572, 96}, {568, 97}},
+        {"pl1", {494, 102}, {580, 103}, {513, 103}}, {"pl2", {494, 101}, {583, 103}, {513, 104}},
+        {"pl3", {495, 97}, {582, 104}, {513, 103}}
+    }};
+
+    // Swords and daggers in the left hand.
+    static const std::unordered_map<int, Pointi> leftHandWeapons = {
+        {1, {591, 32}}, {2, {594, 34}}, {3, {598, 35}}, {4, {597, 29}}, {5, {595, 33}}, {9, {597, 43}},
+        {10, {594, 41}}, {11, {596, 28}}, {12, {595, 29}}, {13, {598, 39}}, {14, {594, 39}}, {15, {595, 107}},
+        {16, {600, 101}}, {17, {598, 94}}, {18, {602, 109}}, {19, {596, 106}}, {20, {596, 69}}, {21, {598, 74}},
+        {22, {596, 86}}, {400, {596, 86}}, {403, {596, 28}}, {415, {595, 33}}
+    };
+
+    auto itemNumber = [] (InventoryEntry entry) {
+        return std::to_underlying(entry->itemId);
+    };
+    auto anchor = [] (InventoryEntry entry) {
+        return Pointi() + pItemTable->items[entry->itemId].paperdollAnchorOffset;
+    };
+    auto drawItem = [] (InventoryEntry entry, Pointi pos, const std::string &picture = {}) {
+        CharacterUI_DrawItem(pos.x, pos.y, entry.get(), entry.index(), picture.empty() ? nullptr : assets->getIcon(picture), !bRingsShownInCharScreen);
+    };
+
+    const FacePositions &positions = facePositions[player->uCurrentFace];
+    std::string bodyName = player->uCurrentFace < 8 ? fmt::format("ml{}", static_cast<char>('a' + player->uCurrentFace)) :
+        fmt::format("grl{}", static_cast<char>('a' + player->uCurrentFace - 8));
+
+    InventoryEntry mainHand = player->inventory.entry(ITEM_SLOT_MAIN_HAND);
+    InventoryEntry offHand = player->inventory.entry(ITEM_SLOT_OFF_HAND);
+    bool isTwoHanded = mainHand && (mainHand->type() == ITEM_TYPE_TWO_HANDED || mainHand->skill() == SKILL_SPEAR && !offHand);
+
+    InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR);
+    const ArmorPicture *armorPicture = nullptr;
+    if (armor) {
+        int number = itemNumber(armor);
+        int index = number == 406 || number == 421 ? 9 : number == 407 || number == 422 ? 12 : number - 66; // Artifacts look like chn5 and pl3.
+        if (index >= 0 && index < armorPictures.size())
+            armorPicture = &armorPictures[index];
+    }
+
+    equipmentHitMap.clear();
+    render->ResetUIClipRect();
+    render->DrawQuad2D(ui_character_inventory_paperdoll_background, {467, 0});
+
+    if (InventoryEntry bow = player->inventory.entry(ITEM_SLOT_BOW))
+        drawItem(bow, anchor(bow));
+
+    if (InventoryEntry cloak = player->inventory.entry(ITEM_SLOT_CLOAK))
+        drawItem(cloak, anchor(cloak), itemNumber(cloak) <= 109 ? fmt::format("cape{}b", itemNumber(cloak) - 104) : "nwcapeb");
+
+    render->DrawQuad2D(assets->getIcon(bodyName + "bod"), positions.body);
+
+    if (InventoryEntry helmet = player->inventory.entry(ITEM_SLOT_HELMET)) {
+        int number = itemNumber(helmet);
+        drawItem(helmet, anchor(helmet), number <= 93 ? fmt::format("helm{}", number - 88) : number <= 96 ? fmt::format("hat{}b", number - 93) :
+                 number <= 99 ? fmt::format("crown{}b", number - 96) : "crown3b");
+    }
+
+    if (InventoryEntry boots = player->inventory.entry(ITEM_SLOT_BOOTS))
+        drawItem(boots, anchor(boots));
+
+    if (armorPicture)
+        drawItem(armor, armorPicture->body, fmt::format("{}bod", armorPicture->name));
+
+    if (!isTwoHanded)
+        render->DrawQuad2D(assets->getIcon(bodyName + "arm1"), positions.leftArm);
+
+    if (InventoryEntry belt = player->inventory.entry(ITEM_SLOT_BELT))
+        drawItem(belt, anchor(belt), fmt::format("belt{}b", itemNumber(belt) - 99));
+
+    if (mainHand)
+        drawItem(mainHand, anchor(mainHand));
+
+    if (isTwoHanded)
+        render->DrawQuad2D(assets->getIcon(bodyName + "arm2"), positions.leftArmTwoHanded);
+
+    if (armorPicture)
+        drawItem(armor, isTwoHanded ? armorPicture->sleeveTwoHanded : armorPicture->sleeve, fmt::format("{}arm{}", armorPicture->name, isTwoHanded ? 2 : 1));
+
+    if (offHand) {
+        if (offHand->skill() == SKILL_SWORD || offHand->skill() == SKILL_DAGGER) {
+            drawItem(offHand, valueOr(leftHandWeapons, itemNumber(offHand), anchor(offHand)));
+            render->DrawQuad2D(assets->getIcon("lefthand"), {606, 186});
+        } else {
+            drawItem(offHand, anchor(offHand));
+        }
+    }
+
+    render->DrawQuad2D(assets->getIcon("rthand"), {513, 160});
+
+    if (!bRingsShownInCharScreen)
+        render->DrawQuad2D(ui_character_inventory_magnification_glass, {603, 299});
+}
+
 void CharacterUI_DrawPaperdoll(Character *player) {
+    if (engine->resources()->isMm6()) {
+        drawMm6Paperdoll(player);
+        return;
+    }
+
     int index;
     int item_X;
     int item_Y;
@@ -659,9 +789,14 @@ void CharacterUI_DrawItem(int x, int y, Item *item, int id, Ptr<GraphicsImage> i
 void CharacterUI_DrawPaperdollWithRingOverlay(Character *player) {
     CharacterUI_DrawPaperdoll(player);
 
-    render->DrawQuad2D(ui_character_inventory_paperdoll_rings_background, {473, 0});
-    render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
-    render->DrawQuad2D(ui_exit_cancel_button_background, pCharacterScreen_DetalizBtn->rect.topLeft());
+    if (engine->resources()->isMm6()) {
+        render->DrawQuad2D(ui_character_inventory_paperdoll_rings_background, {481, 0});
+        render->DrawQuad2D(assets->getIcon("guy_up"), pCharacterScreen_DetalizBtn->rect.topLeft());
+    } else {
+        render->DrawQuad2D(ui_character_inventory_paperdoll_rings_background, {473, 0});
+        render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
+        render->DrawQuad2D(ui_exit_cancel_button_background, pCharacterScreen_DetalizBtn->rect.topLeft());
+    }
 
     for (unsigned i = 0; i < 6; ++i) {
         InventoryEntry entry = player->inventory.entry(ringSlot(i));
@@ -687,6 +822,14 @@ void CharacterUI_LoadPaperdollTextures() {
     ui_character_inventory_paperdoll_background = assets->getIcon("BACKDOLL");
     ui_character_inventory_paperdoll_rings_background = assets->getIcon("BACKHAND");
 
+    ui_ar_up_up = assets->getIcon("ar_up_up");
+    ui_ar_up_dn = assets->getIcon("ar_up_dn");
+    ui_ar_dn_up = assets->getIcon("ar_dn_up");
+    ui_ar_dn_dn = assets->getIcon("ar_dn_dn");
+
+    if (engine->resources()->isMm6())
+        return;
+
     for (int i = 0; i < pParty->pCharacters.size(); ++i) {
         if (pParty->pCharacters[i].hasUnderwaterSuitEquipped()) {
             WetsuitOn(i);
@@ -694,11 +837,6 @@ void CharacterUI_LoadPaperdollTextures() {
             WetsuitOff(i);
         }
     }
-
-    ui_ar_up_up = assets->getIcon("ar_up_up");
-    ui_ar_up_dn = assets->getIcon("ar_up_dn");
-    ui_ar_dn_up = assets->getIcon("ar_dn_up");
-    ui_ar_dn_dn = assets->getIcon("ar_dn_dn");
 
     paperdoll_dbrds[9] = assets->getIcon("ib-cd1-d");
     paperdoll_dbrds[7] = assets->getIcon("ib-cd2-d");
