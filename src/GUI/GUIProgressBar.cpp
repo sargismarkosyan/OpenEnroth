@@ -9,6 +9,8 @@
 
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Random/Random.h"
 
@@ -37,7 +39,11 @@ bool GUIProgressBar::Initialize(Type type) {
 
     turnHourIconId = pIconsFrameTable->animationId("turnhour");
 
-    if (uType == TYPE_Fullscreen) {
+    if (uType == TYPE_Fullscreen && engine->resources()->isMm6()) {
+        loading_bg = assets->getIcon("loading.pcx");
+        _mm6Pictures = {assets->getIcon("womover.pcx"), assets->getIcon("womover2.pcx"), assets->getIcon("demover.pcx"),
+                        assets->getIcon("demover2.pcx"), assets->getIcon("fireball")};
+    } else if (uType == TYPE_Fullscreen) {
         loading_bg = assets->getIcon(fmt::format("loading{}.pcx", vrng->random(5) + 1));
 
         uProgressCurrent = 0;
@@ -76,18 +82,42 @@ void GUIProgressBar::Release() {
     uType = TYPE_None;
 }
 
+void GUIProgressBar::drawMm6() {
+    render->DrawQuad2D(loading_bg, {0, 0});
+    if (uProgressCurrent <= 1)
+        render->DrawQuad2D(_mm6Pictures[uProgressCurrent], {122, 151});
+
+    int stepsLeft = uProgressMax - uProgressCurrent;
+    if (stepsLeft <= 1) {
+        render->DrawQuad2D(_mm6Pictures[3 - stepsLeft], {449, 56});
+    } else if (uProgressCurrent > 1) {
+        float flown = (uProgressCurrent - 1.0f) / (uProgressMax - 3);
+        int distance = 303 - 2 * _mm6Pictures[4]->width();
+        render->DrawQuad2D(_mm6Pictures[4], {static_cast<int>(205 + flown * distance), static_cast<int>(173 + flown * 10)});
+    }
+}
+
 void GUIProgressBar::Draw() {
     // render->BeginScene3D();
     render->BeginScene2D();
 
     if (uType != TYPE_Fullscreen) {
-        engine->DrawGUI();
-        GUI_UpdateWindows();
-        pParty->updateCharactersAndHirelingsEmotions();
+        if (!engine->resources()->isMm6()) {
+            engine->DrawGUI();
+            GUI_UpdateWindows();
+            pParty->updateCharactersAndHirelingsEmotions();
+        }
 
         render->DrawQuad2D(progressbar_dungeon, {80, 122});
-        render->DrawQuad2D(pIconsFrameTable->animationFrame(turnHourIconId, 0_ticks), {100, 146});
+        if (engine->resources()->isMm6()) {
+            drawSprite2D(pSpriteFrameTable->FastFindSprite("newglas1"), 16_ticks * uProgressCurrent, {138, 171});
+        } else {
+            render->DrawQuad2D(pIconsFrameTable->animationFrame(turnHourIconId, 0_ticks), {100, 146});
+        }
         render->FillRect(Recti(174, 164, floorf((double)(113 * uProgressCurrent) / (double)uProgressMax + 0.5f), 16), colorTable.Red);
+    } else if (engine->resources()->isMm6()) {
+        if (loading_bg)
+            drawMm6();
     } else {
         if (loading_bg)
             render->DrawQuad2D(loading_bg, {0, 0});

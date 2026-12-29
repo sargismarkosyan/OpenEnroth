@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "Engine/Evt/EvtContinuation.h"
 #include "Engine/MapEnums.h"
@@ -17,6 +18,14 @@ class GUIWindow_Transition : public GUIWindow {
 
  protected:
     void createButtons(const std::string &okHint, const std::string &cancelHint, UIMessageType confirmMsg, UIMessageType cancelMsg);
+
+    /**
+     * Draws the whole panel on the right side of the screen the way MM6 does.
+     *
+     * @param title                     Name of the place at the top.
+     * @param text                      Question or description below the picture.
+     */
+    void drawMm6Panel(std::string_view title, std::string_view text);
 
     std::shared_ptr<GraphicsImage> _dialogueBackground;
     std::shared_ptr<GraphicsImage> _transitionIcon;
@@ -48,10 +57,18 @@ class GUIWindow_IndoorEntryExit : public GUIWindow_Transition {
      */
     [[nodiscard]] EvtContinuation continuation() const { return _continuation; }
 
+    /**
+     * Plays what the guards of a MM6 castle say to the player's answer.
+     *
+     * @param isEntering                Whether the player said yes.
+     */
+    void playMm6AnswerSound(bool isEntering) const;
+
     std::string _mapName = "";
     int _transitionStringId = 0;
 
  private:
+    HouseId _house = HOUSE_INVALID;
     MapDestination _destination;
     EvtContinuation _continuation;
 };

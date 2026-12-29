@@ -329,7 +329,8 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
             current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
             current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_NPC_DIALOGUE ||
-            current_screen_type == SCREEN_CASTING || current_screen_type == SCREEN_GAMEOVER_WINDOW) {
+            current_screen_type == SCREEN_CASTING || current_screen_type == SCREEN_GAMEOVER_WINDOW || current_screen_type == SCREEN_INPUT_BLV ||
+            current_screen_type == SCREEN_CHANGE_LOCATION) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -850,6 +851,23 @@ void Game::processMm6Messages() {
         if (pGameOverWindow) {
             if (msg == UIMSG_Escape)
                 pGameOverWindow = nullptr;
+        } else if (current_screen_type == SCREEN_INPUT_BLV) {
+            GUIWindow_IndoorEntryExit *window = static_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
+            if (msg == UIMSG_OnIndoorEntryExit) {
+                window->playMm6AnswerSound(true);
+                enterOrLeave(window->destination(), window->continuation());
+                break;
+            } else if (msg == UIMSG_CancelIndoorEntryExit || msg == UIMSG_Escape) {
+                window->playMm6AnswerSound(false);
+                cancelIndoorEntryExit();
+            }
+        } else if (current_screen_type == SCREEN_CHANGE_LOCATION) {
+            if (msg == UIMSG_OnTravelByFoot) {
+                travelByFoot();
+                break;
+            } else if (msg == UIMSG_CancelTravelByFoot || msg == UIMSG_Escape) {
+                cancelTravelByFoot();
+            }
         } else if (msg == UIMSG_OnGameOverWindowClose) {
             engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), MAP_START_POINT_PARTY);
         } else if (msg == UIMSG_Quit) {

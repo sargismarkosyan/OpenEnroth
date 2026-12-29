@@ -406,9 +406,5 @@ EvtInstruction EvtInstruction::parseMm6(InputStream &stream) {
 
     MemoryInputStream recordStream(record.data(), record.size());
     EvtInstruction result = parse(recordStream);
-    if (result.opcode == EVENT_MoveToMap) { // TODO(sargism): Ask before entering or leaving, like MM6 does.
-        result.data.move_map_descr.house_id = HOUSE_INVALID;
-        result.data.move_map_descr.exit_pic_id = 0;
-    }
     return result;
 }

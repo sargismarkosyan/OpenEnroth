@@ -98,6 +98,8 @@ GUIWindow_Mm6Game::GUIWindow_Mm6Game() : GUIWindow(WINDOW_GAME_UI, {0, 0}, rende
     game_ui_minimap_compass = assets->getIcon("compass");
     game_ui_statusbar = assets->getIcon("footer");
     ui_exit_cancel_button_background = assets->getIcon("buttesc1");
+    ui_buttdesc2 = assets->getIcon("buttesc2");
+    ui_buttyes2 = assets->getIcon("buttyes2");
     ui_leather_mm7 = assets->getIcon("leather");
     ui_character_inventory_background = assets->getIcon("fr_inven");
     game_ui_bar_green = assets->getIcon("hitsfull");
