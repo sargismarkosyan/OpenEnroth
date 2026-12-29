@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include "Library/Logger/LogEnums.h"
 
@@ -10,6 +11,7 @@ struct GameStarterOptions {
     Path dataPath; // Path to game data.
     Path userPath; // Path to user data.
     std::optional<LogLevel> logLevel; // Override log level.
+    std::string mm6Map; // Name of the MM6 map to walk around in, e.g. "oute3". Empty means run MM7.
     bool ramFsUserData = false; // Use in-memory file system for user data, don't read/write config & saves
                                 // from/to disk. This also means that default config will be used.
     bool headless = false; // Run in headless mode.

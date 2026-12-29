@@ -5,6 +5,9 @@
 
 #include <glad/gl.h> // NOLINT: this is not a C system include.
 
+#include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
+
 #include "OpenGLShader.h"
 
 void FogUniforms::submit(const OpenGLShader &shader, bool decal) const {
@@ -81,6 +84,7 @@ template<size_t N>
 static void submitPointLights(const OpenGLShader &shader, const std::array<PointLightUniform, N> &lights, int count) {
     assert(count >= 0 && count <= static_cast<int>(N));
     glUniform1i(shader.uniformLocation("numPointLights"), count);
+    glUniform1f(shader.uniformLocation("maxLight"), engine->resources()->isMm6() ? 1.0f : 1000.0f); // Keeps lamps from burning textures out to white.
     for (int i = 0; i < count; ++i)
         submitPointLight(shader, lights[i], i);
 }

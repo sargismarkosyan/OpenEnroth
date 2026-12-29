@@ -26,6 +26,7 @@ extern "C" {
 #include "Engine/Engine.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
@@ -706,6 +707,9 @@ class Movie : public IMovie {
 };
 
 void MPlayer::Initialize() {
+    if (engine->resources()->isMm6())
+        return; // TODO(sargism): MM6 movies are in anims1.vid and anims2.vid.
+
     might_list.open(dfs->read("anims/might7.vid"));
     magic_list.open(dfs->read("anims/magic7.vid"));
 }

@@ -11,6 +11,14 @@
 
 #include "Utility/System/Fs.h"
 
+static const std::vector<std::string_view> mm6ValidateList = {
+    {"data/bitmaps.lod"},
+    {"data/games.lod"},
+    {"data/icons.lod"},
+    {"data/sprites.lod"},
+    {"sounds/audio.snd"}
+};
+
 static const std::vector<std::string_view> globalValidateList = {
     {"anims/magic7.vid"},
     {"anims/might7.vid"},
@@ -123,11 +131,11 @@ std::vector<Path> resolveMm8Paths(Environment *environment) {
     return resolvePaths(environment, mm8Config);
 }
 
-bool validateMm7Path(PathView dataPath, std::string *missingFile) {
+static bool validatePath(PathView dataPath, const std::vector<std::string_view> &validateList, std::string *missingFile) {
     NativeFileSystem dirFs(dataPath);
     LowercaseFileSystem lowerFs(&dirFs);
 
-    for (std::string_view entry : globalValidateList) {
+    for (std::string_view entry : validateList) {
         if (!lowerFs.exists(entry)) {
             *missingFile = entry;
             return false;
@@ -135,6 +143,14 @@ bool validateMm7Path(PathView dataPath, std::string *missingFile) {
     }
 
     return true;
+}
+
+bool validateMm6Path(PathView dataPath, std::string *missingFile) {
+    return validatePath(dataPath, mm6ValidateList, missingFile);
+}
+
+bool validateMm7Path(PathView dataPath, std::string *missingFile) {
+    return validatePath(dataPath, globalValidateList, missingFile);
 }
 
 Path resolveMm7UserPath(Environment *environment) {

@@ -1219,6 +1219,8 @@ void SpellFxRenderer::SetPlayerBuffAnim(SpellId uSpellID,
     }
 
     pBuffAnim->uSpellIconID = pIconsFrameTable->animationId(iconName);
+    if (pBuffAnim->uSpellIconID == -1) // MM6 doesn't have all of these animations.
+        pBuffAnim->bRender = false;
     if (pBuffAnim->bRender)
         pBuffAnim->uSpellAnimTime = pIconsFrameTable->animationLength(pBuffAnim->uSpellIconID);
 }

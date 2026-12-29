@@ -141,25 +141,61 @@ struct SpriteFrame_MM6 {
     std::array<char, 12> textureName; // Texture name in sprites.lod w/o rotational suffixes.
     std::array<int16_t, 8> hwSpriteIds;
     int32_t scale;
-    int32_t flags; // TODO(captainurist): 2 bytes in MM6?
+    uint16_t flags;
     int16_t glowRadius;
-    int16_t paletteId; // Palette id, a number in [0, 999] referencing palXXX in bitmaps.lod.
-    int16_t paletteIndex; // Not used in OE, this was an index in a palette array that had non-existing palettes removed.
+    int16_t paletteId;
+    int16_t paletteIndex;
     int16_t frameLength;
+    int16_t animationLength;
 };
 static_assert(sizeof(SpriteFrame_MM6) == 56);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteFrame_MM6)
 
 
-struct SpriteFrame_MM7 : SpriteFrame_MM6 {
+struct SpriteFrame_MM7 {
+    std::array<char, 12> spriteName; // E.g. "spell11", only used to look up sprites by name. Only set for the 1st
+                                     // frame in an animated sequence.
+    std::array<char, 12> textureName; // Texture name in sprites.lod w/o rotational suffixes.
+    std::array<int16_t, 8> hwSpriteIds;
+    int32_t scale;
+    int32_t flags;
+    int16_t glowRadius;
+    int16_t paletteId; // Palette id, a number in [0, 999] referencing palXXX in bitmaps.lod.
+    int16_t paletteIndex; // Not used in OE, this was an index in a palette array that had non-existing palettes removed.
+    int16_t frameLength;
     int16_t animationLength;
     int16_t _pad;
 };
 static_assert(sizeof(SpriteFrame_MM7) == 60);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteFrame_MM7)
 
+void reconstruct(const SpriteFrame_MM6 &src, SpriteFrame_MM7 *dst);
 void reconstruct(const SpriteFrame_MM7 &src, SpriteFrame *dst);
 
+
+struct BLVFace_MM6 {
+    Planei_MM7 facePlaneOld;
+    int32_t zCalc1;
+    int32_t zCalc2;
+    int32_t zCalc3;
+    uint32_t attributes;
+    Pointer_MM7 vertexIDs;
+    Pointer_MM7 xInterceptDisplacements;
+    Pointer_MM7 yInterceptDisplacements;
+    Pointer_MM7 zInterceptDisplacements;
+    Pointer_MM7 vertexUIds;
+    Pointer_MM7 vertexVIds;
+    uint16_t faceExtraId;
+    uint16_t bitmapId;
+    uint16_t sectorId;
+    int16_t backSectorId;
+    BBoxs_MM7 bounding;
+    uint8_t polygonType;
+    uint8_t numVertices;
+    int16_t _pad;
+};
+static_assert(sizeof(BLVFace_MM6) == 0x50);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVFace_MM6)
 
 struct BLVFace_MM7 {
     Planef_MM7 facePlane;
@@ -186,6 +222,7 @@ struct BLVFace_MM7 {
 static_assert(sizeof(BLVFace_MM7) == 0x60);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVFace_MM7)
 
+void reconstruct(const BLVFace_MM6 &src, BLVFace_MM7 *dst);
 void reconstruct(const BLVFace_MM7 &src, BLVFace *dst);
 
 
@@ -764,6 +801,22 @@ void snapshot(const ActorJob &src, ActorJob_MM7 *dst);
 void reconstruct(const ActorJob_MM7 &src, ActorJob *dst);
 
 
+struct Actor_MM6 {
+    std::array<char, 32> name;
+    std::array<uint8_t, 20> field_20;
+    uint8_t monsterId; // Row in MM6's monsters.txt.
+    std::array<uint8_t, 73> field_35;
+    Vec3s pos;
+    std::array<uint8_t, 14> field_84;
+    Vec3s initialPosition;
+    Vec3s guardingPosition;
+    uint16_t tetherDistance;
+    std::array<uint8_t, 388> field_A0;
+};
+static_assert(sizeof(Actor_MM6) == 0x224);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM6)
+
+
 struct Actor_MM7 {
     std::array<char, 32> name; // In MM7 this was an actor name as displayed in the status bar, but not in popups
                                // (popups take actor names from the data tables). We don't use this field in OE and
@@ -956,6 +1009,7 @@ struct SpawnPoint_MM7 {
 static_assert(sizeof(SpawnPoint_MM7) == 24);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpawnPoint_MM7)
 
+void reconstruct(const SpawnPoint_MM6 &src, SpawnPoint_MM7 *dst);
 void reconstruct(const SpawnPoint_MM7 &src, SpawnPoint *dst, ContextTag<std::string_view> mapFileName);
 
 
@@ -1050,9 +1104,9 @@ void reconstruct(const Chest_MM7 &src, ChestInventory *dst, ContextTag<int> ches
 
 struct BLVLight_MM6 {
     Vec3s vPosition;
-    int16_t uRadius;
     int16_t uAttributes;
-    uint16_t uBrightness;
+    int16_t uBrightness;
+    int16_t uRadius;
 };
 static_assert(sizeof(BLVLight_MM6) == 12);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVLight_MM6)
@@ -1070,6 +1124,7 @@ struct BLVLight_MM7 {
 static_assert(sizeof(BLVLight_MM7) == 16);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVLight_MM7)
 
+void reconstruct(const BLVLight_MM6 &src, BLVLight_MM7 *dst);
 void reconstruct(const BLVLight_MM7 &src, BLVLight *dst);
 
 
@@ -1098,6 +1153,19 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(PortraitFrameData_MM7)
 void reconstruct(const PortraitFrameData_MM7 &src, PortraitFrameData *dst);
 
 
+struct LevelDecoration_MM6 {
+    uint16_t uDecorationDescID;
+    uint16_t uFlags;
+    Vec3i vPosition;
+    int32_t _yawAngle;
+    uint16_t uCog;
+    uint16_t uEventID;
+    uint16_t uTriggerRange;
+    int16_t field_1A;
+};
+static_assert(sizeof(LevelDecoration_MM6) == 28);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(LevelDecoration_MM6)
+
 struct LevelDecoration_MM7 {
     uint16_t uDecorationDescID;
     uint16_t uFlags;
@@ -1113,6 +1181,7 @@ struct LevelDecoration_MM7 {
 static_assert(sizeof(LevelDecoration_MM7) == 32);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(LevelDecoration_MM7)
 
+void reconstruct(const LevelDecoration_MM6 &src, LevelDecoration_MM7 *dst);
 void reconstruct(const LevelDecoration_MM7 &src, LevelDecoration *dst);
 
 

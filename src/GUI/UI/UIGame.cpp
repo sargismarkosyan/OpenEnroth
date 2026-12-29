@@ -657,7 +657,7 @@ static std::string toCompactString(int value) {
 void GameUI_DrawFoodAndGold() {
     int text_y;
 
-    if (uGameState != GAME_STATE_FINAL_WINDOW) {
+    if (uGameState != GAME_STATE_FINAL_WINDOW && pPrimaryWindow) { // The MM6 mode has no game window.
         text_y = _44100D_should_alter_right_panel() != 0 ? 381 : 322;
 
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, text_y}, uGameUIFontMain, fmt::format("\r087{}", toCompactString(pParty->GetFood())), pPrimaryWindow->frameRect, 0, uGameUIFontShadow);

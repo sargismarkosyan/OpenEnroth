@@ -75,6 +75,9 @@ enum class EvtOpcode : uint8_t {
     EVENT_SpecialJump = 66, // MM8-only.
     EVENT_IsTotalBountyHuntingAwardInRange = 67, // MM8-only.
     EVENT_IsNPCInParty = 68, // MM8-only.
+
+    EVENT_SetModelTexture = 0xF0, // MM6-only, stored as 12.
+    EVENT_SetModelFacesBit = 0xF1, // MM6-only, stored as 24.
 };
 using enum EvtOpcode;
 MM_DECLARE_SERIALIZATION_FUNCTIONS(EvtOpcode) // MMExtension's names of the commands, e.g. "EnterHouse".

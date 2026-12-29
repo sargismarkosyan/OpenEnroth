@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <tl/generator.hpp>
 
@@ -21,6 +22,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Engine.h"
@@ -129,6 +131,21 @@ static tl::generator<Character &> iterateCharacters(EvtTargetCharacter who, EvtV
         if (isPartyVariable(variable))
             co_return;
     }
+}
+
+/**
+ * @param modelId                       Index of an outdoor model.
+ * @param faceId                        Index into the model's faces, -1 for all of them.
+ * @return                              Faces to change, none if there is no such model or face.
+ */
+static tl::generator<BLVFace &> modelFaces(int modelId, int faceId) {
+    if (uCurrentlyLoadedLevelType != LEVEL_OUTDOOR || modelId < 0 || modelId >= pOutdoor->pBModels.size())
+        co_return;
+
+    const std::vector<int> &faces = pOutdoor->pBModels[modelId].faces;
+    for (int i = 0; i < faces.size(); i++)
+        if (faceId == -1 || faceId == i)
+            co_yield pOutdoor->faces[faces[i]];
 }
 
 /**
@@ -246,7 +263,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             }
 
-            pGameLoadingUI_ProgressBar->Initialize(_context.source == EVT_SOURCE_GLOBAL ? GUIProgressBar::TYPE_Fullscreen : GUIProgressBar::TYPE_Box);
+            if (!engine->resources()->isMm6()) // TODO(sargism): Show the loading bar.
+                pGameLoadingUI_ProgressBar->Initialize(_context.source == EVT_SOURCE_GLOBAL ? GUIProgressBar::TYPE_Fullscreen : GUIProgressBar::TYPE_Box);
             startMapTransition(destination);
 
             // TODO(captainurist): this should be a data mod. The Emerald Island ship sails to Harmondale for a week, and
@@ -417,6 +435,19 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         case EVENT_SetFacesBit:
             setFacesBit(ir.data.faces_bit_descr.cog, ir.data.faces_bit_descr.face_bit, ir.data.faces_bit_descr.is_on);
+            break;
+        case EVENT_SetModelTexture:
+            for (BLVFace &face : modelFaces(ir.data.model_faces_descr.model, ir.data.model_faces_descr.face))
+                face.SetTexture(ir.str);
+            break;
+        case EVENT_SetModelFacesBit:
+            for (BLVFace &face : modelFaces(ir.data.model_faces_descr.model, ir.data.model_faces_descr.face)) {
+                if (ir.data.model_faces_descr.is_on) {
+                    face.attributes |= ir.data.model_faces_descr.face_bit;
+                } else {
+                    face.attributes &= ~ir.data.model_faces_descr.face_bit;
+                }
+            }
             break;
         case EVENT_ToggleActorFlag:
             Actor::toggleFlag(ir.data.actor_flag_descr.id, ir.data.actor_flag_descr.attr, ir.data.actor_flag_descr.is_set);

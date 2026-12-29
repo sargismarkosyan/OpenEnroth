@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <string>
+#include <utility>
 
 #include "Engine/Data/ResourceMask.h"
 
@@ -97,13 +98,27 @@ static Color processTransparentPixel(const GrayscaleImage &image, const Palette 
     return Color(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), 0);
 }
 
+/**
+ * @param name                          Lowercase bitmap name.
+ * @return                              Name of the same bitmap in MM6 data. MM6 has a single water bitmap, where MM7
+ *                                      has one per animation frame.
+ */
+static std::string mm6BitmapName(std::string name) {
+    if (name.starts_with("hdwtr"))
+        return "wtrtyl";
+    if (name.starts_with("hwtrdr"))
+        return name.substr(1);
+    return name;
+}
+
 ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerator>(this)) {}
 ResourceManager::~ResourceManager() = default;
 
 void ResourceManager::open(float saturation, float lightness) {
     _saturation = saturation;
     _lightness = lightness;
-    _eventsLodReader.open(dfs->read("data/events.lod"));
+    _isMm6 = !dfs->exists("data/events.lod");
+    _eventsLodReader.open(dfs->read(_isMm6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
@@ -185,6 +200,8 @@ RgbaImage ResourceManager::bitmap(std::string_view filename) {
 
 Sizei ResourceManager::bitmapSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_isMm6)
+        name = mm6BitmapName(std::move(name));
     if (!_bitmapsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
         return {};
@@ -218,6 +235,8 @@ LodImage ResourceManager::rawIcon(std::string_view filename) {
 
 LodImage ResourceManager::rawBitmap(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_isMm6)
+        name = mm6BitmapName(std::move(name));
     if (!_bitmapsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
         return {};

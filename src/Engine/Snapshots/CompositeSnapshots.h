@@ -51,6 +51,11 @@ struct IndoorLocation_MM7 {
 void reconstruct(const IndoorLocation_MM7 &src, IndoorLocation *dst, ContextTag<std::string_view> mapFileName);
 void deserialize(InputStream &src, IndoorLocation_MM7 *dst);
 
+/**
+ * Reads an MM6 indoor map into the MM7 structure. MM6 has shorter faces, decorations, lights and spawn points.
+ */
+void deserializeMm6(InputStream &src, IndoorLocation_MM7 *dst);
+
 
 struct IndoorDelta_MM7 {
     LocationHeader_MM7 header;
@@ -71,6 +76,16 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst);
 void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst);
 void serialize(const IndoorDelta_MM7 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocation_MM7> ctx);
+
+/**
+ * Reads an MM6 `.dlv` file into the MM7 structure.
+ *
+ * @param src                           Stream to read from.
+ * @param[out] dst                      Map state, without actors, items on the ground and chests.
+ * @param[out] actors                   Actors, they need the monster table to be converted.
+ * @param ctx                           Map that the state is for.
+ */
+void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors, ContextTag<IndoorLocation_MM7> ctx);
 
 
 struct BSPModelExtras_MM7 {
@@ -106,11 +121,28 @@ struct OutdoorLocation_MM7 {
     std::vector<uint16_t> decorationPidList;
     std::array<uint32_t, 128 * 128> decorationMap;
     std::vector<SpawnPoint_MM7> spawnPoints;
+    bool useStoredTileIds = false; // Not in the file. True for MM6 maps, their road tilesets are missing from Tileset.
 };
 
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorTerrain *dst);
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, ContextTag<std::string_view> mapFileName);
 void deserialize(InputStream &src, OutdoorLocation_MM7 *dst);
+
+/**
+ * Reads an MM6 outdoor map into the MM7 structure. MM6 maps have no terrain normals, and their decorations and spawn
+ * points are shorter. Fields that MM6 doesn't have are zeroed.
+ */
+void deserializeMm6(InputStream &src, OutdoorLocation_MM7 *dst);
+
+struct OutdoorDelta_MM6 {
+    int32_t respawnCount;
+    int32_t lastRespawnDay;
+    std::array<std::array<uint8_t, 11>, 88> fullyRevealedCells;
+    std::array<std::array<uint8_t, 11>, 88> partiallyRevealedCells;
+    std::vector<Actor_MM6> actors; // TODO(sargism): Items on the ground and chests come next, they are not read yet.
+};
+
+void deserialize(InputStream &src, OutdoorDelta_MM6 *dst);
 
 struct OutdoorDelta_MM7 {
     LocationHeader_MM7 header;
@@ -167,4 +199,4 @@ struct SpriteFrameTable_MM7 {
 };
 
 void reconstruct(const SpriteFrameTable_MM7 &src, SpriteFrameTable *dst);
-void deserialize(InputStream &src, SpriteFrameTable_MM7 *dst);
+void deserialize(const Blob &src, SpriteFrameTable_MM7 *dst);

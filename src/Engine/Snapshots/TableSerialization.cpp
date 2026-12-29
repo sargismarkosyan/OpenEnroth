@@ -17,12 +17,34 @@
 #include "Library/Snapshots/SnapshotSerialization.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Streams/BlobInputStream.h"
 
 #include "EntitySnapshots.h"
 #include "CompositeSnapshots.h"
 #include "Engine/Data/TileEnumFunctions.h"
 #include "Library/Logger/Logger.h"
 #include "Library/Serialization/Serialization.h"
+
+/**
+ * Reads a table that has different record sizes in MM6 and MM7.
+ *
+ * @param src                           Table data, a record count followed by the records.
+ * @param[out] dst                      Records, the ones from the table are appended.
+ */
+template<class RecordMm6, class RecordMm7, class T>
+static void deserializeRecords(const Blob &src, std::vector<T> *dst) {
+    static_assert(sizeof(RecordMm6) != sizeof(RecordMm7));
+
+    uint32_t count = 0;
+    BlobInputStream stream(src);
+    deserialize(stream, &count);
+
+    if (src.size() == sizeof(count) + count * sizeof(RecordMm6)) {
+        deserialize(src, dst, tags::append, tags::each, tags::via<RecordMm6>);
+    } else {
+        deserialize(src, dst, tags::append, tags::each, tags::via<RecordMm7>);
+    }
+}
 
 void deserialize(const Blob &src, PortraitFrameTable *dst) {
     dst->pFrames.clear();
@@ -33,7 +55,7 @@ void deserialize(const Blob &src, PortraitFrameTable *dst) {
 
 void deserialize(const Blob &src, DecorationTable *dst) {
     dst->decorations.clear();
-    deserialize(src, &dst->decorations, tags::append, tags::each, tags::via<DecorationData_MM7>);
+    deserializeRecords<DecorationData_MM6, DecorationData_MM7>(src, &dst->decorations);
 
     assert(!dst->decorations.empty());
 }
@@ -49,21 +71,21 @@ void deserialize(const Blob &src, IconFrameTable *dst) {
 void deserialize(const Blob &src, MonsterTable *dst) {
     std::vector<MonsterData> monsters;
 
-    deserialize(src, &monsters, tags::append, tags::each, tags::via<MonsterData_MM7>);
+    deserializeRecords<MonsterData_MM6, MonsterData_MM7>(src, &monsters);
 
-    if (monsters.size() != 277)
-        throw Exception("Invalid monster list size, expected {}, got {}", 277, monsters.size());
-    monsters.pop_back(); // Last one is unused.
+    if (monsters.size() != 173 && monsters.size() != 277)
+        throw Exception("Invalid monster list size, expected {} for MM6 or {} for MM7, got {}", 173, 277, monsters.size());
+    if (monsters.size() == 277)
+        monsters.pop_back(); // Last one is unused.
 
-    assert(monsters.size() == dst->monsters.size());
     dst->monsters.fill(MonsterData());
-    for (size_t i = 0; MonsterId index : dst->monsters.indices())
-        dst->monsters[index] = monsters[i++];
+    for (size_t i = 0; i < monsters.size(); i++)
+        dst->monsters[static_cast<MonsterId>(i + 1)] = monsters[i]; // For MM6 these are MM6 ids, not the ones in MonsterId.
 }
 
 void deserialize(const Blob &src, ObjectTable *dst) {
     dst->pObjects.clear();
-    deserialize(src, &dst->pObjects, tags::append, tags::each, tags::via<ObjectData_MM7>);
+    deserializeRecords<ObjectData_MM6, ObjectData_MM7>(src, &dst->pObjects);
 
     assert(!dst->pObjects.empty());
 }
@@ -88,7 +110,7 @@ void deserialize(const Blob &src, TextureFrameTable *dst) {
 
 void deserialize(const Blob &src, SoundList *dst) {
     std::vector<SoundInfo> sounds;
-    deserialize(src, &sounds, tags::append, tags::each, tags::via<SoundInfo_MM7>);
+    deserializeRecords<SoundInfo_MM6, SoundInfo_MM7>(src, &sounds);
 
     assert(!sounds.empty());
 

@@ -6,7 +6,8 @@ set(APPLICATION_SOURCES
         GameMenu.cpp
         GameOver.cpp
         GameTraceHandler.cpp
-        GameWindowHandler.cpp)
+        GameWindowHandler.cpp
+        Mm6MapViewer.cpp)
 
 set(APPLICATION_HEADERS
         Game.h
@@ -15,7 +16,8 @@ set(APPLICATION_HEADERS
         GameOver.h
         GameTraceHandler.h
         GameWindowHandler.h
-        KeyConfigEntry.h)
+        KeyConfigEntry.h
+        Mm6MapViewer.h)
 
 add_library(application STATIC ${APPLICATION_SOURCES} ${APPLICATION_HEADERS})
 target_check_style(application)

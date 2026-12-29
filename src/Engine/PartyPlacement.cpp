@@ -14,7 +14,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Serialization/Serialization.h"
 
-static std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point) {
+std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point) {
     DecorationId decorationId = pDecorationTable->decorationId(toString(point));
     if (decorationId == DECORATION_NULL)
         return std::nullopt;

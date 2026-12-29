@@ -36,6 +36,14 @@ class EvtInstruction {
      */
     static EvtInstruction parse(InputStream &stream);
 
+    /**
+     * @param stream                    An evt record of MM6, from its step byte to its end.
+     * @return                          The instruction of the record. `EVENT_Invalid`, which does nothing when it runs,
+     *                                  if the MM6 mode doesn't support the command yet.
+     * @throws Exception                If the record is malformed.
+     */
+    static EvtInstruction parseMm6(InputStream &stream);
+
     EvtOpcode opcode = EVENT_Invalid;
     int step = 0;
     int target_step = 0;
@@ -153,6 +161,12 @@ class EvtInstruction {
             FaceAttribute face_bit;
             bool is_on;
         } faces_bit_descr;
+        struct {
+            int model;
+            int face; // Index into the model's faces, -1 for all of them.
+            FaceAttribute face_bit;
+            bool is_on;
+        } model_faces_descr;
         struct {
             SpriteId sprite;
             int x;

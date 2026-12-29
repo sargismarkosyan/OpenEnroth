@@ -1019,7 +1019,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                     int width = thistexture->width();
                     // check size to see what unit it needs
                     int i;
-                    for (i = 0; i < 8; i++)
+                    for (i = 1; i < 8; i++) // Unit 0 is for water, the shader reads tiles from unit 1.
                         if (terraintexturesizes[i] == width || terraintexturesizes[i] == 0)
                             break;
 
@@ -1905,6 +1905,7 @@ void OpenGLRenderer::DrawBillboards() {
 
         offset += (3 * cnt);
     }
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     billbshader.unuse();
     _billboardBuffer.unbind();

@@ -16,7 +16,13 @@ struct EventTrigger {
 
 class EvtProgram {
  public:
-    static EvtProgram load(const Blob &rawData);
+    /**
+     * @param rawData                   Contents of an evt file.
+     * @param isMm6                     Whether the file is from MM6.
+     * @return                          Events of the file.
+     * @throws Exception                If the file is malformed.
+     */
+    static EvtProgram load(const Blob &rawData, bool isMm6 = false);
 
     /**
      * @param eventId                   Event to add to.

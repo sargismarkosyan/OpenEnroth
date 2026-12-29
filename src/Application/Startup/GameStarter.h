@@ -47,7 +47,7 @@ class GameStarter {
 
     static void resolveUserPath(Environment *environment, GameStarterOptions *options);
     static void resolveDataPath(Environment *environment, GameStarterOptions *options);
-    static void failOnInvalidPath(PathView dataPath, Platform *platform);
+    static void failOnInvalidPath(const GameStarterOptions &options, Platform *platform);
     static void migrateSaves();
 
  private:

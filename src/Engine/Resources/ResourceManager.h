@@ -34,6 +34,14 @@ class ResourceManager {
      */
     void open(float saturation = 1.0f, float lightness = 1.0f);
 
+    /**
+     * @return                          Whether the opened data is MM6 data. MM6 has no `events.lod`, its tables are in
+     *                                  `icons.lod`.
+     */
+    [[nodiscard]] bool isMm6() const {
+        return _isMm6;
+    }
+
     Blob eventsData(std::string_view filename);
 
     /**
@@ -142,6 +150,7 @@ class ResourceManager {
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;
+    bool _isMm6 = false;
     float _saturation = 1.0f;
     float _lightness = 1.0f;
     std::unique_ptr<TileGenerator> _tileGenerator;

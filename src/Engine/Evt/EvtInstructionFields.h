@@ -284,6 +284,17 @@ bool visitEvtFields(Instruction &ir, Visitor &&visitor) {
         fld(u8, "Player", &ir.who);
         fld(u8, "Animation", &data.speech_id);
         return true;
+    case EVENT_SetModelTexture:
+        fld(u32, "Model", &data.model_faces_descr.model);
+        fld(u32, "Facet", &data.model_faces_descr.face);
+        fld(str, "Name", &ir.str);
+        return true;
+    case EVENT_SetModelFacesBit:
+        fld(u32, "Model", &data.model_faces_descr.model);
+        fld(u32, "Facet", &data.model_faces_descr.face);
+        fld(u32, "Bit", &data.model_faces_descr.face_bit);
+        fld(u8, "On", &data.model_faces_descr.is_on);
+        return true;
     default:
         return false; // TODO(yoctozepto): the rest aren't present in used MM7 data, and nobody has decoded them.
     }

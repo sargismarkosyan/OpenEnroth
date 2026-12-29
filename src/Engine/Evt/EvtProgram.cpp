@@ -21,7 +21,7 @@
 #include "Utility/MapAccess.h"
 #include "Utility/Exception.h"
 
-EvtProgram EvtProgram::load(const Blob &rawData) {
+EvtProgram EvtProgram::load(const Blob &rawData, bool isMm6) {
     EvtProgram result;
 
     const uint8_t *pos = reinterpret_cast<const uint8_t *>(rawData.data());
@@ -35,7 +35,7 @@ EvtProgram EvtProgram::load(const Blob &rawData) {
         MemoryInputStream stream(pos + 1, size - 1); // offset is 1 because we are skipping the `size` byte - it was already read
         uint16_t eventId = 0;
         deserialize(stream, &eventId);
-        result.add(eventId, EvtInstruction::parse(stream));
+        result.add(eventId, isMm6 ? EvtInstruction::parseMm6(stream) : EvtInstruction::parse(stream));
         pos += size;
     }
 
