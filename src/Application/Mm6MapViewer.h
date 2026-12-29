@@ -1,11 +1,21 @@
 #pragma once
 
+#include <deque>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
+
+#include "Library/Lod/LodReader.h"
+
+#include "Utility/Memory/Blob.h"
+
+struct Actor_MM6;
+struct SpawnPoint;
 
 /**
- * Lets the player walk around in an MM6 outdoor map. People and monsters are there, but nobody
- * fights. There are no events and no game UI.
+ * Lets the player walk around in an MM6 map. People and monsters are there, but nobody fights. There
+ * are no events and no game UI, the action key opens all doors nearby.
  */
 class Mm6MapViewer {
  public:
@@ -23,8 +33,13 @@ class Mm6MapViewer {
 
  private:
     void loadMap();
-    void loadActors();
+    [[nodiscard]] Blob readMapFile(std::string_view extension) const;
+    void loadIndoor(const Blob &blob);
+    void loadOutdoor(const Blob &blob);
+    void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
+    void triggerNearbyDoors();
 
  private:
     std::string _mapName;
+    std::deque<LodReader> _lods; // Archives with maps, the ones that override others come first.
 };

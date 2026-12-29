@@ -51,6 +51,11 @@ struct IndoorLocation_MM7 {
 void reconstruct(const IndoorLocation_MM7 &src, IndoorLocation *dst, ContextTag<std::string_view> mapFileName);
 void deserialize(InputStream &src, IndoorLocation_MM7 *dst);
 
+/**
+ * Reads an MM6 indoor map into the MM7 structure. MM6 has shorter faces, decorations, lights and spawn points.
+ */
+void deserializeMm6(InputStream &src, IndoorLocation_MM7 *dst);
+
 
 struct IndoorDelta_MM7 {
     LocationHeader_MM7 header;
@@ -71,6 +76,16 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst);
 void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst);
 void serialize(const IndoorDelta_MM7 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocation_MM7> ctx);
+
+/**
+ * Reads an MM6 `.dlv` file into the MM7 structure.
+ *
+ * @param src                           Stream to read from.
+ * @param[out] dst                      Map state, without actors, items on the ground and chests.
+ * @param[out] actors                   Actors, they need the monster table to be converted.
+ * @param ctx                           Map that the state is for.
+ */
+void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM6> *actors, ContextTag<IndoorLocation_MM7> ctx);
 
 
 struct BSPModelExtras_MM7 {

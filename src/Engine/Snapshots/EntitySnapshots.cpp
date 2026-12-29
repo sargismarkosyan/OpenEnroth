@@ -294,6 +294,30 @@ void reconstruct(const SpriteFrame_MM7 &src, SpriteFrame *dst) {
     dst->animationLength = Duration::fromTicks(src.animationLength * 8);
 }
 
+void reconstruct(const BLVFace_MM6 &src, BLVFace_MM7 *dst) {
+    dst->facePlane.normal = src.facePlaneOld.normal.toFloatFromFixpoint();
+    dst->facePlane.dist = src.facePlaneOld.dist / 65536.0f;
+    dst->facePlaneOld = src.facePlaneOld;
+    dst->zCalc1 = src.zCalc1;
+    dst->zCalc2 = src.zCalc2;
+    dst->zCalc3 = src.zCalc3;
+    dst->attributes = src.attributes;
+    dst->vertexIDs = src.vertexIDs;
+    dst->xInterceptDisplacements = src.xInterceptDisplacements;
+    dst->yInterceptDisplacements = src.yInterceptDisplacements;
+    dst->zInterceptDisplacements = src.zInterceptDisplacements;
+    dst->vertexUIds = src.vertexUIds;
+    dst->vertexVIds = src.vertexVIds;
+    dst->faceExtraId = src.faceExtraId;
+    dst->bitmapId = src.bitmapId;
+    dst->sectorId = src.sectorId;
+    dst->backSectorId = src.backSectorId;
+    dst->bounding = src.bounding;
+    dst->polygonType = src.polygonType;
+    dst->numVertices = src.numVertices;
+    dst->_pad = src._pad;
+}
+
 void reconstruct(const BLVFace_MM7 &src, BLVFace *dst) {
     reconstruct(src.facePlane, &dst->facePlane);
     dst->zCalc.init(dst->facePlane);
@@ -1604,6 +1628,10 @@ void reconstruct(const ODMFace_MM7 &src, BLVFace *dst, ContextTag<int> faceIndex
     dst->faceId = *faceIndex;
 }
 
+void reconstruct(const SpawnPoint_MM6 &src, SpawnPoint_MM7 *dst) {
+    *dst = {src.position, src.radius, src.type, src.treasureLevelOrMonsterIndex, src.attributes, 0};
+}
+
 void reconstruct(const SpawnPoint_MM7 &src, SpawnPoint *dst, ContextTag<std::string_view> mapFileName) {
     dst->position = src.position.toFloat();
     dst->type = static_cast<ObjectType>(src.type);
@@ -1781,6 +1809,16 @@ void reconstruct(const Chest_MM7 &src, ChestInventory *dst, ContextTag<int> ches
             dst->stashAt(items[index], index); // We need to preserve item indices.
 }
 
+void reconstruct(const BLVLight_MM6 &src, BLVLight_MM7 *dst) {
+    memzero(dst);
+
+    dst->vPosition = src.vPosition;
+    dst->uRadius = src.uRadius;
+    dst->uRed = dst->uGreen = dst->uBlue = static_cast<char>(255); // MM6 has no colored lights.
+    dst->uAtributes = src.uAttributes;
+    dst->uBrightness = src.uBrightness;
+}
+
 void reconstruct(const BLVLight_MM7 &src, BLVLight *dst) {
     reconstruct(src.vPosition, &dst->vPosition);
     dst->uRadius = src.uRadius;
@@ -1804,6 +1842,19 @@ void reconstruct(const PortraitFrameData_MM7 &src, PortraitFrameData *dst) {
     dst->frameLength = Duration::fromTicks(src.frameLength * 8);
     dst->animationLength = Duration::fromTicks(src.animationLength * 8);
     dst->flags = static_cast<FrameFlags>(src.flags);
+}
+
+void reconstruct(const LevelDecoration_MM6 &src, LevelDecoration_MM7 *dst) {
+    dst->uDecorationDescID = src.uDecorationDescID;
+    dst->uFlags = src.uFlags;
+    dst->vPosition = src.vPosition;
+    dst->_yawAngle = src._yawAngle;
+    dst->uCog = src.uCog;
+    dst->uEventID = src.uEventID;
+    dst->uTriggerRange = src.uTriggerRange;
+    dst->field_1A = src.field_1A;
+    dst->eventVarId = 75; // Becomes 0 in LevelDecoration.
+    dst->field_1E = 0;
 }
 
 void reconstruct(const LevelDecoration_MM7 &src, LevelDecoration *dst) {

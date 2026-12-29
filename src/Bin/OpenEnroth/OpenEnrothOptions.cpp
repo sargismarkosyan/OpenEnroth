@@ -48,7 +48,7 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         "Set log level to 'trace'.");
     app->add_option(
         "--mm6-map", result.mm6Map,
-        fmt::format("Walk around in an MM6 outdoor map, e.g. 'oute3' for New Sorpigal. Game data is then MM6 data, "
+        fmt::format("Walk around in an MM6 map, e.g. 'oute3' for New Sorpigal or 'd01' for Goblinwatch. Game data is then MM6 data, "
                     "and its default path is taken from '{}' environment variable.", mm6PathOverrideKey))->option_text("MAP");
     app->set_help_flag("-h,--help", "Print help and exit.");
 
