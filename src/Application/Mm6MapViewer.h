@@ -49,8 +49,9 @@ class Mm6MapViewer {
  private:
     void loadMap(const MapDestination &destination, std::optional<int> reputation, bool restorePartyPosition = false);
     [[nodiscard]] Blob readMapFile(std::string_view extension) const;
-    void loadIndoor(const Blob &blob);
-    void loadOutdoor(const Blob &blob);
+    void loadIndoor(const Blob &blob, bool isLoadingSave);
+    void loadOutdoor(const Blob &blob, bool isLoadingSave);
+    void updateSky();
     void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
     void createPeople();
     void loadItems(std::span<const SpriteObject_MM6> spriteObjects, std::span<const Chest_MM6> chests);

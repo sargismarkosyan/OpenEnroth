@@ -1,6 +1,7 @@
 #include "Mm6MapViewer.h"
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -39,6 +40,7 @@
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -61,6 +63,21 @@
 #include "Utility/Streams/BlobInputStream.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
+
+/**
+ * @return                              Number of the current day, counted from the start of the game. The first day is 1.
+ */
+static int daysPlayed() {
+    return pParty->GetPlayingTime().toDays() + 1;
+}
+
+/**
+ * @param lastRespawnDay                Day when the map was filled the last time.
+ * @return                              Whether monsters, chests and items of the current map have to come back.
+ */
+static bool isRefillDue(int lastRespawnDay) {
+    return daysPlayed() - lastRespawnDay >= static_cast<int>(engine->currentMapData()->respawnIntervalDays);
+}
 
 Mm6MapViewer::Mm6MapViewer(std::string_view mapName) : _mapName(mapName) {}
 
@@ -161,9 +178,9 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
     pGameLoadingUI_ProgressBar->Progress();
 
     if (indoor) {
-        loadIndoor(indoor);
+        loadIndoor(indoor, restorePartyPosition);
     } else {
-        loadOutdoor(outdoor);
+        loadOutdoor(outdoor, restorePartyPosition);
     }
     if (reputation)
         currentLocationInfo().reputation = *reputation; // MM6 has one reputation for the whole world.
@@ -204,7 +221,7 @@ Blob Mm6MapViewer::readMapFile(std::string_view extension) const {
     return {};
 }
 
-void Mm6MapViewer::loadIndoor(const Blob &blob) {
+void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
     auto location = std::make_unique<IndoorLocation_MM7>();
     BlobInputStream stream(blob);
     deserializeMm6(stream, location.get());
@@ -216,18 +233,23 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
 
     bool loadedFromSavedDelta = false;
     std::string deltaKey = fmt::format("{}.dlv", ascii::toLower(_mapName));
+    std::optional<decltype(IndoorDelta_MM7::visibleOutlines)> visibleOutlines;
     if (auto it = pMapDeltas.find(deltaKey); it != pMapDeltas.end()) {
         try {
             IndoorDelta_MM7 savedDelta;
             BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
             deserialize(savedStream, &savedDelta, tags::context(*location));
-            reconstruct(savedDelta, pIndoor);
-            for (Actor &actor : pActors)
-                actor.PrepareSprites(0);
-            ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
-            ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
-            Actor::InitializeActors();
-            loadedFromSavedDelta = true;
+            if (!isLoadingSave && isRefillDue(savedDelta.header.info.lastRespawnDay)) {
+                visibleOutlines = savedDelta.visibleOutlines;
+            } else {
+                reconstruct(savedDelta, pIndoor);
+                for (Actor &actor : pActors)
+                    actor.PrepareSprites(0);
+                ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
+                ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
+                Actor::InitializeActors();
+                loadedFromSavedDelta = true;
+            }
         } catch (const std::exception &e) {
             MM_WARNING("Failed to restore saved indoor delta '{}', loading fresh map: {}", deltaKey, e.what());
         }
@@ -241,7 +263,10 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
         BlobInputStream deltaStream(readMapFile("dlv"));
         deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
 
+        if (visibleOutlines)
+            delta.visibleOutlines = *visibleOutlines;
         reconstruct(delta, pIndoor);
+        pIndoor->dlv.lastRespawnDay = daysPlayed();
         loadItems(spriteObjects, chests);
         loadActors(actors, pIndoor->pSpawnPoints);
     }
@@ -262,7 +287,7 @@ void Mm6MapViewer::loadIndoor(const Blob &blob) {
     MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors (savedDelta={}).", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size(), loadedFromSavedDelta);
 }
 
-void Mm6MapViewer::loadOutdoor(const Blob &blob) {
+void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
     auto location = std::make_unique<OutdoorLocation_MM7>();
     BlobInputStream stream(blob);
     deserializeMm6(stream, location.get());
@@ -271,25 +296,27 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
     uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
     reconstruct(*location, pOutdoor, tags::context<std::string_view>(_mapName));
     pGameLoadingUI_ProgressBar->Progress();
-    if (pOutdoor->sky_texture_filename.empty())
-        pOutdoor->sky_texture_filename = "plansky1"; // TODO(sargism): Find out how MM6 picks the sky for such maps.
     viewparams->location_minimap = assets->getIcon(_mapName);
-    pOutdoor->sky_texture = assets->getBitmap(pOutdoor->sky_texture_filename);
 
     bool loadedFromSavedDelta = false;
     std::string deltaKey = fmt::format("{}.ddm", ascii::toLower(_mapName));
+    std::optional<OutdoorDelta_MM7> refilledDelta;
     if (auto it = pMapDeltas.find(deltaKey); it != pMapDeltas.end()) {
         try {
             OutdoorDelta_MM7 savedDelta;
             BlobInputStream savedStream(lod::decodeMaybeCompressed(it->second));
             deserialize(savedStream, &savedDelta, tags::context(*location));
-            reconstruct(savedDelta, pOutdoor);
-            for (Actor &actor : pActors)
-                actor.PrepareSprites(0);
-            ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
-            ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
-            Actor::InitializeActors();
-            loadedFromSavedDelta = true;
+            if (!isLoadingSave && isRefillDue(savedDelta.header.info.lastRespawnDay)) {
+                refilledDelta = std::move(savedDelta);
+            } else {
+                reconstruct(savedDelta, pOutdoor);
+                for (Actor &actor : pActors)
+                    actor.PrepareSprites(0);
+                ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
+                ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
+                Actor::InitializeActors();
+                loadedFromSavedDelta = true;
+            }
         } catch (const std::exception &e) {
             MM_WARNING("Failed to restore saved outdoor delta '{}', loading fresh map: {}", deltaKey, e.what());
         }
@@ -299,15 +326,33 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob) {
         OutdoorDelta_MM6 delta;
         BlobInputStream deltaStream(readMapFile("ddm"));
         deserialize(deltaStream, &delta);
-        pOutdoor->uFullyRevealedCellOnMap = delta.fullyRevealedCells;
-        pOutdoor->uPartiallyRevealedCellOnMap = delta.partiallyRevealedCells;
+        pOutdoor->uFullyRevealedCellOnMap = refilledDelta ? refilledDelta->fullyRevealedCells : delta.fullyRevealedCells;
+        pOutdoor->uPartiallyRevealedCellOnMap = refilledDelta ? refilledDelta->partiallyRevealedCells : delta.partiallyRevealedCells;
+        pOutdoor->ddm.lastRespawnDay = daysPlayed();
+        pOutdoor->lastVisitTime = Time();
+        pOutdoor->weather = {};
         loadItems(delta.spriteObjects, delta.chests);
         loadActors(delta.actors, pOutdoor->pSpawnPoints);
     }
 
+    updateSky();
     pWeather->Initialize();
     pOutdoor->UpdateSunlightVectors();
     MM_INFO("Loaded MM6 map '{}': {} models, {} faces, {} actors (savedDelta={}).", _mapName, pOutdoor->pBModels.size(), pOutdoor->faces.size(), pActors.size(), loadedFromSavedDelta);
+}
+
+void Mm6MapViewer::updateSky() {
+    static constexpr std::array<int, 9> commonSkies = {1, 3, 6, 7, 8, 9, 12, 14, 15}; // From MM6.exe 0x4C1874 and 0x4C1898.
+    static constexpr std::array<int, 7> rareSkies = {2, 5, 10, 13, 16, 18, 19};
+
+    std::string &sky = pOutdoor->weather.skyTextureName;
+    if (!pOutdoor->lastVisitTime) {
+        sky = "sky01";
+    } else if (pOutdoor->lastVisitTime.toDays() % 28 != pParty->uCurrentDayOfMonth) {
+        int number = vrng->random(100) < 20 ? vrng->randomSample(rareSkies) : vrng->randomSample(commonSkies);
+        sky = fmt::format("sky{:02}", number);
+    }
+    pOutdoor->sky_texture = assets->getBitmap(sky);
 }
 
 void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints) {
