@@ -1209,6 +1209,11 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
         for (unsigned i = 0; i < pNPCStats->uNumNewNPCs; ++i)
             pNPCStats->pNPCData[i].hasUsedAbility = false;
 
+        if (engine->resources()->isMm6()) { // Good and bad deeds are slowly forgotten.
+            int &reputation = currentLocationInfo().reputation;
+            reputation = std::clamp(static_cast<int>(reputation * 0.99), -1500, 1500);
+        }
+
         ++pParty->days_played_without_rest;
         if (pParty->days_played_without_rest > 1) {
             for (Character &character : pParty->pCharacters)

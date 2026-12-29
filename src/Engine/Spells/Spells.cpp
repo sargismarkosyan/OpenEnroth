@@ -883,7 +883,7 @@ static int calcSpellDamageMm6(SpellId spell, int level, Mastery mastery, int cur
         case SPELL_MM6_COLD_BEAM:
             return grng->randomDice(2, 3);
         case SPELL_MM6_ACID_BURST:
-            return 9 + level * grng->random(9);
+            return 9 + grng->randomDice(level, 9) - level; // Rolls 0 to 8 per level.
         case SPELL_MM6_MAGIC_ARROW:
             return grng->randomInSegment(3, 8);
         case SPELL_MM6_SPIRIT_ARROW:

@@ -283,12 +283,12 @@ EvtInstruction EvtInstruction::parse(InputStream &stream) {
 static EvtVariable variableFromMm6(uint8_t variable) {
     switch (variable) {
     case 0x31: return VAR_BodyResistance; // Poison.
-    case 0x32: return VAR_MagicResistance;
+    case 0x32: return VAR_MindResistance; // Magic.
     case 0x33: return VAR_FireResistanceBonus;
     case 0x34: return VAR_AirResistanceBonus; // Electricity.
     case 0x35: return VAR_WaterResistanceBonus; // Cold.
     case 0x36: return VAR_BodyResistanceBonus; // Poison.
-    case 0x37: return VAR_MagicResistanceBonus;
+    case 0x37: return VAR_MindResistanceBonus;
     case 0x56: return VAR_LearningSkill;
     case 0xD7: return VAR_ReputationInCurrentLocation;
     default: break;

@@ -1,0 +1,367 @@
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <functional>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
+#include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Tables/HouseTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/MonsterTable.h"
+
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIWindow.h"
+
+// Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
+// These tests need `--mm6` and the data of MM6, and are skipped with the data of MM7.
+#define MM6_TEST(TestName)                                                                                              \
+    static void runMm6_##TestName(EngineController &game);                                                              \
+    GAME_TEST(Mm6, TestName) {                                                                                          \
+        if (!engine->resources()->isMm6())                                                                              \
+            GTEST_SKIP() << "Needs the data of MM6.";                                                                   \
+        game.startNewGame();                                                                                            \
+        runMm6_##TestName(game);                                                                                        \
+    }                                                                                                                   \
+    static void runMm6_##TestName(EngineController &game)
+
+static Character &prepareDrinker() {
+    for (Character &character : pParty->pCharacters) {
+        character.conditions.resetAll();
+        character.health = 1000; // Some start points have monsters next to them.
+        character.mana = 0;
+    }
+    pParty->setActiveCharacterIndex(0);
+    return pParty->pCharacters[0];
+}
+
+static void goToMap(EngineController &game, const std::string &name) {
+    prepareDrinker();
+    if (pMapTable->pInfos[engine->_mm6MapId].fileName != name) {
+        engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo(name), MAP_START_POINT_PARTY);
+        uGameState = GAME_STATE_CHANGE_LOCATION;
+    }
+    game.tick(60); // Timers of the map fill the wells.
+    ASSERT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, name);
+}
+
+static void drink(EngineController &game, int eventId) {
+    game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_MAP, eventId)); });
+}
+
+MM6_TEST(HealthAndManaPerLevel) {
+    // Every level adds health and mana by class and promotion.
+    struct Row {
+        Class classType;
+        int health;
+        int mana;
+    };
+    for (auto [classType, health, mana] : std::initializer_list<Row>{
+        {CLASS_KNIGHT, 4, 0}, {CLASS_CAVALIER, 6, 0}, {CLASS_CHAMPION, 8, 0},
+        {CLASS_PALADIN, 3, 1}, {CLASS_CRUSADER, 4, 2}, {CLASS_HERO, 5, 3},
+        {CLASS_ARCHER, 3, 1}, {CLASS_WARRIOR_MAGE, 4, 2}, {CLASS_MASTER_ARCHER, 5, 3},
+        {CLASS_DRUID, 2, 3}, {CLASS_GREAT_DRUID, 3, 4}, {CLASS_ARCH_DRUID, 4, 5},
+        {CLASS_CLERIC, 2, 3}, {CLASS_PRIEST, 3, 4}, {CLASS_PRIEST_OF_SUN, 4, 5},
+        {CLASS_SORCERER, 2, 3}, {CLASS_WIZARD, 3, 4}, {CLASS_ARCHAMGE, 4, 5}}) {
+        Character &character = pParty->pCharacters[0];
+        character.classType = classType;
+        character.uLevel = 10;
+        int oldHealth = character.GetMaxHealth();
+        int oldMana = character.GetMaxMana();
+        character.uLevel = 11;
+        EXPECT_EQ(character.GetMaxHealth() - oldHealth, health) << static_cast<int>(classType);
+        EXPECT_EQ(character.GetMaxMana() - oldMana, mana) << static_cast<int>(classType);
+    }
+}
+
+MM6_TEST(ConditionsAndAge) {
+    // Conditions and age change the stats by percents.
+    Character &character = pParty->pCharacters[0];
+    character.inventory.clear();
+    character.sAgeModifier = 0;
+    character._stats.fill(100);
+    character._statBonuses.fill(0);
+
+    auto stats = [&] {
+        return std::vector<int>{character.GetActualMight(), character.GetActualIntelligence(), character.GetActualPersonality(), character.GetActualEndurance(),
+                                character.GetActualSpeed(), character.GetActualAccuracy(), character.GetActualLuck()};
+    };
+    for (const auto &[condition, expected] : std::initializer_list<std::pair<Condition, std::vector<int>>>{
+        {CONDITION_POISON_WEAK, {75, 100, 100, 75, 75, 75, 100}},
+        {CONDITION_POISON_MEDIUM, {50, 75, 75, 50, 50, 50, 100}},
+        {CONDITION_POISON_SEVERE, {25, 50, 50, 25, 25, 25, 100}},
+        {CONDITION_DISEASE_WEAK, {60, 100, 100, 60, 60, 60, 100}},
+        {CONDITION_DISEASE_MEDIUM, {30, 60, 60, 30, 30, 30, 100}},
+        {CONDITION_DISEASE_SEVERE, {10, 30, 30, 10, 10, 10, 100}},
+        {CONDITION_FEAR, {120, 50, 50, 100, 120, 50, 100}},
+        {CONDITION_INSANE, {200, 10, 10, 150, 120, 100, 100}},
+        {CONDITION_DRUNK, {50, 25, 25, 50, 20, 10, 200}}}) {
+        character.conditions.resetAll();
+        character.SetCondition(condition, 0);
+        EXPECT_EQ(stats(), expected) << static_cast<int>(condition);
+    }
+
+    character.conditions.resetAll();
+    for (const auto &[age, expected] : std::initializer_list<std::pair<int, std::vector<int>>>{
+        {49, {100, 100, 100, 100, 100, 100, 100}},
+        {50, {75, 150, 150, 75, 100, 100, 100}},
+        {100, {40, 100, 100, 40, 40, 40, 100}},
+        {150, {10, 10, 10, 10, 10, 10, 100}}}) {
+        character.sAgeModifier = 0;
+        character.sAgeModifier = age - character.GetActualAge();
+        EXPECT_EQ(stats(), expected) << age;
+    }
+}
+
+MM6_TEST(SkillsAreNotCapped) {
+    // Items used to raise skills only up to level 60.
+    Character &character = pParty->pCharacters[0];
+    character.inventory.clear();
+    character.setSkillValue(SKILL_FIRE, CombinedSkillValue(60, MASTERY_MASTER));
+    Item ring;
+    ring.itemId = static_cast<ItemId>(120);
+    ASSERT_EQ(ring.type(), ITEM_TYPE_RING);
+    ring.specialEnchantment = ITEM_ENCHANTMENT_OF_FIRE_MAGIC;
+    character.inventory.equip(ITEM_SLOT_RING1, ring);
+    EXPECT_EQ(character.getActualSkillValue(SKILL_FIRE), CombinedSkillValue(90, MASTERY_MASTER));
+}
+
+MM6_TEST(KnightsResistMagic) {
+    // Knights started without their 10 points of magic resistance.
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("NewGameSegue_CreateParty");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Class0");
+    game.tick(2);
+    // The game starts once all bonus points and skills are chosen.
+    for (int i = 0; i < 70; i++) {
+        game.pressGuiButton("PartyCreation_Plus");
+        game.tick(1);
+        if (i % 10 == 9) {
+            game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+            game.tick(1);
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        game.pressAndReleaseButton(BUTTON_LEFT, 60 + 158 * i, 220);
+        game.tick(1);
+        for (const char *button : {"PartyCreation_AvailableSkill0", "PartyCreation_AvailableSkill1"}) {
+            game.pressGuiButton(button);
+            game.tick(1);
+        }
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.tick(10);
+
+    Character &knight = pParty->pCharacters[0];
+    ASSERT_EQ(knight.classType, CLASS_KNIGHT);
+    knight.inventory.clear();
+    EXPECT_EQ(knight.GetActualResistance(ATTRIBUTE_RESIST_MIND), 10);
+    EXPECT_EQ(knight.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 0);
+}
+
+MM6_TEST(ReputationFades) {
+    // Reputation used to stay the same forever.
+    for (auto [before, after] : std::initializer_list<std::pair<int, int>>{{1000, 990}, {-1000, -990}, {0, 0}}) {
+        prepareDrinker();
+        game.runGameRoutine([&] {
+            currentLocationInfo().reputation = before;
+            _494035_timed_effects__water_walking_damage__etc(Duration::fromDays(1));
+        });
+        EXPECT_EQ(currentLocationInfo().reputation, after);
+    }
+}
+
+MM6_TEST(Wells) {
+    // Wells and fountains of the outdoor maps, some of them used to raise a resistance that nothing reads.
+    using Reader = std::function<int(const Character &)>;
+    auto stat = [] (Attribute attribute) -> Reader { return [=] (const Character &character) { return character._stats[attribute]; }; };
+    auto bonus = [] (Attribute attribute) -> Reader { return [=] (const Character &character) { return character._statBonuses[attribute]; }; };
+    auto resistance = [] (Attribute attribute) -> Reader { return [=] (const Character &character) { return character.GetActualResistance(attribute); }; };
+    Reader health = [] (const Character &character) { return character.health; };
+    Reader armorClass = [] (const Character &character) { return character.sACModifier; };
+    Reader level = [] (const Character &character) { return character.GetActualLevel(); };
+
+    struct Row {
+        const char *map;
+        int eventId;
+        Reader reader;
+        int gain;
+        std::optional<Condition> condition;
+    };
+    for (const Row &row : std::vector<Row>{
+        {"oute3.odm", 131, health, 5, {}},
+        {"oute3.odm", 150, bonus(ATTRIBUTE_MIGHT), 10, {}},
+        {"outd3.odm", 100, bonus(ATTRIBUTE_SPEED), 10, {}},
+        {"outd3.odm", 101, bonus(ATTRIBUTE_ACCURACY), 10, {}},
+        {"outd3.odm", 102, health, 10, {}},
+        {"oute2.odm", 110, bonus(ATTRIBUTE_INTELLIGENCE), 10, {}},
+        {"oute2.odm", 111, resistance(ATTRIBUTE_RESIST_FIRE), 5, {}},
+        {"oute2.odm", 112, bonus(ATTRIBUTE_LUCK), 20, {}},
+        {"oute2.odm", 113, health, -20, CONDITION_POISON_WEAK},
+        {"outd2.odm", 100, bonus(ATTRIBUTE_MIGHT), 20, {}},
+        {"outd2.odm", 101, health, -40, CONDITION_POISON_WEAK},
+        {"outc2.odm", 163, health, 25, {}},
+        {"outc2.odm", 164, health, 0, CONDITION_DRUNK},
+        {"outb2.odm", 100, bonus(ATTRIBUTE_LUCK), 50, {}},
+        {"outb2.odm", 101, resistance(ATTRIBUTE_RESIST_MIND), 5, CONDITION_DISEASE_SEVERE},
+        {"outb2.odm", 102, stat(ATTRIBUTE_INTELLIGENCE), 5, CONDITION_DISEASE_SEVERE},
+        {"outb2.odm", 103, resistance(ATTRIBUTE_RESIST_MIND), 30, CONDITION_PETRIFIED},
+        {"outa1.odm", 100, health, -200, CONDITION_POISON_SEVERE},
+        {"outa1.odm", 102, bonus(ATTRIBUTE_ENDURANCE), 50, {}},
+        {"outb1.odm", 103, resistance(ATTRIBUTE_RESIST_MIND), 10, CONDITION_ERADICATED},
+        {"outb1.odm", 104, armorClass, 40, {}},
+        {"outb1.odm", 105, resistance(ATTRIBUTE_RESIST_WATER), 5, CONDITION_DEAD},
+        {"outb3.odm", 100, resistance(ATTRIBUTE_RESIST_BODY), 10, CONDITION_ERADICATED},
+        {"outb3.odm", 101, stat(ATTRIBUTE_LUCK), 10, CONDITION_ERADICATED},
+        {"outb3.odm", 102, health, 50, {}},
+        {"outc1.odm", 102, bonus(ATTRIBUTE_SPEED), 20, {}},
+        {"outc1.odm", 104, level, 10, {}},
+        {"outc1.odm", 105, bonus(ATTRIBUTE_MIGHT), 30, {}},
+        {"outc1.odm", 106, stat(ATTRIBUTE_MIGHT), 5, CONDITION_DEAD},
+        {"outc1.odm", 107, stat(ATTRIBUTE_ENDURANCE), 5, CONDITION_DEAD},
+        {"outd1.odm", 161, bonus(ATTRIBUTE_PERSONALITY), 20, {}},
+        {"outd1.odm", 163, health, 0, CONDITION_INSANE},
+        {"oute1.odm", 100, resistance(ATTRIBUTE_RESIST_AIR), 20, {}},
+        {"oute1.odm", 101, resistance(ATTRIBUTE_RESIST_MIND), 20, {}}}) {
+        goToMap(game, row.map);
+        Character &character = prepareDrinker();
+        character.resetTempBonuses();
+        character.uLevel = 200; // Healing stops at the maximum.
+        character.health = 300;
+        int before = row.reader(character);
+        drink(game, row.eventId);
+        EXPECT_EQ(row.reader(character) - before, row.gain) << row.map << " " << row.eventId;
+        EXPECT_EQ(character.GetMajorConditionIdx(), row.condition.value_or(CONDITION_GOOD)) << row.map << " " << row.eventId;
+    }
+}
+
+MM6_TEST(LuckWell) {
+    // The well near New Sorpigal adds 2 luck eight times a month, but not above 16.
+    goToMap(game, "oute3.odm");
+    Character &character = prepareDrinker();
+    character._stats[ATTRIBUTE_LUCK] = 13;
+    drink(game, 110);
+    EXPECT_EQ(character._stats[ATTRIBUTE_LUCK], 15);
+    drink(game, 110);
+    EXPECT_EQ(character._stats[ATTRIBUTE_LUCK], 15);
+    character._stats[ATTRIBUTE_LUCK] = 0;
+    for (int i = 0; i < 10; i++)
+        drink(game, 110);
+    EXPECT_EQ(character._stats[ATTRIBUTE_LUCK], 14);
+}
+
+MM6_TEST(MoneyWell) {
+    // The well near the tavern gives 100 gold once a week to a party that has none.
+    goToMap(game, "oute3.odm");
+    prepareDrinker();
+    pParty->SetGold(1);
+    drink(game, 109);
+    EXPECT_EQ(pParty->GetGold(), 1);
+    pParty->SetGold(0);
+    drink(game, 109);
+    EXPECT_EQ(pParty->GetGold(), 100);
+    pParty->SetGold(0);
+    drink(game, 109);
+    EXPECT_EQ(pParty->GetGold(), 0);
+}
+
+MM6_TEST(Shrines) {
+    // The shrine of the month adds 10 to everybody. In January it's the one of might in Bootleg Bay.
+    goToMap(game, "outd2.odm");
+    std::vector<int> expected;
+    for (Character &character : pParty->pCharacters)
+        expected.push_back(character._stats[ATTRIBUTE_MIGHT] + 10);
+    for (int i = 0; i < 2; i++) { // The second prayer in the same month changes nothing.
+        drink(game, 261);
+        std::vector<int> actual;
+        for (Character &character : pParty->pCharacters)
+            actual.push_back(character._stats[ATTRIBUTE_MIGHT]);
+        EXPECT_EQ(actual, expected);
+    }
+}
+
+MM6_TEST(PotionRecipes) {
+    // All working mixtures of potions.
+    enum {
+        RED = 164, BLUE, YELLOW, ORANGE, GREEN, PURPLE, SUPREME_PROTECTION, RESTORATION, EXTREME_ENERGY, SUPER_RESISTANCE,
+        HEROISM, HASTE, STONE_SKIN, BLESS, DIVINE_POWER, DIVINE_CURE, DIVINE_MAGIC, MIGHT, INTELLECT, PERSONALITY,
+        ENDURANCE, ACCURACY, SPEED, LUCK, REJUVENATION
+    };
+    for (auto [first, second, result] : std::vector<std::array<int, 3>>{
+        {RED, BLUE, PURPLE}, {RED, YELLOW, ORANGE}, {YELLOW, BLUE, GREEN},
+        {ORANGE, YELLOW, EXTREME_ENERGY}, {GREEN, BLUE, SUPER_RESISTANCE}, {GREEN, PURPLE, RESTORATION}, {PURPLE, BLUE, BLESS},
+        {ORANGE, RED, HEROISM}, {ORANGE, BLUE, STONE_SKIN}, {ORANGE, GREEN, SUPREME_PROTECTION}, {GREEN, YELLOW, HASTE},
+        {HEROISM, RED, MIGHT}, {STONE_SKIN, BLUE, INTELLECT}, {RESTORATION, BLUE, PERSONALITY}, {HASTE, RED, SPEED},
+        {BLESS, YELLOW, ACCURACY}, {SUPER_RESISTANCE, PURPLE, LUCK}, {SUPREME_PROTECTION, YELLOW, ENDURANCE},
+        {EXTREME_ENERGY, GREEN, REJUVENATION}, {EXTREME_ENERGY, PURPLE, DIVINE_POWER}, {RESTORATION, ORANGE, DIVINE_CURE},
+        {SUPER_RESISTANCE, GREEN, DIVINE_MAGIC}}) {
+        const auto &table = pItemTable->potionCombinationMm6;
+        EXPECT_EQ(std::to_underlying(table[static_cast<ItemId>(first)][static_cast<ItemId>(second)]), result) << first << " " << second;
+        EXPECT_EQ(std::to_underlying(table[static_cast<ItemId>(second)][static_cast<ItemId>(first)]), result) << second << " " << first;
+    }
+}
+
+MM6_TEST(SpellDamage) {
+    // Damage of the spells at skill level 1.
+    for (auto [spell, minimum, maximum] : std::vector<std::tuple<SpellId, int, int>>{
+        {SPELL_MM6_FLAME_ARROW, 1, 8}, {SPELL_MM6_FIRE_BOLT, 1, 4}, {SPELL_MM6_FIREBALL, 1, 6}, {SPELL_MM6_RING_OF_FIRE, 7, 7},
+        {SPELL_MM6_FIRE_BLAST, 5, 7}, {SPELL_MM6_METEOR_SHOWER, 9, 9}, {SPELL_MM6_INFERNO, 13, 13}, {SPELL_MM6_INCINERATE, 16, 30},
+        {SPELL_MM6_STATIC_CHARGE, 2, 6}, {SPELL_MM6_SPARKS, 3, 3}, {SPELL_MM6_LIGHTNING_BOLT, 1, 8}, {SPELL_MM6_IMPLOSION, 11, 20},
+        {SPELL_MM6_STARBURST, 21, 21}, {SPELL_MM6_COLD_BEAM, 2, 6}, {SPELL_MM6_POISON_SPRAY, 3, 4}, {SPELL_MM6_ICE_BOLT, 1, 7},
+        {SPELL_MM6_ICE_BLAST, 13, 14}, {SPELL_MM6_DEADLY_SWARM, 6, 8}, {SPELL_MM6_BLADES, 1, 5}, {SPELL_MM6_ROCK_BLAST, 1, 8},
+        {SPELL_MM6_DEATH_BLOSSOM, 21, 21}, {SPELL_MM6_SPIRIT_ARROW, 1, 6}, {SPELL_MM6_MIND_BLAST, 6, 7}, {SPELL_MM6_PSYCHIC_SHOCK, 13, 24},
+        {SPELL_MM6_HARM, 9, 10}, {SPELL_MM6_FLYING_FIST, 31, 35}, {SPELL_MM6_DESTROY_UNDEAD, 17, 32}, {SPELL_MM6_PRISMATIC_LIGHT, 26, 26},
+        {SPELL_MM6_SUN_RAY, 21, 40}, {SPELL_MM6_TOXIC_CLOUD, 26, 35}, {SPELL_MM6_SHRAPMETAL, 7, 12}, {SPELL_MM6_MOON_RAY, 1, 4},
+        {SPELL_MM6_DRAGON_BREATH, 1, 25}, {SPELL_MM6_ACID_BURST, 9, 17}, {SPELL_MM6_MAGIC_ARROW, 3, 8}}) {
+        int actualMinimum = INT_MAX;
+        int actualMaximum = 0;
+        for (int i = 0; i < 2000; i++) {
+            int damage = CalcSpellDamage(spell, 1, MASTERY_NOVICE, 1000);
+            actualMinimum = std::min(actualMinimum, damage);
+            actualMaximum = std::max(actualMaximum, damage);
+        }
+        EXPECT_EQ(std::pair(actualMinimum, actualMaximum), std::pair(minimum, maximum)) << std::to_underlying(spell);
+    }
+
+    // Acid Burst used to roll once and multiply the result by the level, so its damage was always 9 plus a multiple of the level.
+    bool isRolledPerLevel = false;
+    for (int i = 0; i < 100; i++)
+        isRolledPerLevel |= (CalcSpellDamage(SPELL_MM6_ACID_BURST, 10, MASTERY_NOVICE, 1000) - 9) % 10 != 0;
+    EXPECT_TRUE(isRolledPerLevel);
+
+    EXPECT_EQ(CalcSpellDamage(SPELL_MM6_MASS_DISTORTION, 10, MASTERY_NOVICE, 1000), 450);
+}
+
+MM6_TEST(TempleDonations) {
+    // Smallest donation of every temple.
+    for (auto [house, donation] : std::initializer_list<std::pair<int, int>>{
+        {69, 10}, {70, 40}, {71, 100}, {72, 50}, {73, 30}, {74, 20}, {75, 30}, {76, 30}, {77, 40}, {78, 2}})
+        EXPECT_EQ(houseTable[static_cast<HouseId>(house)].fPriceMultiplier, donation) << house;
+}
+
+MM6_TEST(EscapeWithAnotherKey) {
+    // Pressing another key together with Escape used to crash the game.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.pressAndReleaseKey(PlatformKey::KEY_Z);
+    game.tick(1);
+    EXPECT_EQ(current_screen_type, SCREEN_MENU);
+}

@@ -126,7 +126,7 @@ UNIT_TEST(EvtInstruction, ParseMm6) {
 
     auto variable = [&](uint8_t number) { return parseMm6({0, 18, number, 0, 0, 0, 0}).data.variable_descr.type; };
     EXPECT_EQ(variable(0x10), VAR_QBits_QuestsDone);
-    EXPECT_EQ(variable(0x32), VAR_MagicResistance);
+    EXPECT_EQ(variable(0x32), VAR_MindResistance);
     EXPECT_EQ(variable(0x38), VAR_StaffSkill);
     EXPECT_EQ(variable(0x55), VAR_DisarmTrapSkill);
     EXPECT_EQ(variable(0x56), VAR_LearningSkill);
