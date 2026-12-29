@@ -587,6 +587,8 @@ void Character::SpendMana(int uRequiredMana) {
 void Character::SalesProcess(InventoryEntry entry, HouseId houseId) {
     float shop_mult = houseTable[houseId].fPriceMultiplier;
     int sell_price = PriceCalculator::itemSellingPriceForPlayer(this, *entry, shop_mult);
+    if (houseTable[houseId].uType == HOUSE_TYPE_GENERAL_STORE)
+        sell_price = std::max(sell_price / 2, 1);
 
     // remove item and add gold
     inventory.take(entry);
@@ -4831,34 +4833,41 @@ MerchantPhrase Character::SelectPhrasesTransaction(Item *pItem, HouseType buildi
     equipType = pItem->type();
     itemValue = pItem->GetValue();
 
-    switch (building_type) {
-        case HOUSE_TYPE_WEAPON_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (!isWeapon(equipType))
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_ARMOR_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (!isArmor(equipType))
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_MAGIC_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (pItem->skill() != SKILL_MISC)
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_ALCHEMY_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS && !isRecipe(idemId))
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (equipType != ITEM_TYPE_REAGENT && equipType != ITEM_TYPE_POTION && equipType != ITEM_TYPE_MESSAGE_SCROLL)
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        default:
-            assert(false);
-            break;
+    if (engine->resources()->isMm6()) {
+        if (!pItem->isMm6ShopItem(building_type))
+            return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+        if (pItem->isMm6Unsellable() && (ShopMenuType == SHOP_SCREEN_SELL || ShopMenuType == SHOP_SCREEN_SELL_FOR_CHEAP))
+            return MERCHANT_PHRASE_INVALID_ACTION;
+    } else {
+        switch (building_type) {
+            case HOUSE_TYPE_WEAPON_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (!isWeapon(equipType))
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_ARMOR_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (!isArmor(equipType))
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_MAGIC_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (pItem->skill() != SKILL_MISC)
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_ALCHEMY_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS && !isRecipe(idemId))
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (equipType != ITEM_TYPE_REAGENT && equipType != ITEM_TYPE_POTION && equipType != ITEM_TYPE_MESSAGE_SCROLL)
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            default:
+                assert(false);
+                break;
+        }
     }
     if (pItem->IsStolen())
         return MERCAHNT_PHRASE_STOLEN_ITEM;
@@ -4873,6 +4882,9 @@ MerchantPhrase Character::SelectPhrasesTransaction(Item *pItem, HouseType buildi
             // price = 1;
             // else
             price = PriceCalculator::itemSellingPriceForPlayer(this, *pItem, multiplier);
+            break;
+        case SHOP_SCREEN_SELL_FOR_CHEAP:
+            price = std::max(PriceCalculator::itemSellingPriceForPlayer(this, *pItem, multiplier) / 2, 1);
             break;
         case SHOP_SCREEN_IDENTIFY:
             price = PriceCalculator::itemIdentificationPriceForPlayer(this, multiplier);

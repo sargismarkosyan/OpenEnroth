@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "Engine/Objects/Character.h"
@@ -25,8 +26,28 @@ class GUIWindow_Shop : public GUIWindow_House {
      */
     void processStealingResult(StealResult stealingResult, int fineToAdd);
 
+ protected:
+    /**
+     * Sells an item to the active character, or lets the character steal it.
+     *
+     * @param boughtItem                Item from the stock of the shop, it's gone from there afterwards.
+     */
+    void buyItem(Item *boughtItem);
+
+    /**
+     * Draws what the shopkeeper says about an item.
+     *
+     * @param text                      Text to draw.
+     */
+    void drawMerchantPhrase(std::string_view text) const;
+
+    /**
+     * @return                          How many items the shop has in stock, separately for standard and special ones.
+     */
+    virtual int itemAmount() const;
+
  private:
-    void mainDialogue();
+    virtual void mainDialogue();
     void displayEquipmentDialogue();
     void sellDialogue();
     void identifyDialogue();

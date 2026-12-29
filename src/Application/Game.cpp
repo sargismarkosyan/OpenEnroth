@@ -324,7 +324,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         if (current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
             current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG || current_screen_type == SCREEN_BOOKS ||
             current_screen_type == SCREEN_REST || current_screen_type == SCREEN_QUICK_REFERENCE || current_screen_type == SCREEN_SPELL_BOOK ||
-            current_screen_type == SCREEN_HOUSE) {
+            current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_SHOP_INVENTORY) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
@@ -605,6 +605,12 @@ static void processMm6HouseMessage(UIMessageType msg, int param) {
     case UIMSG_ClickHouseNPCPortrait:
         updateHouseNPCTopics(param);
         break;
+    case UIMSG_HouseScreenClick:
+        window_SpeakInHouse->houseScreenClick();
+        break;
+    case UIMSG_SelectProprietorDialogueOption:
+        selectProprietorDialogueOption(static_cast<DialogueId>(param));
+        break;
     default:
         break;
     }
@@ -632,6 +638,9 @@ void Game::processMm6Messages() {
             processMm6HouseMessage(msg, param);
         } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_CHEST_INVENTORY) {
             current_screen_type = SCREEN_CHEST;
+        } else if (msg == UIMSG_Escape && current_screen_type == SCREEN_SHOP_INVENTORY) {
+            pGUIWindow_CurrentMenu = nullptr;
+            current_screen_type = SCREEN_HOUSE;
         } else if (msg == UIMSG_Escape) {
             if (current_screen_type == SCREEN_REST)
                 finishRest();
@@ -675,7 +684,7 @@ void Game::processMm6Messages() {
             processMm6RestMessage(msg);
         } else if (current_screen_type == SCREEN_SPELL_BOOK) {
             processMm6SpellbookMessage(msg, param);
-        } else if (current_screen_type == SCREEN_CHARACTERS) {
+        } else if (current_screen_type == SCREEN_CHARACTERS || current_screen_type == SCREEN_SHOP_INVENTORY) {
             processMm6CharacterMessage(msg, param);
         }
     }

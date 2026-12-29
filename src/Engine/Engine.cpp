@@ -970,9 +970,9 @@ void Engine::SecondaryInitialization() {
     initializeAwards(engine->resources()->eventsText("awards.txt"), isMm6);
     initializeQuests(engine->resources()->eventsText("quests.txt"));
     initializeAutonotes(engine->resources()->eventsText("autonote.txt"), isMm6);
+    initializeMerchants(engine->resources()->eventsText("merchant.txt"));
     if (!isMm6) {
         initializeTransitions(engine->resources()->eventsText("trans.txt"));
-        initializeMerchants(engine->resources()->eventsText("merchant.txt"));
         initializeMessageScrolls(engine->resources()->eventsText("scroll.txt"));
 
         engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"));

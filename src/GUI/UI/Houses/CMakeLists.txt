@@ -10,6 +10,7 @@ set(GUI_UI_HOUSES_SOURCES
         MagicGuild.cpp
         TownHall.cpp
         MercenaryGuild.cpp
+        ShopMm6.cpp
         Shops.cpp)
 
 set(GUI_UI_HOUSES_HEADERS
@@ -22,6 +23,7 @@ set(GUI_UI_HOUSES_HEADERS
         MagicGuild.h
         TownHall.h
         MercenaryGuild.h
+        ShopMm6.h
         Shops.h)
 
 add_library(gui_ui_houses STATIC ${GUI_UI_HOUSES_SOURCES} ${GUI_UI_HOUSES_HEADERS})

@@ -71,6 +71,17 @@ struct Item {
     int GetReagentPower() const;
     bool canSellRepairIdentifyAt(HouseId houseId);
 
+    /**
+     * @param shopType                  Type of an MM6 shop.
+     * @return                          Whether shops of this type deal in items of this kind.
+     */
+    [[nodiscard]] bool isMm6ShopItem(HouseType shopType) const;
+
+    /**
+     * @return                          Whether this is one of the MM6 items that no shop buys, like quest items.
+     */
+    [[nodiscard]] bool isMm6Unsellable() const;
+
     bool isGold() const {
         return type() == ITEM_TYPE_GOLD;
     }

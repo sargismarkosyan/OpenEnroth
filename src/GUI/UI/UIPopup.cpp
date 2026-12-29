@@ -42,6 +42,7 @@
 #include "ItemGrid.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/Houses/ShopMm6.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/Widgets/MapBookWidget.h"
@@ -1501,8 +1502,14 @@ void ShowPopupShopItem() {
     Pointi pt = EngineIocContainer::ResolveMouse()->position();
     int testx;
 
-    if (houseType <= HOUSE_TYPE_ALCHEMY_SHOP) {
-        if (dialogue == DIALOGUE_SHOP_BUY_STANDARD || dialogue == DIALOGUE_SHOP_BUY_SPECIAL) {
+    GUIWindow_Mm6Shop *mm6Shop = dynamic_cast<GUIWindow_Mm6Shop *>(window_SpeakInHouse.get());
+    if (mm6Shop && mm6Shop->itemAt(pt)) {
+        GameUI_DrawItemInfo(mm6Shop->itemAt(pt));
+        return;
+    }
+
+    if (mm6Shop || houseType <= HOUSE_TYPE_ALCHEMY_SHOP) {
+        if (!mm6Shop && (dialogue == DIALOGUE_SHOP_BUY_STANDARD || dialogue == DIALOGUE_SHOP_BUY_SPECIAL)) {
             switch (houseType) {
                 case HOUSE_TYPE_WEAPON_SHOP: {
                     testx = (pt.x - 30) / 70;
