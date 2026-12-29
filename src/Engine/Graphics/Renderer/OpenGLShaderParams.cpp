@@ -95,6 +95,7 @@ void TerrainUniforms::submit(const OpenGLShader &shader) const {
     glUniform3f(shader.uniformLocation("CameraPos"), cameraPos.x, cameraPos.y, cameraPos.z);
     glUniform1f(shader.uniformLocation("gamma"), gamma);
     glUniform1i(shader.uniformLocation("waterframe"), waterframe);
+    glUniform2f(shader.uniformLocation("waterwave"), waterwave.x, waterwave.y);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
     glUniform1i(shader.uniformLocation("textureArray1"), textureArray1);
     fog.submit(shader);
@@ -108,6 +109,7 @@ void OutBuildUniforms::submit(const OpenGLShader &shader) const {
     glUniform3f(shader.uniformLocation("CameraPos"), cameraPos.x, cameraPos.y, cameraPos.z);
     glUniform1f(shader.uniformLocation("gamma"), gamma);
     glUniform1i(shader.uniformLocation("waterframe"), waterframe);
+    glUniform2f(shader.uniformLocation("waterwave"), waterwave.x, waterwave.y);
     glUniform1i(shader.uniformLocation("flowtimer"), flowtimer);
     glUniform1i(shader.uniformLocation("flowtimerms"), flowtimerms);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
@@ -123,6 +125,7 @@ void BSPUniforms::submit(const OpenGLShader &shader) const {
     glUniform3f(shader.uniformLocation("CameraPos"), cameraPos.x, cameraPos.y, cameraPos.z);
     glUniform1f(shader.uniformLocation("gamma"), gamma);
     glUniform1i(shader.uniformLocation("waterframe"), waterframe);
+    glUniform2f(shader.uniformLocation("waterwave"), waterwave.x, waterwave.y);
     glUniform1i(shader.uniformLocation("flowtimer"), flowtimer);
     glUniform1i(shader.uniformLocation("flowtimerms"), flowtimerms);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);

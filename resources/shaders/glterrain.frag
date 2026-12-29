@@ -1,6 +1,7 @@
 #include "precision.glsl"
 #include "fog.glsl"
 #include "lighting.glsl"
+#include "water.glsl"
 
 in vec4 vertexColour;
 in vec2 texuv;
@@ -35,7 +36,7 @@ void main() {
 
     // replace texture with water if alpha or a water tile (bit 0x1 in attribs)
     if (fragcol.a == 0.0 || (vsAttrib & 0x1) > 0)
-        fragcol = texture(textureArray0, vec3(texuv.x,texuv.y,waterframe));
+        fragcol = texture(textureArray0, vec3(waveTexCoords(texuv),waterframe));
 
     // apply sun
     vec3 result = CalcSunLight(sun, fragnorm, fragviewdir, vec3(1));

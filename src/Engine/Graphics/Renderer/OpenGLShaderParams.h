@@ -151,6 +151,7 @@ struct TerrainUniforms {
     FogUniforms fog;
     float gamma = 0;
     int waterframe = 0;
+    Vec2f waterwave; // Amplitude in tiles, and phase in radians.
     int textureArray0 = 0;
     int textureArray1 = 1;
 
@@ -168,6 +169,7 @@ struct OutBuildUniforms {
     FogUniforms fog;
     float gamma = 0;
     int waterframe = 0;
+    Vec2f waterwave; // Amplitude in tiles, and phase in radians.
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;
@@ -186,6 +188,7 @@ struct BSPUniforms {
     Vec3f cameraPos;
     float gamma = 0;
     int waterframe = 0;
+    Vec2f waterwave; // Amplitude in tiles, and phase in radians.
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;
