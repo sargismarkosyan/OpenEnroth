@@ -43,7 +43,9 @@
 #include "Library/Snapshots/SnapshotSerialization.h"
 #include "Library/Image/Pcx.h"
 #include "Library/Logger/Logger.h"
+#include "Library/Lod/LodReader.h"
 #include "Library/LodFormats/LodFormats.h"
+#include "Utility/String/Ascii.h"
 
 std::unordered_map<std::string, Blob> pMapDeltas;
 
@@ -148,8 +150,123 @@ void loadGame(std::string_view fileName) {
     bFlashHistoryBook = false;
 }
 
+static MapId activeLoadedMapId() {
+    return engine->resources()->isMm6() ? engine->_mm6MapId : engine->_currentLoadedMapId;
+}
+
+static std::string deltaFileNameForMap(std::string_view mapFileName) {
+    std::string deltaName = ascii::toLower(mapFileName);
+    size_t pos = deltaName.find_last_of('.');
+    if (pos != std::string::npos && pos + 1 < deltaName.size())
+        deltaName[pos + 1] = 'd';
+    return deltaName;
+}
+
+void saveCurrentMapDelta() {
+    MapId mapId = activeLoadedMapId();
+    if (mapId == MAP_INVALID || uCurrentlyLoadedLevelType == LEVEL_NULL)
+        return;
+
+    std::string currentMapName = pMapTable->pInfos[mapId].fileName;
+    if (currentMapName.empty())
+        return;
+
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        pIndoor->lastVisitTime = pParty->GetPlayingTime();
+    } else {
+        pOutdoor->lastVisitTime = pParty->GetPlayingTime();
+    }
+    CompactLayingItemsList();
+
+    Blob uncompressed;
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        serialize(*pIndoor, &uncompressed, tags::via<IndoorDelta_MM7>);
+    } else {
+        assert(uCurrentlyLoadedLevelType == LEVEL_OUTDOOR);
+        serialize(*pOutdoor, &uncompressed, tags::via<OutdoorDelta_MM7>);
+    }
+
+    pMapDeltas[deltaFileNameForMap(currentMapName)] = lod::encodeCompressedDataMm7(uncompressed);
+}
+
+bool loadMm6Game(std::string_view fileName, std::string *outMapName, bool *outRestorePartyPosition) {
+    *outRestorePartyPosition = false;
+    std::string path = fmt::format("saves/{}", fileName);
+    if (!ufs->exists(path)) {
+        pAudioPlayer->playUISound(SOUND_error);
+        MM_WARNING("loadMm6Game: '{}' doesn't exist", fileName);
+        return false;
+    }
+
+    Blob raw = Blob::copy(ufs->read(path));
+    engine->_lastLoadedSaveFileName = fileName;
+    engine->_messageQueue->clearAll();
+    CastSpellInfoHelpers::clearSpellQueue();
+    current_character_screen_window = WINDOW_CHARACTER_STATS;
+    mouse->pickedItemOffset = {};
+
+    try {
+        LodReader reader(Blob::share(raw), LOD_ALLOW_DUPLICATES);
+        if (reader.exists("npcgroup.bin")) {
+            // OpenEnroth-created MM6 save (SaveGame_MM7 container format).
+            SaveGame state;
+            deserialize(raw, &state, tags::via<SaveGame_MM7>);
+
+            *pParty = std::move(state.party);
+            *gameTimer = std::move(state.eventTimer);
+            *pActiveOverlayList = std::move(state.overlays);
+            pNPCStats->pNPCData = std::move(state.npcData);
+            pNPCStats->pGroups = std::move(state.npcGroups);
+            pMapDeltas = std::move(state.mapDeltas);
+
+            gameTimer->setPaused(true);
+            gameTimer->setTurnBased(false);
+            pParty->bTurnBasedModeOn = false;
+            pParty->setActiveCharacterIndex(-1);
+            pParty->setActiveToFirstCanAct();
+
+            if (!state.header.locationName.empty()) {
+                size_t dot = state.header.locationName.rfind('.');
+                *outMapName = dot == std::string::npos ? state.header.locationName : state.header.locationName.substr(0, dot);
+            }
+            *outRestorePartyPosition = true;
+            MM_INFO("Loaded OpenEnroth MM6 save '{}': map '{}', {} map deltas.", fileName, *outMapName, pMapDeltas.size());
+            return true;
+        }
+    } catch (const std::exception &e) {
+        MM_WARNING("loadMm6Game: full deserialize failed for '{}', falling back to header: {}", fileName, e.what());
+    }
+
+    // Vanilla / GrayFace MM6 save: restore map name and playing time from header.bin.
+    try {
+        SaveGameLite save;
+        deserialize(raw, &save, tags::via<SaveGameLite_MM7>);
+        if (!save.header.locationName.empty()) {
+            size_t dot = save.header.locationName.rfind('.');
+            *outMapName = dot == std::string::npos ? save.header.locationName : save.header.locationName.substr(0, dot);
+        }
+        pMapDeltas.clear();
+        pParty->GetPlayingTime() = save.header.playingTime;
+        CivilTime civil = save.header.playingTime.toCivilTime();
+        pParty->uCurrentTimeSecond = civil.second;
+        pParty->uCurrentMinute = civil.minute;
+        pParty->uCurrentHour = civil.hour;
+        pParty->uCurrentMonthWeek = civil.week - 1;
+        pParty->uCurrentDayOfMonth = civil.day - 1;
+        pParty->uCurrentMonth = civil.month - 1;
+        pParty->uCurrentYear = civil.year;
+        MM_INFO("Loaded vanilla MM6 save header '{}': map '{}'.", fileName, *outMapName);
+        return true;
+    } catch (const std::exception &e) {
+        MM_WARNING("loadMm6Game: failed to read '{}': {}", fileName, e.what());
+        return false;
+    }
+}
+
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title) {
-    std::string currentMapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    bool isMm6 = engine->resources()->isMm6();
+    MapId mapId = activeLoadedMapId();
+    std::string currentMapName = mapId != MAP_INVALID ? pMapTable->pInfos[mapId].fileName : "oute3.odm";
 
     // Populate SaveGameState from global variables.
     SaveGame state;
@@ -164,35 +281,17 @@ std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view
 
     // Populate map deltas.
     if (resetWorld) {
-        // New game - copy ddm & dlv files from games.lod.
-        for (const std::string &name : pGames_LOD->ls())
-            if (name.ends_with(".ddm") || name.ends_with(".dlv"))
-                state.mapDeltas[name] = pGames_LOD->read(name);
+        if (!isMm6) {
+            // New game - copy ddm & dlv files from games.lod.
+            for (const std::string &name : pGames_LOD->ls())
+                if (name.ends_with(".ddm") || name.ends_with(".dlv"))
+                    state.mapDeltas[name] = pGames_LOD->read(name);
+        }
     } else {
-        // Location change - copy from current save & serialize current location delta.
-        // Blob is move-only, so we need explicit copies.
+        // Location change / manual save - copy from current save & serialize current location delta.
+        saveCurrentMapDelta();
         for (const auto &[key, value] : pMapDeltas)
             state.mapDeltas[key] = Blob::share(value);
-
-        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-            pIndoor->lastVisitTime = pParty->GetPlayingTime();
-        } else {
-            pOutdoor->lastVisitTime = pParty->GetPlayingTime();
-        }
-        CompactLayingItemsList();
-
-        Blob uncompressed;
-        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-            serialize(*pIndoor, &uncompressed, tags::via<IndoorDelta_MM7>);
-        } else {
-            assert(uCurrentlyLoadedLevelType == LEVEL_OUTDOOR);
-            serialize(*pOutdoor, &uncompressed, tags::via<OutdoorDelta_MM7>);
-        }
-
-        std::string deltaName = currentMapName;
-        size_t pos = deltaName.find_last_of('.');
-        deltaName[pos + 1] = 'd';
-        state.mapDeltas[deltaName] = lod::encodeCompressedDataMm7(uncompressed);
     }
 
     // Capture thumbnail.
@@ -208,10 +307,11 @@ std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view
 }
 
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title) {
+    bool isMm6 = engine->resources()->isMm6();
     assert(isAutoSave || !title.empty());
-    assert(engine->_currentLoadedMapId != MAP_ARENA || isAutoSave); // No manual saves in Arena.
+    assert(isMm6 || engine->_currentLoadedMapId != MAP_ARENA || isAutoSave); // No manual saves in Arena.
 
-    if (engine->_currentLoadedMapId == MAP_ARENA)
+    if (!isMm6 && engine->_currentLoadedMapId == MAP_ARENA)
         return {};
 
     auto [header, blob] = createSaveData(resetWorld, title);
@@ -242,7 +342,7 @@ void autoSave() {
 }
 
 void doSavegame(std::string fileName, std::string_view title) {
-    assert(engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
+    assert(engine->resources()->isMm6() || engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
 
     if (fileName.empty()) {
         for (int i = 0;; i++) { // New save, pick the first free numbered name.
@@ -253,6 +353,7 @@ void doSavegame(std::string fileName, std::string_view title) {
     }
 
     saveGame(false, false, fmt::format("saves/{}", fileName), title);
+    engine->_lastLoadedSaveFileName = fileName;
 
     GUI_UpdateWindows();
     pGUIWindow_CurrentMenu = nullptr;
@@ -278,7 +379,7 @@ void saveNewGame() {
 }
 
 void quickSaveGame() {
-    assert(engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
+    assert(engine->resources()->isMm6() || engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
 
     engine->config->gameplay.QuickSavesCount.cycleIncrement();
     saveGame(false, false, fmt::format("saves/{}", getCurrentQuickSave()), localization->str(LSTR_QUICKSAVE));
@@ -290,7 +391,11 @@ void quickLoadGame() {
     std::string fileName = getCurrentQuickSave();
 
     if (ufs->exists(fmt::format("saves/{}", fileName))) {
-        loadGame(fileName);
+        if (engine->resources()->isMm6()) {
+            engine->_pendingLoadFileName = fileName;
+        } else {
+            loadGame(fileName);
+        }
         uGameState = GAME_STATE_LOADING_GAME;
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     } else {

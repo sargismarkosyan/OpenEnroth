@@ -117,11 +117,19 @@ void Menu::EventLoop() {
                 continue;
 
             case UIMSG_Cancel:
-                new OnCancel({350, 302}, {106, 42}, pBtnCancel);
+                if (engine->resources()->isMm6()) {
+                    new OnCancel({375, 305}, {64, 32}, pBtnCancel);
+                } else {
+                    new OnCancel({350, 302}, {106, 42}, pBtnCancel);
+                }
                 continue;
 
             case UIMSG_SaveLoadBtn:
-                new OnSaveLoad({241, 302}, {106, 42}, pBtnLoadSlot);
+                if (engine->resources()->isMm6()) {
+                    new OnSaveLoad({275, 305}, {64, 32}, pBtnLoadSlot);
+                } else {
+                    new OnSaveLoad({241, 302}, {106, 42}, pBtnLoadSlot);
+                }
                 continue;
             case UIMSG_SelectLoadSlot:
                 saveLoadMenu()->slotClicked(param, param2);

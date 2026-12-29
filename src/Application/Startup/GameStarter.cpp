@@ -14,6 +14,8 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
+#include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Graphics/Renderer/RendererFactory.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -413,6 +415,29 @@ void GameStarter::run() {
                 snap("05l_quick_reference");
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(3);
+                // Verify MM6 QuickSave -> mutate state -> QuickLoad round-trip.
+                Vec3f savedPos;
+                int savedGold = 0;
+                game->runGameRoutine([&] {
+                    pParty->SetGold(777);
+                    pParty->pos.x += 128.0f;
+                    savedPos = pParty->pos;
+                    savedGold = pParty->GetGold();
+                    quickSaveGame();
+                    pParty->SetGold(1);
+                    pParty->pos.x -= 500.0f;
+                });
+                game->tick(3);
+                game->runGameRoutine([&] {
+                    quickLoadGame();
+                });
+                game->tick(10);
+                game->runGameRoutine([&] {
+                    if (pParty->GetGold() != savedGold || std::abs(pParty->pos.x - savedPos.x) > 1.0f || !pMapDeltas.contains("oute3.ddm"))
+                        throw Exception("MM6 Save/Load round-trip failed: gold={} (expected {}), pos.x={} (expected {}), hasDelta={}",
+                                        pParty->GetGold(), savedGold, pParty->pos.x, savedPos.x, pMapDeltas.contains("oute3.ddm"));
+                    MM_INFO("MM6 Save/Load round-trip verified: gold={}, pos.x={}, deltas={}.", pParty->GetGold(), pParty->pos.x, pMapDeltas.size());
+                });
                 // Press Escape to open Game Menu.
                 game->pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game->tick(5);
