@@ -4025,6 +4025,8 @@ int Actor::MakeActorAIList_BLV() {
 
 //----- (004070EF) --------------------------------------------------------
 bool Detect_Between_Objects(Pid uObjID, Pid uObj2ID) {
+    bool isMm6 = engine->resources()->isMm6();
+
     // get object 1 info
     int obj1_pid = uObjID.id();
     int obj1_sector;
@@ -4036,7 +4038,7 @@ bool Detect_Between_Objects(Pid uObjID, Pid uObj2ID) {
             obj1_sector = pIndoor->GetSector(pos1);
             break;
         case OBJECT_Actor:
-            pos1 = pActors[obj1_pid].pos + Vec3f(0, 0, pActors[obj1_pid].height * 0.69999999);
+            pos1 = pActors[obj1_pid].pos + Vec3f(0, 0, isMm6 ? 50 : pActors[obj1_pid].height * 0.69999999);
             obj1_sector = pActors[obj1_pid].sectorId;
             break;
         case OBJECT_Sprite:
@@ -4058,11 +4060,11 @@ bool Detect_Between_Objects(Pid uObjID, Pid uObj2ID) {
             obj2_sector = pIndoor->GetSector(pos2);
             break;
         case OBJECT_Character:
-            pos2 = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
-            obj2_sector = pBLVRenderParams->uPartyEyeSectorID;
+            pos2 = pParty->pos + Vec3f(0, 0, isMm6 ? 50 : pParty->eyeLevel);
+            obj2_sector = isMm6 ? pIndoor->GetSector(pos2) : pBLVRenderParams->uPartyEyeSectorID;
             break;
         case OBJECT_Actor:
-            pos2 = pActors[obj2_pid].pos + Vec3f(0, 0, pActors[obj2_pid].height * 0.69999999);
+            pos2 = pActors[obj2_pid].pos + Vec3f(0, 0, isMm6 ? 50 : pActors[obj2_pid].height * 0.69999999);
             obj2_sector = pActors[obj2_pid].sectorId;
             break;
         case OBJECT_Sprite:

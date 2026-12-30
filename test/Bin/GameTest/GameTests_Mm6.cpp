@@ -3652,3 +3652,19 @@ MM6_TEST(HardMapsHaveWeakMonstersToo) {
     };
     EXPECT_GT(std::ranges::count_if(pActors, isWeakest) * 5, std::ssize(pActors));
 }
+
+MM6_TEST(MonstersLookAlongTheGround) {
+    // Some monsters of Goblinwatch noticed the party from places where they should not see it.
+    goToMap(game, "d01.blv");
+    for (Actor &actor : pActors | std::views::drop(1))
+        actor.aiState = Removed;
+    Actor &monster = pActors[0];
+    monster.attributes &= ~(ACTOR_ACTIVE | ACTOR_NEARBY);
+    monster.pos = Vec3f(-14435, 7881, -868);
+    monster.sectorId = pIndoor->GetSector(monster.pos + Vec3f(0, 0, 50));
+    pParty->pos = Vec3f(-17723, 6747, -968);
+    pParty->uFallStartZ = pParty->pos.z;
+    pBLVRenderParams->uPartySectorID = pBLVRenderParams->uPartyEyeSectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, 160));
+    game.tick(5);
+    EXPECT_FALSE(monster.ActorNearby());
+}
