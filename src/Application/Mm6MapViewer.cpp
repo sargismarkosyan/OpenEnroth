@@ -154,6 +154,7 @@ void Mm6MapViewer::changeMap() {
     }
 
     saveCurrentMapDelta();
+    pGameLoadingUI_ProgressBar->keepScreenMm6();
     pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
     MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
     _mapName = pMapTable->pInfos[destination.map()].fileName;

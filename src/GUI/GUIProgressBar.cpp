@@ -16,6 +16,8 @@
 
 #include "GUI/GUIWindow.h"
 
+#include "Media/MediaPlayer.h"
+
 #include "Utility/IndexedArray.h"
 
 static constexpr IndexedArray<const char *, PartyAlignment_Good, PartyAlignment_Evil> ProgressBarResourceByAlignment = {
@@ -79,7 +81,21 @@ void GUIProgressBar::Progress() {
 void GUIProgressBar::Release() {
     assets->evict(std::move(loading_bg));
 
+    if (uType != TYPE_None) // Initialize() ends up here too, with a screen that was just kept.
+        _mm6Screen = nullptr;
     uType = TYPE_None;
+}
+
+void GUIProgressBar::keepScreenMm6() {
+    if (_mm6Screen)
+        return;
+
+    pMediaPlayer->HouseMovieLoop();
+    engine->drawWorld();
+    render->BeginScene2D();
+    GUI_UpdateWindows();
+    render->flushAndScale();
+    _mm6Screen = GraphicsImage::Create(render->MakeFullScreenshot());
 }
 
 void GUIProgressBar::drawMm6() {
@@ -108,9 +124,11 @@ void GUIProgressBar::Draw() {
             pParty->updateCharactersAndHirelingsEmotions();
         }
 
+        if (_mm6Screen)
+            render->DrawImage(_mm6Screen, Recti({0, 0}, render->GetRenderDimensions()));
         render->DrawQuad2D(progressbar_dungeon, {80, 122});
         if (engine->resources()->isMm6()) {
-            drawSprite2D(pSpriteFrameTable->FastFindSprite("newglas1"), 16_ticks * uProgressCurrent, {138, 171});
+            drawSprite2D(pSpriteFrameTable->FastFindSprite("newglas1"), 16_ticks * uProgressCurrent, {138, 190});
         } else {
             render->DrawQuad2D(pIconsFrameTable->animationFrame(turnHourIconId, 0_ticks), {100, 146});
         }

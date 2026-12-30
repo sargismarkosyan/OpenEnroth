@@ -23,6 +23,12 @@ class GUIProgressBar {
 
     bool IsActive();
 
+    /**
+     * Draws the current screen of MM6 once more and keeps it as the background of the next loading box. Does nothing
+     * if a screen is already kept.
+     */
+    void keepScreenMm6();
+
     int percent() const {
         return 100 * uProgressCurrent / uProgressMax;
     }
@@ -43,6 +49,7 @@ class GUIProgressBar {
     std::shared_ptr<GraphicsImage> progressbar_dungeon; // struct Texture_MM7 pBardata;
     std::shared_ptr<GraphicsImage> progressbar_loading; // struct Texture_MM7 pLoadingProgress;
     std::shared_ptr<GraphicsImage> loading_bg;
+    std::shared_ptr<GraphicsImage> _mm6Screen;
     std::array<std::shared_ptr<GraphicsImage>, 5> _mm6Pictures; // Two of the sorceress, two of the demon, fireball.
     int turnHourIconId = 0;
 };

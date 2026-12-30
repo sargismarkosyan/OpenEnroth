@@ -26,6 +26,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIProgressBar.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIDialogue.h"
@@ -278,6 +279,8 @@ void travelByFoot() {
         DialogueEnding();
         current_screen_type = SCREEN_GAME;
     } else {
+        if (engine->resources()->isMm6())
+            pGameLoadingUI_ProgressBar->keepScreenMm6();
         DialogueEnding();
         pAudioPlayer->stopSounds();
         gameTimer->setPaused(true);
@@ -319,6 +322,8 @@ void enterOrLeave(MapDestination destination, EvtContinuation continuation) {
     //    uCurrentHouse_Animation,
     //    HouseSound_NotEnoughMoney);
 
+    if (engine->resources()->isMm6() && destination.map() != MAP_INVALID)
+        pGameLoadingUI_ProgressBar->keepScreenMm6(); // With the question, before the autosave draws over it.
     if (pMovie_Track)
         pMediaPlayer->Unload();
     DialogueEnding();
