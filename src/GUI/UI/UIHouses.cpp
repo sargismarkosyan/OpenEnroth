@@ -1133,9 +1133,37 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
     }
 }
 
+/**
+ * Draws the members of the Council of MM6 over the video, each with their vote.
+ */
+static void drawCouncilMm6() {
+    struct Councillor {
+        AwardId award; // For the quest that wins the vote.
+        std::string_view picture;
+        Pointi position;
+    };
+    static constexpr std::array<Councillor, 5> councillors = {{
+        {static_cast<AwardId>(4), "npc539", {9, 176}},
+        {static_cast<AwardId>(6), "npc540", {98, 184}},
+        {static_cast<AwardId>(5), "npc541", {164, 177}},
+        {static_cast<AwardId>(7), "npc542", {225, 183}},
+        {static_cast<AwardId>(3), "npc543", {300, 168}}
+    }};
+
+    for (const auto &[award, picture, position] : councillors) {
+        bool isWon = std::ranges::any_of(pParty->pCharacters, [&](const Character &character) { return bool(character._achievedAwardsBits[award]); });
+        render->DrawQuad2D(assets->getIcon(fmt::format("{}{}", picture, isWon ? "u" : "d")), position);
+    }
+    if (!pParty->_questBits[QBIT_MM6_TRAITOR_EXPOSED])
+        render->DrawQuad2D(assets->getIcon("npc544d"), {373, 183});
+}
+
 void GUIWindow_House::drawMm6House() {
     if (current_screen_type == SCREEN_SHOP_INVENTORY)
         return;
+
+    if (houseId() == HOUSE_COUNCIL_MM6 && sceneNextHouseMm6 == HOUSE_INVALID && pMediaPlayer->IsMoviePlaying())
+        drawCouncilMm6();
 
     render->DrawQuad2D(_dialogueBackground, {481, 0});
 
