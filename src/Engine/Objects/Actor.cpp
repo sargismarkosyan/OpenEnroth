@@ -1,6 +1,8 @@
 #include "Engine/Objects/Actor.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <deque>
 #include <string>
 #include <utility>
@@ -2509,6 +2511,19 @@ void Actor::updateBuffs(Time now) {
             buff.Reset();
 }
 
+/**
+ * MM6's estimate of a distance, at most 9% off the real one.
+ *
+ * @param from                          First point.
+ * @param to                            Second point.
+ * @return                              Estimated distance between the points.
+ */
+static int roughDistance(const Vec3f &from, const Vec3f &to) {
+    std::array<int, 3> sides = {std::abs(int(to.x - from.x)), std::abs(int(to.y - from.y)), std::abs(int(to.z - from.z))};
+    std::ranges::sort(sides);
+    return sides[2] + sides[1] * 11 / 32 + sides[0] / 4;
+}
+
 //----- (00401A91) --------------------------------------------------------
 void Actor::UpdateActorAI() {
     double v42;
@@ -2639,7 +2654,8 @@ void Actor::UpdateActorAI() {
         pDir = &targetDirection;
         AIState uAIState = pActor->aiState;
 
-        bool isInMeleeRange = pDir->uDistance - pActor->radius <= radiusMultiplier * meleeRange;
+        float distance = target_pid_type == OBJECT_Character ? roughDistance(pActor->pos, pParty->pos) : pDir->uDistance;
+        bool isInMeleeRange = distance - pActor->radius <= radiusMultiplier * meleeRange;
         bool isIdleOrMoving = uAIState == Pursuing || uAIState == Standing || uAIState == Tethered || uAIState == Fidgeting;
         bool isHurtShooter = uAIState == InPain && pActor->monsterInfo.attack1MissileType != MONSTER_PROJECTILE_NONE;
         bool canActNow = engine->resources()->isMm6() && pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY &&
@@ -2729,7 +2745,7 @@ void Actor::UpdateActorAI() {
                 }
             }
 
-            v81 = distanceToTarget - pActor->radius;
+            v81 = (isMm6 && target_pid_type == OBJECT_Character ? int((pParty->pos - pActor->pos).length()) : distanceToTarget) - pActor->radius;
             if (target_pid_type == OBJECT_Actor)
                 v81 -= pActors[target_pid.id()].radius;
             if (v81 < 0)

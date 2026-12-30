@@ -2284,6 +2284,38 @@ MM6_TEST(MonstersAttackOnceRecovered) {
     EXPECT_EQ(attacks, 6); // One every 1.7 seconds.
 }
 
+MM6_TEST(MonstersReachLessFarDiagonally) {
+    // Monsters at the edge of their reach attacked equally often from all sides, MM6 measures some directions longer.
+    prepareDrinker();
+    auto position = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.monsterInfo.aiType == MONSTER_AI_WIMP && pMonsterStats->infos[actor.monsterId].hostilityType == HOSTILITY_LONG;
+    });
+    ASSERT_NE(position, pActors.end());
+    Actor &goblin = *position;
+    for (Actor &actor : pActors)
+        if (&actor != &goblin)
+            actor.aiState = Removed;
+
+    std::vector<int> attacks;
+    for (Vec3f direction : {Vec3f(1, 0, 0), Vec3f(0.88f, 0.475f, 0)}) {
+        goblin.monsterInfo.hostilityType = HOSTILITY_LONG;
+        goblin.attributes = ActorAttributes(ACTOR_HOSTILE) | ACTOR_ACTIVE | ACTOR_NEARBY;
+        goblin.aiState = Standing;
+        int count = 0;
+        AIState oldState = Standing;
+        for (int i = 0; i < 200; i++) {
+            goblin.pos = pParty->pos + direction * (goblin.radius + 295);
+            for (Character &character : pParty->pCharacters)
+                character.health = character.GetMaxHealth();
+            game.tick();
+            count += goblin.aiState == AttackingMelee && oldState != AttackingMelee;
+            oldState = goblin.aiState;
+        }
+        attacks.push_back(count);
+    }
+    EXPECT_EQ(attacks, std::vector({12, 7}));
+}
+
 MM6_TEST(StandingPartyRecovers) {
     // With "always run" on the party recovered at half speed even when it stood still, and so attacked half as often.
     engine->config->settings.AlwaysRun.setValue(true);
