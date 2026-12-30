@@ -1470,7 +1470,7 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
             case PARTY_Jump:
                 if ((!isAboveGround || pParty->pos.z <= floorZ + 6 && pParty->velocity.z <= 0) && pParty->jump_strength) {
                     isAboveGround = true;
-                    pParty->velocity.z += pParty->jump_strength * 96;
+                    pParty->velocity.z += pParty->jumpSpeed();
                 }
                 break;
             default:
@@ -1478,7 +1478,7 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
         }
     }
 
-    pParty->velocity.z += -2.0f * gameTimer->dt().ticks() * GetGravityStrength();
+    pParty->velocity.z -= gameTimer->dt().ticks() * pParty->gravity();
 
     if (isAboveGround) {
         if (pParty->velocity.z < -500 && !bFeatherFall && pParty->pos.z - floorZ > 1000) {

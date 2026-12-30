@@ -1018,6 +1018,7 @@ void ODM_ProcessPartyActions() {
     }
 
     bool partyCloseToGround = pParty->pos.z - currentGroundLevel <= 32;
+    bool closeEnoughToJump = engine->resources()->isMm6() ? pParty->pos.z - currentGroundLevel <= 1 : partyCloseToGround;
 
     // check if we should be flying
     if (!engine->IsUnderwater() && !pParty->FlyActive()) {
@@ -1251,12 +1252,12 @@ void ODM_ProcessPartyActions() {
             case PARTY_Jump:
                 if ((!partyAtHighSlope || floorFaceId != -1) &&
                     // to avoid jump hesitancy when moving downhill
-                    (!partyNotTouchingFloor || (partyCloseToGround && partyInputSpeed.z <= 0)) &&
+                    (!partyNotTouchingFloor || (closeEnoughToJump && partyInputSpeed.z <= 0)) &&
                     pParty->jump_strength &&
                     !(partyIsOnWater && partyNotOnModel && !waterWalkActive) &&
                     !(pParty->uFlags & PARTY_FLAG_BURNING)) {
                     partyNotTouchingFloor = true;
-                    partyInputSpeed.z += pParty->jump_strength * 96.0f;
+                    partyInputSpeed.z += pParty->jumpSpeed();
                     // boost party upwards slightly so we dont "land" straight away
                     pParty->pos.z += 1;
                 }
@@ -1331,7 +1332,7 @@ void ODM_ProcessPartyActions() {
     //------------------------------------------
 
     if (partyNotTouchingFloor && !pParty->bFlying) { // add gravity
-        partyInputSpeed.z += -2.0f * gameTimer->dt().ticks() * GetGravityStrength();
+        partyInputSpeed.z -= gameTimer->dt().ticks() * pParty->gravity();
     } else if (!partyNotTouchingFloor) {
         if (floorFaceId == -1) {
             // rolling down the hill

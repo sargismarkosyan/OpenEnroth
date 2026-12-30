@@ -2193,3 +2193,19 @@ MM6_TEST(QuickLoadAfterMainMenuLoad) {
     EXPECT_EQ(GetCurrentMenuID(), MENU_NONE);
     EXPECT_EQ(pParty->GetGold(), 200);
 }
+
+MM6_TEST(JumpHeight) {
+    // Jumps were as high and short as in MM7, and holding the key jumped again before the party landed.
+    float ground = pParty->pos.z;
+    float highest = ground;
+    int landings = 0;
+    game.pressKey(PlatformKey::KEY_X);
+    for (int i = 0; i < 40; i++) {
+        game.tick();
+        highest = std::max(highest, pParty->pos.z);
+        landings += pParty->pos.z == ground;
+    }
+    game.releaseKey(PlatformKey::KEY_X);
+    EXPECT_NEAR(highest - ground, 48, 4); // With 100 ms per frame, 61 with short ones.
+    EXPECT_GE(landings, 3);
+}

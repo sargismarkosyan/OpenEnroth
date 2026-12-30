@@ -795,6 +795,14 @@ void Party::restAndHeal() {
     pParty->days_played_without_rest = 0;
 }
 
+int Party::jumpSpeed() const {
+    return jump_strength * (engine->resources()->isMm6() ? 56 : 96); // GrayFace's patch lowers MM6's 64.
+}
+
+int Party::gravity() const {
+    return GetGravityStrength() * (engine->resources()->isMm6() ? 1 : 2);
+}
+
 void Rest(Duration restTime) {
     if (restTime > Duration::fromHours(4))
         Actor::InitializeActors();

@@ -213,6 +213,16 @@ struct Party {
         return uFlags & PARTY_FLAG_AIRBORNE;
     }
 
+    /**
+     * @return                          Upward speed a jump starts with, in units per real time second.
+     */
+    int jumpSpeed() const;
+
+    /**
+     * @return                          Vertical speed the party loses in the air per real time tick.
+     */
+    int gravity() const;
+
     inline void setAirborne(bool new_state) {
         if (new_state) {
             uFlags |= PARTY_FLAG_AIRBORNE;
