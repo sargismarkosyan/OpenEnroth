@@ -2270,6 +2270,15 @@ void Actor::UpdateAnimation() {
             pSpriteFrameTable->InitializeSprite(spriteIds[ANIM_Dead]);
             if (pSpriteFrameTable->pSpriteSFrames[spriteIds[ANIM_Dead]].sprites[0] == nullptr) {
                 aiState = Removed;
+                if (engine->resources()->isMm6() && carriedItemId != ITEM_NULL) { // Devils and elementals leave no body, only the item.
+                    SpriteObject drop;
+                    drop.containing_item.itemId = std::exchange(carriedItemId, ITEM_NULL);
+                    drop.spriteId = pItemTable->items[drop.containing_item.itemId].spriteId;
+                    drop.uObjectDescID = pObjectTable->ObjectIDByItemID(drop.spriteId);
+                    drop.vPosition = pos;
+                    drop.uSectorID = pIndoor->GetSector(pos);
+                    drop.Create(0, 0, 0, 0);
+                }
             } else {
                 currentActionAnimation = ANIM_Dead;
             }

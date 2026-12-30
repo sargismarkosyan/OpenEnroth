@@ -2791,3 +2791,20 @@ MM6_TEST(ScriptedFireballsAreHarmless) {
     EXPECT_TRUE(hit);
     EXPECT_EQ(pParty->pCharacters[0].health, health);
 }
+
+MM6_TEST(DevilLeavesThePlans) {
+    // Devils leave no body, and the Devil of Baa took the plans for the main quest with it.
+    goToMap(game, "zdwj02.blv");
+    pActors.resize(1);
+    EXPECT_EQ(pActors[0].carriedItemId, ITEM_MM6_DEVIL_PLANS);
+    pParty->pos = pActors[0].pos + Vec3f(300, 0, 0);
+    pParty->_viewYaw = 1024;
+    pParty->_viewPitch = -120;
+    game.runGameRoutine([] { Actor::Die(0); });
+    game.tick(40); // The body disappears once the devil has fallen, and its last shots hit.
+    EXPECT_EQ(pActors[0].aiState, Removed);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(2);
+    EXPECT_TRUE(pParty->hasItem(ITEM_MM6_DEVIL_PLANS));
+    EXPECT_TRUE(pParty->_questBits[QBIT_MM6_FOUND_DEVIL_PLANS]);
+}
