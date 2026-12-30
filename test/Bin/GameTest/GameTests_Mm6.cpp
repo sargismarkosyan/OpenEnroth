@@ -2526,3 +2526,111 @@ MM6_TEST(FloorsEndAtTheirEdges) {
     game.tick(3);
     EXPECT_LT(pParty->pos.z, -1530);
 }
+
+MM6_TEST(MonstersStayOnBridges) {
+    // Monsters that a hit pushed fell off the bridge of the Supreme Temple.
+    goToMap(game, "t6.blv");
+    Actor &monster = pActors[0];
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    monster.aiState = InPain;
+    monster.currentActionAnimation = ANIM_GotHit;
+    monster.currentActionLength = 256_ticks;
+    monster.currentActionTime = 0_ticks;
+    monster.monsterInfo.flying = false;
+    monster.pos = Vec3f(400, 200, 2065);
+    monster.sectorId = pIndoor->GetSector(monster.pos);
+    monster.velocity = Vec3f(700, -700, 0);
+    game.tick(15);
+    EXPECT_GT(monster.pos.z, 2060);
+}
+
+// Picks a topic in the conversation that a map event has started.
+static void tell(EngineController &game, int npc, int topic) {
+    SCOPED_TRACE(fmt::format("person {} topic {}", npc, topic));
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    const NPCData &person = pNPCStats->pNPCData[npc];
+    std::array<unsigned, 6> ids = {person.dialogue_1_evt_id, person.dialogue_2_evt_id, person.dialogue_3_evt_id,
+                              person.dialogue_4_evt_id, person.dialogue_5_evt_id, person.dialogue_6_evt_id};
+    auto line = std::ranges::find(ids, static_cast<unsigned>(topic));
+    ASSERT_NE(line, ids.end());
+    DialogueId option = static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + (line - ids.begin()));
+    game.runGameRoutine([&] { static_cast<GUIWindow_Mm6Dialogue *>(pDialogueWindow.get())->selectOption(option); });
+    game.tick(2);
+    EXPECT_FALSE(current_npc_text.empty());
+}
+
+MM6_TEST(LordOfFire) {
+    // The Lord of Fire wants two crystals from the chests of his hall put into the doors, and pays for it.
+    prepareDrinker();
+    goToMap(game, "d04.blv");
+    drink(game, 52);
+    game.tick(3);
+    tell(game, 298, 357);
+    leaveHouse(game);
+
+    for (auto [chest, door] : {std::pair(41, 10), std::pair(44, 20)}) {
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(71)]);
+        take(game, "d04.blv", chest, 482);
+        drink(game, door);
+        game.tick(1);
+    }
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(71)]);
+
+    uint64_t experience = pParty->pCharacters[0].experience;
+    drink(game, 52);
+    game.tick(3);
+    tell(game, 298, 360);
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(57));
+    EXPECT_EQ(pParty->pCharacters[0].experience, experience + 10000);
+}
+
+MM6_TEST(GhostOfBalthasar) {
+    // The ghost in the Lair of the Wolf wants the pearl of the werewolf leader.
+    prepareDrinker();
+    goToMap(game, "d17.blv");
+    drink(game, 90);
+    game.tick(3);
+    for (int topic : {338, 339, 340, 341}) // Has nothing to give yet.
+        tell(game, 295, topic);
+    leaveHouse(game);
+    EXPECT_FALSE(everyoneHas(51));
+
+    loot(game, "d17.blv", "Werewolf Leader");
+    pParty->placeHeldItemInInventoryOrDrop();
+    ASSERT_TRUE(pParty->hasItem(static_cast<ItemId>(458)));
+    uint64_t experience = pParty->pCharacters[0].experience;
+    drink(game, 90);
+    game.tick(3);
+    tell(game, 295, 341);
+    leaveHouse(game);
+    EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(458)));
+    EXPECT_TRUE(everyoneHas(51));
+    EXPECT_EQ(pParty->pCharacters[0].experience, experience + 5000);
+}
+
+MM6_TEST(Statuettes) {
+    // Five statuettes from a chest in Blackshire belong on pedestals all over Enroth, and make Twillen young again.
+    prepareDrinker();
+    ask(game, 253, 87, {351});
+    leaveHouse(game);
+    take(game, "outb2.odm", 73, 450);
+    for (int item : {451, 452, 453, 454})
+        EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(item))) << item;
+
+    for (auto [map, event, item] : {std::tuple("outa1.odm", 103, 450), std::tuple("outb1.odm", 150, 451), std::tuple("outb3.odm", 105, 453),
+                                    std::tuple("outc3.odm", 221, 452), std::tuple("outd2.odm", 221, 454)}) {
+        goToMap(game, map);
+        for (int i = 0; i < 4; i++) // The one who carries the statuette has to put it down.
+            if (pParty->pCharacters[i].inventory.find(static_cast<ItemId>(item)))
+                pParty->setActiveCharacterIndex(i);
+        drink(game, event);
+        game.tick(1);
+    }
+    uint64_t experience = pParty->pCharacters[0].experience;
+    ask(game, 253, 41, {354});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(56));
+    EXPECT_EQ(pParty->pCharacters[0].experience, experience + 75000);
+}

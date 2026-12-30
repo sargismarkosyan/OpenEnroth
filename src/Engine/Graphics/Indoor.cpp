@@ -871,15 +871,18 @@ void BLV_UpdateActors() {
                 actor.aiState = Removed;
         }
 
+        bool canFallDeep = !engine->resources()->isMm6() || actor.monsterInfo.flying;
+        float minFloorZ = canFallDeep ? -30000 : floorZ - 500;
+
         Vec3f oldPos = actor.pos;
         Vec3f savedSpeed = actor.velocity;
 
         actor.velocity.z = 0;
-        ProcessActorCollisionsBLV(actor, isAboveGround, isFlying);
+        ProcessActorCollisionsBLV(actor, isAboveGround, isFlying, minFloorZ);
 
         if (actor.pos.z <= oldPos.z) {
             actor.velocity = Vec3f(0, 0, savedSpeed.z);
-            ProcessActorCollisionsBLV(actor, isAboveGround, isFlying);
+            ProcessActorCollisionsBLV(actor, isAboveGround, isFlying, minFloorZ);
         }
 
         // update actor direction based on movement - better navigation if hit obstacle

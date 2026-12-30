@@ -117,8 +117,9 @@ void CollideWithParty(bool jagged_top);
  * @param actor                     Actor to move.
  * @param isAboveGround             Whether the actor is currently above ground (stands on air, basically).
  * @param isFlying                  Whether the actor is a flying creature that can fly (e.g. not paralyzed).
+ * @param minFloorZ                 The actor doesn't move to places where the floor is at this height or lower.
  */
-void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying);
+void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying, float minFloorZ);
 
 void ProcessActorCollisionsODM(Actor &actor, bool isFlying);
 

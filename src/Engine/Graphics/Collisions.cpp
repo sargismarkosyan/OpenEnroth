@@ -598,7 +598,7 @@ void CollideWithParty(bool jagged_top) {
     CollideWithCylinder(pParty->pos, 2 * pParty->radius, pParty->height, Pid::character(0), jagged_top);
 }
 
-void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) {
+void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying, float minFloorZ) {
     collision_state.total_move_distance = 0;
     collision_state.radius_lo = actor.radius;
     collision_state.radius_hi = actor.radius;
@@ -636,7 +636,7 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
         int newFaceID = -1;
         float newFloorZ = GetIndoorFloorZ(adjusted_pos, &collision_state.uSectorID, &newFaceID);
 
-        if (newFloorZ == -30000 || newFloorZ - actor.pos.z > 128)
+        if (newFloorZ <= minFloorZ || newFloorZ - actor.pos.z > 128)
             break; // New pos is out of bounds, running more iterations won't help.
 
         if (pIndoor->faces[newFaceID].attributes & FACE_INDOOR_SKY) {
