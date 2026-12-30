@@ -2808,3 +2808,9 @@ MM6_TEST(DevilLeavesThePlans) {
     EXPECT_TRUE(pParty->hasItem(ITEM_MM6_DEVIL_PLANS));
     EXPECT_TRUE(pParty->_questBits[QBIT_MM6_FOUND_DEVIL_PLANS]);
 }
+
+MM6_TEST(DragonsLairStarts) {
+    // Dragon's Lair has no start point, and starting the game right in it failed.
+    goToMap(game, "zddb01.blv");
+    EXPECT_NE(pParty->floor_face_id, -1);
+}

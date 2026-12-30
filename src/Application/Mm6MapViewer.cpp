@@ -224,6 +224,8 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
         engine->_currentLoadedMapId = MAP_INVALID; // MM6 maps have the ids of other maps in MM7, which has special cases for some.
         if (!placement)
             placement = placementForStartPoint(MAP_START_POINT_PARTY);
+        if (!placement && _mapName == "zddb01")
+            placement = PartyPlacement(Vec3f(-622, 239, 1), 128, 0, 0); // This map has no start point, its entrance in outc3 leads here.
         if (!placement && indoor)
             throw Exception("Map '{}' has no place for the party to start at", _mapName);
         if (placement)
