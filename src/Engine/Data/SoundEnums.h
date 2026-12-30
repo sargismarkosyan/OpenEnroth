@@ -130,6 +130,8 @@ enum class SoundId {
     SOUND_MM6_QUEEN_KILLED = 997,
     SOUND_MM6_DEATH = 998,
     SOUND_MM6_STORY = 999, // The narrator on the new game screen.
+    SOUND_MM6_FEMALE_YELL = 2010,
+    SOUND_MM6_MALE_YELL = 2011,
     SOUND_MM6_VOICE_VOLUME = 5044,
     SOUND_hf445a = 5788,
     SOUND_Haste = 10040,

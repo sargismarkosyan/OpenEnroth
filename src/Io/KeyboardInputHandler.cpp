@@ -17,6 +17,8 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UIStatusBar.h"
 
+#include "Media/Audio/AudioPlayer.h"
+
 #include "InputEnumFunctions.h"
 #include "Mouse.h"
 
@@ -246,6 +248,10 @@ void Io::KeyboardInputHandler::ProcessGameplayAction(InputAction action) {
         if (current_screen_type == SCREEN_GAME && pParty->hasActiveCharacter()) {
             pParty->yell();
             pParty->activeCharacter().playReaction(SPEECH_YELL);
+            if (engine->resources()->isMm6()) {
+                pAudioPlayer->playSound(pParty->activeCharacter().uSex == SEX_FEMALE ? SOUND_MM6_FEMALE_YELL : SOUND_MM6_MALE_YELL,
+                                        SOUND_MODE_PID, Pid::character(pParty->activeCharacterIndex()));
+            }
         }
         break;
 

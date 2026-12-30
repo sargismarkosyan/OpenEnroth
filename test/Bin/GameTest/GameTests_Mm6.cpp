@@ -3384,3 +3384,27 @@ GAME_TEST(Mm6, ArrowsThatHitAreHeard) {
     EXPECT_GT(healthTape.size(), 1);
     EXPECT_CONTAINS(soundsTape.flatten(), SOUND_MM6_ARROW_HIT);
 }
+
+GAME_TEST(Mm6, YellingIsHeard) {
+    // Characters yelled without a sound.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    game.startNewGame();
+    goToPeacefulMap(game, "oute3.odm");
+    pParty->pCharacters[0].uSex = SEX_MALE;
+    pParty->pCharacters[1].uSex = SEX_FEMALE;
+    game.tick(1);
+    test.startTaping();
+    auto yell = [&] {
+        game.pressKey(PlatformKey::KEY_Y);
+        game.tick(1);
+        game.releaseKey(PlatformKey::KEY_Y);
+        game.tick(1);
+    };
+    yell();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick(1);
+    yell();
+    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_MM6_MALE_YELL, SOUND_MM6_FEMALE_YELL));
+}
