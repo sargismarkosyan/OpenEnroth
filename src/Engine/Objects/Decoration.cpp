@@ -2,11 +2,17 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <array>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/DecorationTable.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -16,8 +22,52 @@ std::vector<int> decorationsWithSound;
 //----- (004583B0) --------------------------------------------------------
 LevelDecoration::LevelDecoration() { memset(this, 0, sizeof(*this)); }
 
+/**
+ * @param decoration                    Decoration of MM6, an index in MM6's `ddeclist.bin`.
+ * @return                              Global event that the decoration starts with, relative to `globalEventBase`, or
+ *                                      0 if there is nothing to do with it.
+ */
+static int randomGlobalEventMm6(DecorationId decoration) {
+    int roll = grng->random(100);
+    switch (std::to_underlying(decoration)) {
+        case 118: case 119: case 120: case 121: // Crystals.
+            return roll < 50 ? 47 : 48 + grng->random(10);
+        case 146: // Trash heap.
+            return roll < 20 ? 37 : 36;
+        case 154: // Bag.
+            return roll < 40 ? 31 : roll < 70 ? 32 : roll < 90 ? 33 : 34;
+        case 155: // Bucket.
+            return roll < 25 ? 43 : roll < 50 ? 44 : roll < 75 ? 45 : 46;
+        case 158: // Sack.
+            return roll < 50 ? 29 : 30;
+        case 162: // Bag of gold.
+            return 35;
+        case 163: case 164: // Barrel and keg.
+            return roll < 30 ? 10 : roll < 90 ? 11 + (roll - 30) / 10 : 17;
+        case 166: // Skull pile.
+            return roll < 40 ? 39 : roll < 70 ? 40 : roll < 90 ? 41 : 42;
+        case 167: // Cooking fire.
+            return roll < 80 ? 25 : roll < 90 ? 26 : roll < 97 ? 27 : 28;
+        case 182: // Cauldron.
+            return roll < 20 ? 19 : 23;
+        default:
+            return 0;
+    }
+}
+
+int LevelDecoration::globalEventBase() {
+    return engine->resources()->isMm6() ? 400 : 380;
+}
+
+int LevelDecoration::currentGlobalEvent() const {
+    return globalEventBase() + engine->_persistentVariables.decorVars[eventVarId];
+}
+
 //----- (00450929) --------------------------------------------------------
 int LevelDecoration::GetGlobalEvent() {
+    if (engine->resources()->isMm6())
+        return randomGlobalEventMm6(uDecorationDescID);
+
     switch (uDecorationDescID) {
         case DECORATION_NULL:
         case DECORATION_PENDING_1:
@@ -331,6 +381,11 @@ bool LevelDecoration::IsObeliskChestActive() {
 
 //----- (0044C2F4) --------------------------------------------------------
 bool LevelDecoration::IsInteractive() {
+    if (engine->resources()->isMm6()) {
+        static constexpr std::array<int, 14> interactiveMm6 = {118, 119, 120, 121, 146, 154, 155, 158, 162, 163, 164, 166, 167, 182};
+        return std::ranges::contains(interactiveMm6, std::to_underlying(uDecorationDescID));
+    }
+
     switch (uDecorationDescID) {
     case DECORATION_TRASH_HEAP_4:  // trash pile
     case DECORATION_CAMPFIRE_5:    // campfire
@@ -375,5 +430,28 @@ void RespawnGlobalDecorations() {
                 }
             }
         }
+    }
+}
+
+void prepareDecorations() {
+    decorationsWithSound.clear();
+    int decorEventIdx = 0;
+    for (int i = 0; i < pLevelDecorations.size(); i++) {
+        LevelDecoration &decoration = pLevelDecorations[i];
+        if (pDecorationTable->decoration(decoration.uDecorationDescID)->uSoundID != SOUND_Invalid)
+            decorationsWithSound.push_back(i);
+
+        if (decoration.uEventID || !decoration.IsInteractive() || decorEventIdx >= 124)
+            continue;
+        decoration.eventVarId = decorEventIdx;
+        if (!engine->_persistentVariables.decorVars[decorEventIdx++])
+            decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;
+    }
+}
+
+void playDecorationSounds() {
+    for (int index : decorationsWithSound) {
+        const DecorationData *data = pDecorationTable->decoration(pLevelDecorations[index].uDecorationDescID);
+        pAudioPlayer->playSound(data->uSoundID, SOUND_MODE_PID, Pid(OBJECT_Decoration, index));
     }
 }

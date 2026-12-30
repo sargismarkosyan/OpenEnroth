@@ -12,6 +12,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/Interaction.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
@@ -278,24 +279,20 @@ static std::optional<LstrId> reachWithTelekinesis(const SpellCastMm6 &cast) {
     int id = cast.info->targetPid.id();
     int event = 0;
     switch (cast.info->targetPid.type()) {
-        case OBJECT_Sprite: {
-            Item &item = pSpriteObjects[id].containing_item;
-            if (item.isGold()) {
-                pParty->partyFindsGold(item.goldAmount, GOLD_RECEIVE_SHARE);
-            } else {
-                engine->_statusBar->setEvent(LSTR_YOU_FOUND_AN_ITEM_S, pItemTable->items[item.itemId].unidentifiedName);
-                if (!pParty->addItemToParty(&item))
-                    pParty->setHoldingItem(item);
-            }
-            SpriteObject::Remove(id);
+        case OBJECT_Sprite:
+            pParty->placeHeldItemInInventoryOrDrop();
+            ItemInteraction(id);
             return std::nullopt;
-        }
         case OBJECT_Actor:
             pActors[id].LootActor();
             return std::nullopt;
         case OBJECT_Decoration:
-            event = pLevelDecorations[id].uEventID;
-            break;
+            if (!pLevelDecorations[id].uEventID && !pLevelDecorations[id].IsInteractive())
+                return LSTR_SPELL_FAILED;
+            OpenedTelekinesis = true;
+            DecorationInteraction(id, cast.info->targetPid);
+            OpenedTelekinesis = false;
+            return std::nullopt;
         case OBJECT_Face:
             event = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[id].eventId : pOutdoor->face(cast.info->targetPid).eventId;
             break;
@@ -307,6 +304,7 @@ static std::optional<LstrId> reachWithTelekinesis(const SpellCastMm6 &cast) {
 
     OpenedTelekinesis = true;
     runEvent(EvtContext(EVT_SOURCE_MAP, event, cast.info->targetPid));
+    OpenedTelekinesis = false;
     return std::nullopt;
 }
 

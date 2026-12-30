@@ -35,6 +35,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/ItemUseMm6.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -1689,4 +1690,159 @@ MM6_TEST(StaticChargeCost) {
     prepareDrinker();
     castAtLevel10(game, SPELL_MM6_STATIC_CHARGE, MASTERY_EXPERT);
     EXPECT_EQ(pParty->pCharacters[0].mana, 198);
+}
+
+static int standAtBarrel(EngineController &game, float distance) {
+    // Puts the party in front of a barrel in New Sorpigal, with the mouse over it, and returns its index.
+    goToMap(game, "oute3.odm");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    for (int i = 0; i < pLevelDecorations.size(); i++) {
+        if (std::to_underlying(pLevelDecorations[i].uDecorationDescID) != 163)
+            continue;
+        for (int yaw = 0; yaw < 2048; yaw += 256) {
+            pParty->pos = pLevelDecorations[i].vPosition - Vec3f(distance * std::cos(yaw * M_PI / 1024), distance * std::sin(yaw * M_PI / 1024), 0);
+            pParty->uFallStartZ = pParty->pos.z;
+            pParty->_viewYaw = yaw;
+            pParty->_viewPitch = 0;
+            try {
+                game.pointMouseAtDecoration(i);
+                return i;
+            } catch (const std::exception &) {} // Something is in the way.
+        }
+    }
+    throw std::runtime_error("No barrel can be reached");
+}
+
+MM6_TEST(BarrelsAndBags) {
+    // Barrels, bags, cooking fires and the like did nothing.
+    Character &character = prepareDrinker();
+    int barrel = standAtBarrel(game, 400);
+    uint8_t &state = engine->_persistentVariables.decorVars[pLevelDecorations[barrel].eventVarId];
+    EXPECT_GE(state, 10); // Filled when the party arrives.
+    EXPECT_LE(state, 17);
+
+    auto useAs = [&](int event) {
+        state = event - 400;
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+    };
+    int might = character._stats[ATTRIBUTE_MIGHT];
+    int fireResistance = character.sResFireBase;
+    useAs(411); // Red barrel.
+    EXPECT_EQ(character._stats[ATTRIBUTE_MIGHT], might + 1);
+    EXPECT_EQ(state, 10); // Empty barrel.
+    useAs(419); // Steaming cauldron.
+    EXPECT_EQ(character.sResFireBase, fireResistance + 1);
+    EXPECT_EQ(state, 18);
+
+    int food = pParty->GetFood();
+    useAs(430); // Flour sack.
+    EXPECT_EQ(pParty->GetFood(), food + 2);
+    EXPECT_TRUE(pLevelDecorations[barrel].uFlags & LEVEL_DECORATION_INVISIBLE);
+
+    goToMap(game, "d01.blv");
+    goToMap(game, "oute3.odm");
+    EXPECT_EQ(state, 0); // Stays used up.
+    EXPECT_TRUE(pLevelDecorations[barrel].uFlags & LEVEL_DECORATION_INVISIBLE);
+}
+
+MM6_TEST(Telekinesis) {
+    // Telekinesis did nothing to barrels.
+    Character &caster = prepareDrinker();
+    int barrel = standAtBarrel(game, 1500);
+    uint8_t &state = engine->_persistentVariables.decorVars[pLevelDecorations[barrel].eventVarId];
+    state = 11;
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(1);
+    EXPECT_EQ(state, 11); // Too far for the hands.
+
+    caster.setSkillValue(SKILL_MIND, CombinedSkillValue(10, MASTERY_MASTER));
+    caster.mana = 200;
+    game.runGameRoutine([] { pushSpellOrRangedAttack(SPELL_MM6_TELEKINESIS, 0, CombinedSkillValue::none(), ON_CAST_CastViaQuickSpell); });
+    game.tick(1);
+    game.pointMouseAtDecoration(barrel);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(3);
+    EXPECT_EQ(state, 10); // Empty barrel.
+    EXPECT_LT(caster.mana, 200);
+}
+
+MM6_TEST(TownPortal) {
+    // Novices go to the last town and only from outdoors, masters choose the town.
+    prepareDrinker();
+    goToMap(game, "oute3.odm");
+    castAtLevel10(game, SPELL_MM6_TOWN_PORTAL, MASTERY_NOVICE);
+    game.tick(3);
+    EXPECT_EQ(pParty->pos.x, -9705);
+    EXPECT_EQ(pParty->pos.y, -6858);
+
+    goToMap(game, "d01.blv");
+    castAtLevel10(game, SPELL_MM6_TOWN_PORTAL, MASTERY_NOVICE);
+    game.tick(20);
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "d01.blv");
+    castAtLevel10(game, SPELL_MM6_TOWN_PORTAL, MASTERY_EXPERT);
+    game.tick(30);
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "oute3.odm");
+
+    castAtLevel10(game, SPELL_MM6_TOWN_PORTAL, MASTERY_MASTER);
+    game.tick(3);
+    int mana = pParty->pCharacters[0].mana;
+    game.pressGuiButton("TownPortalBook_Marker3");
+    game.tick(30);
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "outc2.odm");
+    EXPECT_EQ(pParty->pos.x, 6991);
+    EXPECT_LT(pParty->pCharacters[0].mana, mana);
+}
+
+MM6_TEST(LloydsBeacon) {
+    // A beacon brings the party back to the place it was set at, from another map too.
+    prepareDrinker();
+    goToMap(game, "oute3.odm");
+    Vec3f place = pParty->pos;
+    castAtLevel10(game, SPELL_MM6_LLOYDS_BEACON, MASTERY_NOVICE);
+    game.tick(3);
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.tick(3);
+    ASSERT_TRUE(pParty->pCharacters[0].vBeacons[0]);
+
+    goToMap(game, "d01.blv");
+    pParty->pCharacters[0].timeToRecovery = 0_ticks;
+    castAtLevel10(game, SPELL_MM6_LLOYDS_BEACON, MASTERY_NOVICE);
+    game.tick(3);
+    game.pressGuiButton("LloydsBook_Recall");
+    game.tick(1);
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.tick(30);
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "oute3.odm");
+    EXPECT_LT((pParty->pos - place).length(), 5);
+}
+
+MM6_TEST(SpellsOnItems) {
+    // Enchant Item enchants valuable items and breaks cheap ones, only masters enchant weapons.
+    // Golden Touch pays 40, 60 or 80% of the value and spares artifacts.
+    Character &caster = prepareDrinker();
+    auto castOnItem = [&](SpellId spell, Mastery mastery, int id) {
+        caster.inventory.clear();
+        caster.inventory.add(Pointi(0, 0), Item(static_cast<ItemId>(id)));
+        caster.timeToRecovery = 0_ticks;
+        castAtLevel10(game, spell, mastery);
+        game.pressAndReleaseButton(BUTTON_LEFT, 28, 32);
+        game.tick(3);
+        for (int i = 0; i < 60 && current_screen_type != SCREEN_GAME; i++) // The inventory closes by itself.
+            game.tick(1);
+        InventoryEntry entry = caster.inventory.entry(Pointi(0, 0));
+        return entry ? *entry : Item();
+    };
+    for (auto [mastery, gold] : {std::pair(MASTERY_NOVICE, 460), std::pair(MASTERY_EXPERT, 690), std::pair(MASTERY_MASTER, 920)}) {
+        Item armor = castOnItem(SPELL_MM6_ENCHANT_ITEM, mastery, 70); // Worth 1150.
+        EXPECT_TRUE(armor.standardEnchantment || armor.specialEnchantment != ITEM_ENCHANTMENT_NULL);
+        EXPECT_TRUE(castOnItem(SPELL_MM6_ENCHANT_ITEM, mastery, 66).IsBroken());
+        EXPECT_EQ(castOnItem(SPELL_MM6_ENCHANT_ITEM, mastery, 5).specialEnchantment != ITEM_ENCHANTMENT_NULL, mastery == MASTERY_MASTER);
+
+        int before = pParty->GetGold();
+        EXPECT_EQ(castOnItem(SPELL_MM6_GOLDEN_TOUCH, mastery, 70).itemId, ITEM_NULL);
+        EXPECT_EQ(pParty->GetGold(), before + gold);
+        EXPECT_EQ(castOnItem(SPELL_MM6_GOLDEN_TOUCH, mastery, 400).itemId, ITEM_MM6_ARTIFACT_MORDRED);
+    }
 }

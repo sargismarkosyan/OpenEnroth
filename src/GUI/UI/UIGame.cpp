@@ -895,7 +895,7 @@ void GameUI_WritePointedObjectStatusString() {
                 if (!pLevelDecorations[pickedObjectID].uEventID) {
                     std::string pText;
                     if (pLevelDecorations[pickedObjectID].IsInteractive()) {
-                        pText = pNPCTopics[engine->_persistentVariables.decorVars[pLevelDecorations[pickedObjectID].eventVarId] + 380].pTopic; // 380 is the MM7 dispatch base, see EVENT_ChangeEvent.
+                        pText = pNPCTopics[pLevelDecorations[pickedObjectID].currentGlobalEvent()].pTopic;
                     } else {
                         pText = pDecorationTable->decoration(pLevelDecorations[pickedObjectID].uDecorationDescID)->hint;
                     }

@@ -237,6 +237,7 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
     viewparams->_443365();
     pGameLoadingUI_ProgressBar->Progress();
     PlayLevelMusic();
+    playDecorationSounds();
     pGameLoadingUI_ProgressBar->Progress();
     pGameLoadingUI_ProgressBar->Release();
     onMapLoad();
@@ -252,6 +253,19 @@ Blob Mm6MapViewer::readMapFile(std::string_view extension) const {
         if (lod.exists(name))
             return lod::decodeMaybeCompressed(lod.read(name));
     return {};
+}
+
+/**
+ * Fills barrels, bags and the like when the party comes to a map for the first time or after it was filled again.
+ *
+ * @param isNewMap                     Whether the map does not come from a save.
+ */
+static void fillDecorations(bool isNewMap) {
+    uint8_t &areFilled = engine->_persistentVariables.decorVars.back(); // No decoration uses it. It's 0 in saves made before MM6's barrels worked.
+    if (isNewMap || !areFilled)
+        RespawnGlobalDecorations();
+    areFilled = 1;
+    prepareDecorations();
 }
 
 void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
@@ -310,6 +324,7 @@ void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
         pIndoor->faces[i].cogNumber = i; // MM6 events refer to faces by index, MM7 events by cog number.
     BLV_InitialiseDoors();
 
+    fillDecorations(!loadedFromSavedDelta);
     for (const LevelDecoration &decoration : pLevelDecorations) {
         const DecorationData *data = pDecorationTable->decoration(decoration.uDecorationDescID);
         if ((decoration.uFlags & LEVEL_DECORATION_INVISIBLE) || data->dontDraw() || !data->uLightRadius)
@@ -370,6 +385,7 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
         loadActors(delta.actors, pOutdoor->pSpawnPoints);
     }
 
+    fillDecorations(!loadedFromSavedDelta);
     updateSky();
     pWeather->Initialize();
     pOutdoor->UpdateSunlightVectors();

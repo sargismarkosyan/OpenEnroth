@@ -610,29 +610,11 @@ bool OutdoorLocation::IsMapCellPartiallyRevealed(int x_pos, int y_pos) {
 
 //----- (0047F138) --------------------------------------------------------
 bool OutdoorLocation::PrepareDecorations() {
-    int v1 = 0;
-
-    decorationsWithSound.clear();
-    for (unsigned i = 0; i < pLevelDecorations.size(); ++i) {
-        LevelDecoration *decor = &pLevelDecorations[i];
-
-        const DecorationData *decoration = pDecorationTable->decoration(decor->uDecorationDescID);
-
-        if (decoration->uSoundID != SOUND_Invalid)
-            decorationsWithSound.push_back(i);
-
-        if ((engine->_currentLoadedMapId == MAP_EVENMORN_ISLAND) && decor->uCog == 20)
-            decor->uFlags |= LEVEL_DECORATION_OBELISK_CHEST;
-        if (!decor->uEventID) {
-            if (decor->IsInteractive()) {
-                if (v1 < 124) {
-                    decor->eventVarId = v1;
-                    if (!engine->_persistentVariables.decorVars[v1++])
-                        decor->uFlags |= LEVEL_DECORATION_INVISIBLE;
-                }
-            }
-        }
-    }
+    prepareDecorations();
+    if (engine->_currentLoadedMapId == MAP_EVENMORN_ISLAND)
+        for (LevelDecoration &decoration : pLevelDecorations)
+            if (decoration.uCog == 20)
+                decoration.uFlags |= LEVEL_DECORATION_OBELISK_CHEST;
 
     pGameLoadingUI_ProgressBar->Progress();
     return true;
@@ -750,7 +732,7 @@ void OutdoorLocation::PrepareDecorationsRenderList_ODM() {
                     int v37 = v13;
 
 
-                    if (engine->config->graphics.AddMoreLights.value()) {
+                    if (engine->config->graphics.AddMoreLights.value() && !engine->resources()->isMm6()) {
                         // This is an attempt to make the game look more nice.
                         // In MM7 data some sprites like a "cauldron" do not emit light.
                         // In MM8 pedestals and campfires have large radius and bright color (too bright actually).
@@ -1867,11 +1849,7 @@ void loadAndPrepareODM(MapId mapid, bool bLoading) {
     viewparams->_443365();
     PlayLevelMusic();
 
-    //  level decoration sound
-    for (int decorIdx : decorationsWithSound) {
-        const DecorationData *decoration = pDecorationTable->decoration(pLevelDecorations[decorIdx].uDecorationDescID);
-        pAudioPlayer->playSound(decoration->uSoundID, SOUND_MODE_PID, Pid(OBJECT_Decoration, decorIdx));
-    }
+    playDecorationSounds();
 }
 
 // returns 0xXXYYZZ fog color

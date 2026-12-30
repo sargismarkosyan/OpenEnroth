@@ -25,6 +25,16 @@ MM_DECLARE_OPERATORS_FOR_FLAGS(LevelDecorationFlags)
 struct LevelDecoration {
     LevelDecoration();
     int GetGlobalEvent();
+
+    /**
+     * @return                          Id of the first global event for decorations, the bytes in `decorVars` count from it.
+     */
+    static int globalEventBase();
+
+    /**
+     * @return                          Id of the global event that using this decoration runs.
+     */
+    [[nodiscard]] int currentGlobalEvent() const;
     bool IsInteractive();
     bool IsObeliskChestActive();
 
@@ -42,3 +52,9 @@ extern std::vector<LevelDecoration> pLevelDecorations;
 extern std::vector<int> decorationsWithSound;
 
 void RespawnGlobalDecorations();
+
+/**
+ * Finds the decorations of a loaded map that make sounds, and hides those that are used up.
+ */
+void prepareDecorations();
+void playDecorationSounds();
