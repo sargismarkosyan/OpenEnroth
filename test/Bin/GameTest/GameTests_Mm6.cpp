@@ -1846,3 +1846,30 @@ MM6_TEST(SpellsOnItems) {
         EXPECT_EQ(castOnItem(SPELL_MM6_GOLDEN_TOUCH, mastery, 400).itemId, ITEM_MM6_ARTIFACT_MORDRED);
     }
 }
+
+MM6_TEST(ColdAndElectricTraps) {
+    // The cold trap was reduced by the resistance to electricity, and the electric trap by the one to cold.
+    prepareDrinker();
+    goToMap(game, "d01.blv");
+    auto damageOf = [&](SpriteId trap, int electricity, int cold) {
+        Character &character = pParty->pCharacters[0];
+        int damage = 0;
+        for (int i = 0; i < 100; i++) {
+            character.health = 1000;
+            character.conditions.resetAll();
+            character.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue::none());
+            character.sResAirBase = electricity;
+            character.sResWaterBase = cold;
+            SpriteObject object;
+            object.spriteId = trap;
+            object.vPosition = pParty->pos;
+            object.explosionTraps();
+            damage += 1000 - character.health;
+        }
+        return damage;
+    };
+    game.runGameRoutine([&] {
+        EXPECT_LT(damageOf(SPRITE_TRAP_LIGHTNING, 0, 200) * 2, damageOf(SPRITE_TRAP_LIGHTNING, 200, 0)); // This id is the cold trap in MM6.
+        EXPECT_LT(damageOf(SPRITE_TRAP_COLD, 200, 0) * 2, damageOf(SPRITE_TRAP_COLD, 0, 200));
+    });
+}

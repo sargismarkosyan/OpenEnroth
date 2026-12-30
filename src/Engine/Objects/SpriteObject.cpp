@@ -533,11 +533,12 @@ LABEL_25:
 }
 
 void SpriteObject::explosionTraps() {
+    bool isMm6 = engine->resources()->isMm6();
     const MapData *mapData = engine->currentMapData();
     int dir_x = pParty->pos.x - this->vPosition.x;
     int dir_y = pParty->pos.y - this->vPosition.y;
     int dir_z = pParty->pos.z + pParty->eyeLevel - this->vPosition.z;
-    if (Vec3i(dir_x, dir_y, dir_z).length() <= 768) {
+    if (Vec3i(dir_x, dir_y, dir_z).length() <= (isMm6 ? 1024 : 768)) {
         int trapDamage = 5;
         if (mapData->trapDamageD20DiceCount)
             trapDamage += grng->randomDice(mapData->trapDamageD20DiceCount, 20);
@@ -547,10 +548,10 @@ void SpriteObject::explosionTraps() {
                 pDamageType = DAMAGE_FIRE;
                 break;
             case SPRITE_TRAP_LIGHTNING:
-                pDamageType = DAMAGE_AIR;
+                pDamageType = isMm6 ? DAMAGE_WATER : DAMAGE_AIR; // 812 is the cold trap in MM6, and 813 the electric one.
                 break;
             case SPRITE_TRAP_COLD:
-                pDamageType = DAMAGE_WATER;
+                pDamageType = isMm6 ? DAMAGE_AIR : DAMAGE_WATER;
                 break;
             case SPRITE_TRAP_BODY:
                 pDamageType = DAMAGE_BODY;
@@ -559,8 +560,9 @@ void SpriteObject::explosionTraps() {
                 return;
         }
         for (Character &player : pParty->pCharacters) {
-            int perceptionCheckValue = player.GetPerception() + 20;
-            if (player.CanAct() && (grng->random(perceptionCheckValue) > 20)) {
+            // MM6 adds the bits for expert and master, 64 and 128, to the level.
+            int perceptionCheckValue = (isMm6 ? player.getSkillValue(SKILL_PERCEPTION).joined() : player.GetPerception()) + 20;
+            if ((isMm6 || player.CanAct()) && (grng->random(perceptionCheckValue) > 20)) {
                 player.playReaction(SPEECH_AVOID_DAMAGE);
             } else {
                 player.receiveDamage(trapDamage, pDamageType);
