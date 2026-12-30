@@ -4315,6 +4315,7 @@ static int multipliedSpawnCount(int count) {
 static void spawnRolledEncounter(const RolledEncounter &roll, int count, ActorAttributes attributes = {}) {
     const SpawnPoint &spawn = *roll.spawn;
     const MapEncounter &encounter = *roll.encounter;
+    Vec3f pos = spawn.position;
 
     for (int i = 0; i < count; ++i) {
         Actor *pMonster = AllocateActor();
@@ -4330,8 +4331,9 @@ static void spawnRolledEncounter(const RolledEncounter &roll, int count, ActorAt
         pMonster->hp = pMonsterStats->infos[monsterId].hp;
         pMonster->monsterInfo = pMonsterStats->infos[monsterId];
         pMonster->monsterId = monsterId;
-        pMonster->initialPosition = spawn.position;
-        pMonster->pos = spawn.position;
+        pMonster->initialPosition = pos;
+        pMonster->pos = pos;
+        pos = spawn.position;
         pMonster->tetherDistance = 256;
         pMonster->sectorId = roll.sectorId;
         pMonster->hostilityGroup = encounter.monsterType;
@@ -4339,7 +4341,7 @@ static void spawnRolledEncounter(const RolledEncounter &roll, int count, ActorAt
         pMonster->PrepareSprites(0);
         pMonster->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
 
-        // TODO(pskelton): We calculate a new position for the monster, but we never use it.
+        // TODO(pskelton): We calculate a new position for the next monster, but only use it in MM6.
         int randomAngle = grng->random(TrigLUT.uIntegerDoublePi);
         int distance = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR ? 128 : 64;
 
@@ -4350,6 +4352,8 @@ static void spawnRolledEncounter(const RolledEncounter &roll, int count, ActorAt
 
         if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
             pMonster->attributes |= attributes;
+            if (engine->resources()->isMm6())
+                pos = newPos;
             continue;
         }
 
@@ -4360,6 +4364,8 @@ static void spawnRolledEncounter(const RolledEncounter &roll, int count, ActorAt
                 if (std::abs(newFloorLevel - newPos.z) <= 1024) {
                     newPos.z = newFloorLevel;
                     pMonster->attributes |= attributes;
+                    if (engine->resources()->isMm6())
+                        pos = newPos;
                     continue;
                 }
             }

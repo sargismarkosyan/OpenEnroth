@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <tuple>
@@ -486,6 +487,7 @@ MM6_TEST(PortraitEffects) {
     EXPECT_EQ(effects(), Effects({{1, 637}, {2, 512}}));
 
     goToMap(game, "outd2.odm");
+    prepareDrinker();
     effects();
     drink(game, 261); // The shrine of might, two quest marks before the gift.
     EXPECT_EQ(effects(), Effects({{0, 512}, {0, 512}, {0, 524}, {1, 524}, {2, 524}, {3, 524}}));
@@ -2299,7 +2301,7 @@ MM6_TEST(QuickLoadKeepsMonsters) {
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(1);
     Vec3f savedPos = pActors[goblin].pos;
-    ASSERT_GT((savedPos - pActors[goblin].initialPosition).length(), 300);
+    ASSERT_GT((savedPos - pActors[goblin].initialPosition).length(), 250);
     game.tick(20);
     game.pressAndReleaseKey(PlatformKey::KEY_F9);
     game.skipLoadingScreen();
@@ -3542,4 +3544,16 @@ GAME_TEST(Mm6, ChandeliersGiveLight) {
     game.startNewGame();
     goToMap(game, "d19.blv");
     EXPECT_EQ(pStationaryLightsStack->uNumLightsActive, 3);
+}
+
+GAME_TEST(Mm6, MonsterGroupsSpreadOut) {
+    // All monsters of a group stood on the same spot when the party entered a map for the first time.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    game.startNewGame();
+    goToMap(game, "outd2.odm");
+    std::map<std::pair<float, float>, int> crowds;
+    for (const Actor &actor : pActors)
+        crowds[{actor.initialPosition.x, actor.initialPosition.y}]++;
+    EXPECT_LE(std::ranges::max(crowds | std::views::values), 2);
 }

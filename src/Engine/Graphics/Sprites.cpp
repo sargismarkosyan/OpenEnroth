@@ -77,6 +77,8 @@ void SpriteFrameTable::InitializeSprite(int spriteId) {
     first.flags |= SPRITE_FRAME_LOADED;
 
     visitImages(std::span(pSpriteSFrames), spriteId, [](SpriteFrame *frame, size_t index, std::string_view name) {
+        if (name == "null")
+            return; // Not a picture, the data uses it for things that aren't drawn.
         if (engine->resources()->isMm6() && index != 0 && !engine->resources()->hasSprite(name))
             return; // MM6 has no pictures of arrows from the side, and doesn't draw them.
         frame->sprites[index] = assets->getSprite(name);
