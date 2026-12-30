@@ -1,6 +1,8 @@
 #include "GUI/UI/UIMainMenu.h"
 
+#include <algorithm>
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "Engine/EngineGlobals.h"
@@ -17,11 +19,13 @@
 
 #include "Io/Mouse.h"
 
+#include "Library/Platform/Application/PlatformApplication.h"
+
 namespace {
 
 constexpr Pointi mm6ButtonPos(int index) {
-    constexpr int kMm6ButtonY[4] = {8, 70, 133, 196};
-    return {481, kMm6ButtonY[index]};
+    constexpr int kMm6ButtonY[4] = {9, 71, 133, 195};
+    return {482, kMm6ButtonY[index]};
 }
 
 constexpr Pointi mm7ButtonPos(int index) {
@@ -30,6 +34,11 @@ constexpr Pointi mm7ButtonPos(int index) {
 }
 
 constexpr Sizei kMm6ButtonSize = {135, 45};
+
+std::string mm6HoverPicture(int index) {
+    int step = platform->tickCount() / 50 % 12; // The buttons glow up and down again.
+    return fmt::format("start{:02}{}", std::min(step, 12 - step), static_cast<char>('a' + index));
+}
 
 } // namespace
 
@@ -88,6 +97,8 @@ void GUIWindow_MainMenu::Update() {
                     pTexture = ui_mainmenu_exit;
                     break;
             }
+            if (isMm6)
+                pTexture = assets->getIcon(mm6HoverPicture(idx));
             if (pTexture && pTexture->width() > 1 && pTexture->height() > 1)
                 render->DrawQuad2D(pTexture, isMm6 ? mm6ButtonPos(idx) : mm7ButtonPos(idx));
         }

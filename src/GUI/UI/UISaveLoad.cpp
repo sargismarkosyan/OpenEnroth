@@ -166,13 +166,15 @@ void GUIWindow_SaveLoad::scrollWithMouse(Pointi mousePos) {
 }
 
 void GUIWindow_SaveLoad::drawSaveLoad() {
+    bool isMm6 = engine->resources()->isMm6();
     if (hasSelectedSlot() && !selectedSlot().fileName.empty()) {
         const SavegameSlot &slot = selectedSlot();
-        Recti titleRect(frameRect.x + 240, (frameRect.y - assets->pFontSmallnum->GetHeight()) + 157,
+        Pointi titlePos = isMm6 ? Pointi(248, 154) : Pointi(240, 157);
+        Recti titleRect(frameRect.x + titlePos.x, (frameRect.y - assets->pFontSmallnum->GetHeight()) + titlePos.y,
                         220, assets->pFontSmallnum->GetHeight());
         if (slot.thumbnail) {
-            Pointi thumbPos = engine->resources()->isMm6()
-                ? Pointi(frameRect.x + 274, frameRect.y + 160)
+            Pointi thumbPos = isMm6
+                ? Pointi(frameRect.x + 283, frameRect.y + 160)
                 : Pointi(frameRect.x + 276, frameRect.y + 171);
             render->DrawQuad2D(slot.thumbnail, thumbPos);
         }
@@ -183,12 +185,13 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
 
         // Draw date
         CivilTime time = slot.header.playingTime.toCivilTime();
-        titleRect.y = frameRect.y + 261;
+        titleRect.y = frameRect.y + (isMm6 ? 274 : 261);
         std::string str = fmt::format(
-            "{} {}:{:02} {}\n{} {} {}",
+            "{} {}:{:02}{}{}\n{} {} {}",
             localization->dayName(time.dayOfWeek - 1),
             time.hourAmPm,
             time.minute,
+            isMm6 ? "" : " ", // The text of MM6 starts with a space.
             localization->amPm(time.isPm),
             time.day,
             localization->monthName(time.month - 1),
@@ -210,12 +213,12 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
     if (GetCurrentMenuID() == MENU_LoadingProcInMainMenu) {
         const std::string &name = selectedSlot().header.name;
         GUIWindow::DrawText(assets->pFontSmallnum.get(),
-            {assets->pFontSmallnum->AlignText_Center(186, localization->str(LSTR_LOADING)) + 25, 220}, colorTable.White,
+            {assets->pFontSmallnum->AlignText_Center(186, localization->str(LSTR_LOADING)) + 25, isMm6 ? 219 : 220}, colorTable.White,
             localization->str(LSTR_LOADING), frameRect);
         DrawTextInRect(assets->pFontSmallnum.get(),
-                       {assets->pFontSmallnum->AlignText_Center(186, name) + 25, 262}, colorTable.White, name, 185, 0);
+                       {assets->pFontSmallnum->AlignText_Center(186, name) + 25, isMm6 ? 259 : 262}, colorTable.White, name, 185, 0);
         GUIWindow::DrawText(assets->pFontSmallnum.get(),
-            {assets->pFontSmallnum->AlignText_Center(186, localization->str(LSTR_PLEASE_WAIT)) + 25, 304}, colorTable.White,
+            {assets->pFontSmallnum->AlignText_Center(186, localization->str(LSTR_PLEASE_WAIT)) + 25, isMm6 ? 299 : 304}, colorTable.White,
             localization->str(LSTR_PLEASE_WAIT), frameRect);
     } else {
         int slotCount = std::ssize(_slots);
@@ -225,21 +228,24 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
             if (_scrollPosition > slotCount - 7)
                 stopPos = 89;
         }
-        render->DrawQuad2D(scrollstop, {216 + frameRect.x, static_cast<int>(217 + frameRect.y + stopPos)});
+        if (!isMm6) // MM6 has no scroll marker.
+            render->DrawQuad2D(scrollstop, {216 + frameRect.x, static_cast<int>(217 + frameRect.y + stopPos)});
 
+        int slotTextX = isMm6 ? 25 : 27;
+        int slotHeight = isMm6 ? 20 : 21;
         int slot_Y = 199;
         for (int i = _scrollPosition; i < slotCount; ++i) {
             if (slot_Y >= 346)
                 break;
             bool isNewSaveSlot = _slots[i].fileName.empty();
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS || i != _selectedSlot) {
-                DrawTextInRect(assets->pFontSmallnum.get(), {27, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
-                               isNewSaveSlot ? localization->str(LSTR_NEW_SAVE) : _slots[i].header.name, 185, 0);
+                DrawTextInRect(assets->pFontSmallnum.get(), {slotTextX, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
+                               isNewSaveSlot ? localization->str(isMm6 ? LSTR_EMPTY_SAVE : LSTR_NEW_SAVE) : _slots[i].header.name, 185, 0);
             } else {
-                GUIWindow::DrawFlashingInputCursor(DrawTextInRect(assets->pFontSmallnum.get(), {27, slot_Y},
-                    colorTable.LaserLemon, keyboardInputHandler->GetTextInput(), 175, 1) + 27, slot_Y, assets->pFontSmallnum.get(), frameRect);
+                GUIWindow::DrawFlashingInputCursor(DrawTextInRect(assets->pFontSmallnum.get(), {slotTextX, slot_Y},
+                    colorTable.LaserLemon, keyboardInputHandler->GetTextInput(), 175, 1) + slotTextX, slot_Y, assets->pFontSmallnum.get(), frameRect);
             }
-            slot_Y += 21;
+            slot_Y += slotHeight;
         }
     }
 }
@@ -260,8 +266,8 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
 
     saveload_ui_x_d = assets->getIcon("x_d");
     saveload_ui_ls_saved = assets->getIcon(isMm6 ? "check_p" : "LS_saveD");
-    ui_ar_up_dn = assets->getIcon("ar_up_dn");
-    ui_ar_dn_dn = assets->getIcon("ar_dn_dn");
+    ui_ar_up_dn = assets->getIcon(isMm6 ? "sarr1_pr" : "ar_up_dn");
+    ui_ar_dn_dn = assets->getIcon(isMm6 ? "sarr2_pr" : "ar_dn_dn");
 
     scrollstop = assets->getIcon("con_x");
 
@@ -280,8 +286,8 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
         pBtnLoadSlot = CreateButton("SaveMenu_Save", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     }
-    pBtnArrowUp = CreateButton({215, 199}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
-    pBtnDownArrow = CreateButton({215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
+    pBtnArrowUp = CreateButton(isMm6 ? Pointi(216, 194) : Pointi(215, 199), {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
+    pBtnDownArrow = CreateButton({isMm6 ? 216 : 215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
 
     CreateButton({215, 216}, {17, 107}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadScroll, 0);
 }
@@ -291,7 +297,7 @@ void GUIWindow_Save::Update() {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
         if (saveload_ui_saveu)
             render->DrawQuad2D(saveload_ui_saveu, {241, 302});
-        render->DrawQuad2D(saveload_ui_save_up, {18, 139});
+        render->DrawQuad2D(saveload_ui_save_up, {18, engine->resources()->isMm6() ? 141 : 139});
         if (saveload_ui_x_u)
             render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
@@ -329,7 +335,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
         if (saveload_ui_loadu)
             render->DrawQuad2D(saveload_ui_loadu, {241, 302});
-        render->DrawQuad2D(saveload_ui_load_up, {18, 139});
+        render->DrawQuad2D(saveload_ui_load_up, {18, isMm6 ? 141 : 139});
         if (saveload_ui_x_u)
             render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
@@ -347,18 +353,19 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
 
     saveload_ui_x_d = assets->getIcon("x_d");
     saveload_ui_ls_saved = assets->getIcon(isMm6 ? "check_p" : "LS_loadD");
-    ui_ar_up_dn = assets->getIcon("AR_UP_DN");
-    ui_ar_dn_dn = assets->getIcon("AR_DN_DN");
+    ui_ar_up_dn = assets->getIcon(isMm6 ? "sarr1_pr" : "AR_UP_DN");
+    ui_ar_dn_dn = assets->getIcon(isMm6 ? "sarr2_pr" : "AR_DN_DN");
 
     scrollstop = assets->getIcon("con_x");
 
+    int slotHeight = isMm6 ? 20 : 21;
     CreateButton("LoadMenu_Slot0", {21, 198}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 0);
-    CreateButton("LoadMenu_Slot1", {21, 219}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 1);
-    CreateButton("LoadMenu_Slot2", {21, 240}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 2);
-    CreateButton("LoadMenu_Slot3", {21, 261}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 3);
-    CreateButton("LoadMenu_Slot4", {21, 282}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 4);
-    CreateButton("LoadMenu_Slot5", {21, 303}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 5);
-    CreateButton("LoadMenu_Slot6", {21, 324}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
+    CreateButton("LoadMenu_Slot1", {21, 198 + slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 1);
+    CreateButton("LoadMenu_Slot2", {21, 198 + 2 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 2);
+    CreateButton("LoadMenu_Slot3", {21, 198 + 3 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 3);
+    CreateButton("LoadMenu_Slot4", {21, 198 + 4 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 4);
+    CreateButton("LoadMenu_Slot5", {21, 198 + 5 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 5);
+    CreateButton("LoadMenu_Slot6", {21, 198 + 6 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
 
     if (isMm6) {
         pBtnLoadSlot = CreateButton("LoadMenu_Load", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
@@ -367,8 +374,8 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
         pBtnLoadSlot = CreateButton("LoadMenu_Load", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     }
-    pBtnArrowUp = CreateButton({215, 199}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
-    pBtnDownArrow = CreateButton({215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
+    pBtnArrowUp = CreateButton(isMm6 ? Pointi(216, 194) : Pointi(215, 199), {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
+    pBtnDownArrow = CreateButton({isMm6 ? 216 : 215, 323}, {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0, INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
 
     CreateButton("LoadMenu_Scroll", {215, 216}, {17, 107}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadScroll, 0);
 }
@@ -380,7 +387,7 @@ void GUIWindow_Load::Update() {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
         if (saveload_ui_loadu)
             render->DrawQuad2D(saveload_ui_loadu, {241, 302});
-        render->DrawQuad2D(saveload_ui_load_up, {18, 139});
+        render->DrawQuad2D(saveload_ui_load_up, {18, engine->resources()->isMm6() ? 141 : 139});
         if (saveload_ui_x_u)
             render->DrawQuad2D(saveload_ui_x_u, {351, 302});
     }
@@ -408,12 +415,12 @@ void GUIWindow_Load::loadButtonPressed() {
 
 void GUIWindow_Load::downArrowPressed() {
     scrollDown();
-    new OnButtonClick({ frameRect.x + 215, frameRect.y + 323 }, { 0, 0 }, pBtnDownArrow);
+    new OnButtonClick(pBtnDownArrow->rect.topLeft(), { 0, 0 }, pBtnDownArrow);
 }
 
 void GUIWindow_Load::upArrowPressed() {
     scrollUp();
-    new OnButtonClick({ frameRect.x + 215, frameRect.y + 197 }, { 0, 0 }, pBtnArrowUp);
+    new OnButtonClick(pBtnArrowUp->rect.topLeft() - Pointi(0, engine->resources()->isMm6() ? 0 : 2), { 0, 0 }, pBtnArrowUp);
 }
 
 void GUIWindow_Load::cancelButtonPressed() {

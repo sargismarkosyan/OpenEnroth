@@ -110,12 +110,12 @@ void Menu::EventLoop() {
 
             case UIMSG_ArrowUp:
                 saveLoadMenu()->scrollUp();
-                new OnButtonClick({215, 199}, {17, 17}, pBtnArrowUp);
+                new OnButtonClick(pBtnArrowUp->rect.topLeft(), {17, 17}, pBtnArrowUp);
                 continue;
 
             case UIMSG_DownArrow:
                 saveLoadMenu()->scrollDown();
-                new OnButtonClick({215, 323}, {17, 17}, pBtnDownArrow);
+                new OnButtonClick(pBtnDownArrow->rect.topLeft(), {17, 17}, pBtnDownArrow);
                 continue;
 
             case UIMSG_Cancel:

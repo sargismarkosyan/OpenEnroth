@@ -3557,3 +3557,36 @@ GAME_TEST(Mm6, MonsterGroupsSpreadOut) {
         crowds[{actor.initialPosition.x, actor.initialPosition.y}]++;
     EXPECT_LE(std::ranges::max(crowds | std::views::values), 2);
 }
+
+GAME_TEST(Mm6, SaveAndMainMenuPictures) {
+    // The scroll marker of the load menu was an X, the time had two spaces after it, and the buttons of the main menu
+    // showed a box around them under the mouse.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto textTape = tapes.allGUIWindowsText();
+    auto pictureTape = tapes.hudTextures();
+    game.startNewGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(1);
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    game.pressGuiButton("LoadMenu_Slot0");
+    game.tick(1);
+    EXPECT_MISSES(pictureTape.flatten(), "con_x");
+    EXPECT_TRUE(std::ranges::any_of(textTape.flatten(), [](std::string_view text) {
+        return text.contains(fmt::format("9:00{}\n1 ", localization->amPm(false)));
+    }));
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    game.goToMainMenu();
+    game.hoverGuiButton("MainMenu_LoadGame");
+    game.tick(1);
+    EXPECT_TRUE(std::ranges::any_of(pictureTape.flatten(), [](std::string_view name) {
+        return name.starts_with("start0") && name.ends_with("b"); // The button glows, any step will do.
+    }));
+    EXPECT_MISSES(pictureTape.flatten(), "mmloa1");
+}
