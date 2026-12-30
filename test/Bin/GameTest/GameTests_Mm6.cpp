@@ -48,6 +48,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
 
 #include "GUI/UI/UIChest.h"
@@ -2353,4 +2354,16 @@ MM6_TEST(MonstersFinishCastingAnimation) {
         game.tick();
     ASSERT_EQ(goblin.aiState, AttackingRanged3);
     EXPECT_EQ(goblin.currentActionLength, pSpriteFrameTable->pSpriteSFrames[goblin.spriteIds[ANIM_AtkRanged]].animationLength);
+}
+
+MM6_TEST(PortraitAnimationsPlay) {
+    // Nodding crashed: MM6 repeats the portrait id in the middle of this animation. Waking up has no animation in MM6.
+    Character &character = prepareDrinker();
+    for (PortraitId portrait : {PORTRAIT_YES, PORTRAIT_NO, PORTRAIT_WAKE_UP}) {
+        character.portrait = PORTRAIT_NORMAL;
+        character.playEmotion(portrait, 0_ticks);
+        for (Duration time; time < character.portraitTimeLength; time += 1_ticks)
+            EXPECT_GT(pPortraitFrameTable->animationFrameIndex(pPortraitFrameTable->animationId(portrait), time), 0);
+        game.tick(2);
+    }
 }

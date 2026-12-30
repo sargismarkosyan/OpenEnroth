@@ -4913,7 +4913,7 @@ void Character::playEmotion(PortraitId newPortrait, Duration duration) {
 
     if (!duration) {
         this->portraitTimeLength = pPortraitFrameTable->animationDuration(newPortrait);
-        assert(this->portraitTimeLength); // GetDurationByExpression should have found the expression.
+        assert(this->portraitTimeLength || newPortrait == PORTRAIT_WAKE_UP); // Only waking up has no animation, in MM6.
     } else {
         this->portraitTimeLength = duration;
     }

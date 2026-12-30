@@ -31,7 +31,7 @@ int PortraitFrameTable::animationFrameIndex(int animationId, Duration frameTime)
                 break;
             time -= frameTime;
             ++animationId;
-            assert(this->pFrames[animationId].portrait == PORTRAIT_INVALID); // Shouldn't jump into another portrait.
+            assert(!(this->pFrames[animationId].flags & FRAME_FIRST)); // Shouldn't jump into another portrait. MM6 repeats the portrait id inside PORTRAIT_YES.
         }
     }
     return pFrames[animationId].textureIndex;
