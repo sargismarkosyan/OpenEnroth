@@ -33,6 +33,15 @@ class EvtProgram {
     void add(int eventId, EvtInstruction ir);
     void clear();
 
+    /**
+     * Makes an event use another variable.
+     *
+     * @param eventId                   Event to change.
+     * @param from                      Variable that the event uses.
+     * @param to                        Variable to use instead.
+     */
+    void replaceVariable(int eventId, EvtVariable from, EvtVariable to);
+
     bool hasEvent(int eventId) const {
         return _eventsById.contains(eventId);
     }

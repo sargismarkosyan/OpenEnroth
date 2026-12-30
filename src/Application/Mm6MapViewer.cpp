@@ -206,6 +206,12 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
     } else {
         loadOutdoor(outdoor, restorePartyPosition);
     }
+    if (_mapName == "t7")
+        engine->_localEventMap.replaceVariable(40, VAR_MapPersistentVariable_10, VAR_MapPersistentVariable_15); // The trap of the chest shares a variable with the second head.
+    if (_mapName == "sci-fi")
+        for (BLVFace &face : pIndoor->faces)
+            if (face.eventId == 1)
+                face.attributes |= FACE_CLICKABLE; // A locked door that only reacts to bumps, which nothing does.
     if (reputation)
         currentLocationInfo().reputation = *reputation; // MM6 has one reputation for the whole world.
     pGameLoadingUI_ProgressBar->Progress();

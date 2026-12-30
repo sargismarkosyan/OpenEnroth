@@ -351,13 +351,17 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_SetSprite:
             setDecorationSprite(ir.data.sprite_texture_descr.cog, ir.data.sprite_texture_descr.is_visible, ir.str);
             break;
-        case EVENT_Compare:
+        case EVENT_Compare: {
             if (!validateVariableValue(ir))
                 break;
-            for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
+            // The pedestals of the statuettes ask only the active character.
+            bool isStatuette = engine->resources()->isMm6() && ir.data.variable_descr.type == VAR_PlayerItemInHands
+                && ir.data.variable_descr.value >= 450 && ir.data.variable_descr.value <= 454;
+            for (Character &character : iterateCharacters(isStatuette ? CHOOSE_PARTY : _who, ir.data.variable_descr.type, grng))
                 if (compareEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value))
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
+        }
         case EVENT_ChangeDoorState:
             switchDoorAnimation(ir.data.door_descr.door_id, ir.data.door_descr.door_action);
             break;

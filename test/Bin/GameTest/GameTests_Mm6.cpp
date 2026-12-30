@@ -2622,9 +2622,9 @@ MM6_TEST(Statuettes) {
     for (auto [map, event, item] : {std::tuple("outa1.odm", 103, 450), std::tuple("outb1.odm", 150, 451), std::tuple("outb3.odm", 105, 453),
                                     std::tuple("outc3.odm", 221, 452), std::tuple("outd2.odm", 221, 454)}) {
         goToMap(game, map);
-        for (int i = 0; i < 4; i++) // The one who carries the statuette has to put it down.
-            if (pParty->pCharacters[i].inventory.find(static_cast<ItemId>(item)))
-                pParty->setActiveCharacterIndex(i);
+        for (int i = 0; i < 4; i++)
+            if (!pParty->pCharacters[i].inventory.find(static_cast<ItemId>(item)))
+                pParty->setActiveCharacterIndex(i); // Somebody else carries the statuette.
         drink(game, event);
         game.tick(1);
     }
@@ -2687,9 +2687,9 @@ MM6_TEST(DungeonPuzzles) {
 
     goToMap(game, "t7.blv");
     uint64_t experience = character.experience;
-    use({72, 75}); // Not the first head.
+    use({40, 73, 74, 19, 75}); // The chest without its keys used to count as the second head.
     EXPECT_EQ(character.experience, experience);
-    use({71, 72, 73, 74, 19, 75}); // The spiral comes after the four small heads.
+    use({71, 72, 73, 74, 75}); // The spiral comes after the four small heads.
     EXPECT_EQ(character.experience, experience + 50000);
 
     goToMap(game, "t6.blv");
@@ -2698,4 +2698,17 @@ MM6_TEST(DungeonPuzzles) {
     EXPECT_EQ(character.sResFireBase, resistance);
     use({40, 41, 42, 43, 43});
     EXPECT_EQ(character.sResFireBase, resistance + 10);
+}
+
+MM6_TEST(LockedDoorTellsSo) {
+    // The locked door of the Control Center said nothing.
+    goToMap(game, "sci-fi.blv");
+    pParty->pos = Vec3f(-1050, 4210, 394);
+    pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, 60));
+    pParty->_viewYaw = TrigLUT.uIntegerPi;
+    pParty->_viewPitch = 0;
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(1);
+    EXPECT_EQ(engine->_statusBar->get(), levelString(5));
 }

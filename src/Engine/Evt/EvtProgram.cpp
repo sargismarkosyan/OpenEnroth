@@ -61,6 +61,12 @@ void EvtProgram::clear() {
     _eventsById.clear();
 }
 
+void EvtProgram::replaceVariable(int eventId, EvtVariable from, EvtVariable to) {
+    for (EvtInstruction &ir : _eventsById[eventId].instructions)
+        if ((ir.opcode == EVENT_Compare || ir.opcode == EVENT_Set) && ir.data.variable_descr.type == from)
+            ir.data.variable_descr.type = to;
+}
+
 const EvtInstruction &EvtProgram::instruction(int eventId, int step) const {
     for (const EvtInstruction &ir : function(eventId))
         if (ir.step == step)
