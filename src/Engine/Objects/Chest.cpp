@@ -128,7 +128,8 @@ bool Chest::open(int uChestID, Pid objectPid) {
             pSpellObject.Create(0, 0, 0, 0);
             // TODO(Nik-RE-dev): chest is originator in this case
             pAudioPlayer->playSound(SOUND_fireBall, SOUND_MODE_UI);
-            pSpellObject.explosionTraps();
+            if (!engine->resources()->isMm6()) // In MM6 the explosion hurts once it has burnt out.
+                pSpellObject.explosionTraps();
             chest->flags &= ~CHEST_TRAPPED;
             if (pParty->hasActiveCharacter() && !OpenedTelekinesis)
                 pParty->setDelayedReaction(SPEECH_TRAP_EXPLODED, pParty->activeCharacterIndex());

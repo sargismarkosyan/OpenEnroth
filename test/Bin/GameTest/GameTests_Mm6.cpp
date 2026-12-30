@@ -3611,3 +3611,34 @@ GAME_TEST(Mm6, LuckDoesNotReducePhysicalDamage) {
     game.tick(1);
     EXPECT_EQ(healthTape.delta(), std::vector<int>({-200, -200, -200, -200}));
 }
+
+MM6_TEST(ChestTrapsHurtLate) {
+    // Chest traps hurt the moment the chest was opened, so the party could not get away from the explosion.
+    goToMap(game, "d05.blv");
+    pActors.clear();
+    auto moveTo = [&](Vec3f pos) {
+        pParty->pos = pos;
+        pParty->uFallStartZ = pos.z;
+        pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pos + Vec3f(0, 0, 60));
+        pParty->_viewYaw = TrigLUT.uIntegerHalfPi;
+        pParty->_viewPitch = 0;
+        game.tick(1);
+    };
+    Vec3f entrance = pParty->pos;
+    auto isHurt = [] { return pParty->pCharacters[0].health < 500; };
+    for (bool runsAway : {false, true}) {
+        for (Character &character : pParty->pCharacters)
+            character.health = 500;
+        for (Chest &chest : vChests)
+            chest.flags |= CHEST_TRAPPED;
+        moveTo(Vec3f(800, 11720, 128));
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick(3);
+        EXPECT_EQ(std::ranges::count_if(vChests, &Chest::Trapped), std::ssize(vChests) - 1);
+        EXPECT_FALSE(isHurt());
+        if (runsAway)
+            moveTo(entrance);
+        game.tick(7); // The explosion burns out.
+        EXPECT_EQ(isHurt(), !runsAway);
+    }
+}

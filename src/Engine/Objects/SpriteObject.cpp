@@ -1316,6 +1316,9 @@ void UpdateObjects() {
                 }
                 // Lifetime expired
                 if (!(object->uFlags & OBJECT_DESC_INTERACTABLE)) {
+                    SpriteId spriteId = pSpriteObjects[i].spriteId;
+                    if (engine->resources()->isMm6() && spriteId >= SPRITE_TRAP_FIRE && spriteId <= SPRITE_TRAP_BODY)
+                        pSpriteObjects[i].explosionTraps();
                     SpriteObject::Remove(i);
                     continue;
                 }
