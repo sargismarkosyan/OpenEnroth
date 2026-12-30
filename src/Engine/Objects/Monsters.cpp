@@ -288,6 +288,8 @@ MonsterSpecialAttack ParseSpecialAttack(std::string_view spec_att_str) {
         return SPECIAL_ATTACK_AGING;
     } else if (tmp.starts_with("drainsp")) {
         return SPECIAL_ATTACK_MANA_DRAIN;
+    } else if (tmp == "pois2" || tmp == "pois3") {
+        return SPECIAL_ATTACK_NONE; // Wyrms of MM6. MM6.exe only knows "poison2" and "poison3", so they don't poison there either.
     } else if (tmp.starts_with("none") || tmp.starts_with("0")) {
         return SPECIAL_ATTACK_NONE;
     } else {

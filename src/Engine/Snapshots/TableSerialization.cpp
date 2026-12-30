@@ -128,6 +128,12 @@ void deserialize(const Blob &src, SoundList *dst) {
             sound.soundId = SOUND_DwarfWeaponShop03;
         } else if (sound.name == "Dwarf Weapon Shop 04") {
             sound.soundId = SOUND_DwarfWeaponShop04;
+        } else if (sound.name == "MaleC41a" && sound.soundId == SoundId(5382)) {
+            sound.soundId = SoundId(5282); // MM6 files three voice lines over those of others, see speechSound for the ids.
+        } else if (sound.name == "GirlB28b" && sound.soundId == SoundId(5556)) {
+            sound.soundId = SoundId(5957);
+        } else if (sound.name == "GirlC16b" && sound.soundId == SoundId(6032)) {
+            sound.soundId = SoundId(6033);
         }
     }
 

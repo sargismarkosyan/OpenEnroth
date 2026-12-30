@@ -83,8 +83,8 @@ void MapTable::Initialize(const Blob &mapStats, const MonsterTable &monsterTable
         MapEncounter result;
 
         std::string name = unquote(monsterName);
-        if (name != "0") // mapstats.txt writes "0" for a missing encounter.
-            result.monsterType = monsterTable.monsterTypeByName(name); // TODO(captainurist): MM8's mapless rows 62 to 73 and 75 and MM6's Hive name monsters their dmonlist.bin lacks.
+        if (name != "0" && name != "DemonQueen") // mapstats.txt writes "0" for a missing encounter. MM6 has no "DemonQueenA", the queen of the Hive is placed on the map.
+            result.monsterType = monsterTable.monsterTypeByName(name); // TODO(captainurist): MM8's mapless rows 62 to 73 and 75 name monsters their dmonlist.bin lacks.
 
         result.chance = fromString<int>(chance);
 

@@ -65,6 +65,9 @@
 #include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
 
+#include "Media/Audio/SoundInfo.h"
+#include "Media/Audio/SoundList.h"
+
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Platform/Interface/PlatformEvents.h"
 
@@ -2365,5 +2368,15 @@ MM6_TEST(PortraitAnimationsPlay) {
         for (Duration time; time < character.portraitTimeLength; time += 1_ticks)
             EXPECT_GT(pPortraitFrameTable->animationFrameIndex(pPortraitFrameTable->animationId(portrait), time), 0);
         game.tick(2);
+    }
+}
+
+MM6_TEST(VoiceLinesHaveTheirOwnIds) {
+    // MM6 files three voice lines under the ids of others, so they were never heard.
+    for (auto [id, name] : std::initializer_list<std::pair<int, std::string_view>>{
+             {5282, "MaleC41a"}, {5382, "MaleD41a"}, {5556, "MaleF28a"}, {5957, "GirlB28b"}, {6032, "GirlC16a"}, {6033, "GirlC16b"}}) {
+        const SoundInfo *sound = pSoundList->soundInfo(static_cast<SoundId>(id));
+        ASSERT_TRUE(sound) << name;
+        EXPECT_EQ(sound->name, name);
     }
 }

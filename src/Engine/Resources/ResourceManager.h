@@ -146,6 +146,12 @@ class ResourceManager {
 
     /**
      * @param filename                  Name of a sprite in `sprites.lod`, case-insensitive.
+     * @return                          Whether there is such a sprite.
+     */
+    [[nodiscard]] bool hasSprite(std::string_view filename) const;
+
+    /**
+     * @param filename                  Name of a sprite in `sprites.lod`, case-insensitive.
      * @return                          The sprite with its palette indices in the red channel, or an empty image if
      *                                  there is no such sprite. Can be twice as large as `spriteSize()`.
      */

@@ -11,8 +11,10 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/DecorationData.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Seasons.h"
 
 #include "Library/Logger/Logger.h"
@@ -75,6 +77,8 @@ void SpriteFrameTable::InitializeSprite(int spriteId) {
     first.flags |= SPRITE_FRAME_LOADED;
 
     visitImages(std::span(pSpriteSFrames), spriteId, [](SpriteFrame *frame, size_t index, std::string_view name) {
+        if (engine->resources()->isMm6() && index != 0 && !engine->resources()->hasSprite(name))
+            return; // MM6 has no pictures of arrows from the side, and doesn't draw them.
         frame->sprites[index] = assets->getSprite(name);
         if (!frame->sprites[index])
             MM_WARNING("Sprite '{}' not loaded!", name);

@@ -458,6 +458,8 @@ Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
 }
 
 void AudioPlayer::playSpellSound(SpellId spell, bool is_impact, SoundPlaybackMode mode, Pid pid) {
+    if (spell == SPELL_BOW_ARROW && is_impact && engine->resources()->isMm6())
+        return; // MM6 has no sound for arrows that hit.
     if (spell != SPELL_NONE)
         playSound(static_cast<SoundId>(SpellSoundIds[spell] + is_impact), mode, pid);
 }

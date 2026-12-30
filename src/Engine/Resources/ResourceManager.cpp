@@ -466,6 +466,11 @@ Palette ResourceManager::palette(int paletteId) {
     return result;
 }
 
+bool ResourceManager::hasSprite(std::string_view filename) const {
+    std::string name = ascii::toLower(filename);
+    return findSpritesLod(name).exists(name);
+}
+
 RgbaImage ResourceManager::sprite(std::string_view filename) {
     std::string name = ascii::toLower(filename);
     const LodReader &reader = findSpritesLod(name);
