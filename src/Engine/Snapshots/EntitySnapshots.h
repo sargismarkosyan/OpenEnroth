@@ -993,8 +993,8 @@ struct MonsterInfo_MM6 {
     uint8_t spellId;
     uint8_t spellSkillMastery;
     uint8_t resFire;
-    uint8_t resCold;
     uint8_t resElectricity;
+    uint8_t resCold;
     uint8_t resPoison;
     uint8_t resPhysical;
     uint8_t resMagic;

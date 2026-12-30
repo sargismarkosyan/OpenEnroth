@@ -75,8 +75,6 @@ void GUIWindow_Temple::donateDialogue() {
         if (engine->resources()->isMm6()) {
             if (ddm->reputation < 200)
                 ddm->reputation = std::min(ddm->reputation + 200, 200);
-            if (isBaaTemple() && ddm->reputation > -800)
-                ddm->reputation -= 200;
         } else if (ddm->reputation > -5) {
             ddm->reputation -= 1;
         }
@@ -103,6 +101,8 @@ void GUIWindow_Temple::donateDialogue() {
                 pushTempleSpell(SPELL_LIGHT_DAY_OF_PROTECTION);
         }
         _templeSpellCounter[pParty->activeCharacterIndex()]++;
+        if (engine->resources()->isMm6() && isBaaTemple() && ddm->reputation > -800)
+            ddm->reputation -= 200;
         pParty->activeCharacter().playReaction(SPEECH_TEMPLE_DONATE);
         engine->_statusBar->setEvent(LSTR_THANK_YOU);
     } else {

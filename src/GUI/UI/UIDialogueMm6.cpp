@@ -289,7 +289,7 @@ static bool canBecomeMaster(Character &character, Skill skill, int *price) {
         *price = 5000;
         return level >= 8 && character.GetActualMight() >= 40;
     case SKILL_BLASTER:
-        *price = 0;
+        *price = 5000;
         return std::ranges::any_of(character.inventory.entries(), [](const InventoryEntry &entry) {
             return pItemTable->items[entry->itemId].skill == SKILL_BLASTER;
         });

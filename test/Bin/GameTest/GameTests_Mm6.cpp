@@ -27,6 +27,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/PriceCalculator.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Data/TileData.h"
 #include "Engine/Evt/Processor.h"
@@ -411,6 +412,31 @@ MM6_TEST(TempleDonations) {
     for (auto [house, donation] : std::initializer_list<std::pair<int, int>>{
         {69, 10}, {70, 40}, {71, 100}, {72, 50}, {73, 30}, {74, 20}, {75, 30}, {76, 30}, {77, 40}, {78, 2}})
         EXPECT_EQ(houseTable[static_cast<HouseId>(house)].fPriceMultiplier, donation) << house;
+}
+
+MM6_TEST(BaaTempleBlesses) {
+    // The temple of Baa lowered the reputation before it looked at it, so a good party got no blessing for its gold.
+    prepareDrinker();
+    pParty->SetGold(1000);
+    pParty->GetPlayingTime() = Time::fromDays(28) + Duration::fromHours(12); // The first donation counts on such a day.
+    game.tick(1);
+    currentLocationInfo().reputation = 300;
+    game.runGameRoutine([] {
+        ASSERT_TRUE(enterHouse(static_cast<HouseId>(78)));
+        createHouseUI(static_cast<HouseId>(78));
+    });
+    game.tick(2);
+    game.runGameRoutine([] { window_SpeakInHouse->houseDialogueOptionSelected(DIALOGUE_TEMPLE_DONATE); });
+    game.tick(2);
+    EXPECT_EQ(currentLocationInfo().reputation, 100);
+    EXPECT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_MM6_GUARDIAN_ANGEL].Active());
+}
+
+MM6_TEST(TavernFood) {
+    // Food cost one gold too much in some taverns.
+    const Character &character = prepareDrinker();
+    for (auto [house, price] : std::initializer_list<std::pair<int, int>>{{92, 2}, {97, 9}, {93, 17}, {94, 27}, {96, 79}, {104, 269}, {112, 639}, {109, 2159}})
+        EXPECT_EQ(PriceCalculator::tavernFoodCostForPlayer(&character, houseTable[static_cast<HouseId>(house)]), price) << house;
 }
 
 MM6_TEST(EscapeWithAnotherKey) {
@@ -1566,6 +1592,15 @@ MM6_TEST(QuestMonstersCarryTheirItems) {
     EXPECT_EQ(std::ranges::count_if(pActors, isQ), 1);
 }
 
+MM6_TEST(QuestMonstersResist) {
+    // The genie of the dungeon was immune to electricity and not to cold.
+    goToMap(game, "d08.blv");
+    auto genie = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.GetDisplayName() == "Lesser Genie"; });
+    ASSERT_NE(genie, pActors.end());
+    EXPECT_EQ(genie->monsterInfo.resWater, 200);
+    EXPECT_EQ(genie->monsterInfo.resAir, 0);
+}
+
 MM6_TEST(DemonQueenStaysDead) {
     pParty->_questBits.set(QBIT_MM6_REACTOR_DESTROYED);
     pParty->_questBits.set(QBIT_MM6_QUEEN_KILLED);
@@ -1663,7 +1698,7 @@ MM6_TEST(SpellBuffs) {
 }
 
 MM6_TEST(HealingSpells) {
-    // Healing Touch healed 3 instead of 2 at least, Shared Life woke up the unconscious, and Divine Intervention took its price
+    // Healing Touch healed 2 instead of 3 at least, Shared Life woke up the unconscious, and Divine Intervention took its price
     // out of the spell points that it had just restored.
     prepareDrinker();
     pActors.clear();
@@ -1671,7 +1706,7 @@ MM6_TEST(HealingSpells) {
     game.tick(1);
     Character &caster = pParty->pCharacters[0];
     Character &sleeper = pParty->pCharacters[1];
-    for (auto [mastery, minimum, maximum] : {std::tuple(MASTERY_NOVICE, 2, 6), {MASTERY_EXPERT, 5, 9}, {MASTERY_MASTER, 7, 11}}) {
+    for (auto [mastery, minimum, maximum] : {std::tuple(MASTERY_NOVICE, 3, 7), {MASTERY_EXPERT, 5, 9}, {MASTERY_MASTER, 7, 11}}) {
         int lowest = INT_MAX, highest = 0;
         for (int i = 0; i < 40; i++) {
             caster.health = 1;
@@ -2085,6 +2120,19 @@ MM6_TEST(CompanionsRaiseAllMagic) {
             EXPECT_EQ(character.getActualSkillValue(skill).level(), 5 + bonus) << std::to_underlying(skill) << " " << bonus;
         }
     }
+}
+
+MM6_TEST(BlasterMaster) {
+    // The master of blasters taught for free.
+    Character &character = prepareDrinker();
+    character.setSkillValue(SKILL_BLASTER, CombinedSkillValue(4, MASTERY_EXPERT));
+    ASSERT_TRUE(character.inventory.tryAdd(Item(ITEM_BLASTER)));
+    pParty->SetGold(5000);
+    ask(game, 223, 130, {215});
+    game.runGameRoutine([] { selectHouseNPCDialogueOption(DIALOGUE_MASTERY_TEACHER_LEARN); });
+    game.tick(1);
+    EXPECT_EQ(character.getSkillValue(SKILL_BLASTER).mastery(), MASTERY_MASTER);
+    EXPECT_EQ(pParty->GetGold(), 0);
 }
 
 MM6_TEST(SideQuests) {

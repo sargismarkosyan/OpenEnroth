@@ -215,7 +215,9 @@ int PriceCalculator::tavernRoomCostForPlayer(const Character *player, const Hous
 int PriceCalculator::tavernFoodCostForPlayer(const Character *player, const HouseData &house) {
     float houseMult = house.fPriceMultiplier;
 
-    int foodPrice = applyMerchantDiscount(player, static_cast<float>(std::pow(houseMult, 3) / 100)), minFoodPrice = std::pow(houseMult, 3) / 300;
+    double cube = std::pow(houseMult, 3);
+    int basePrice = engine->resources()->isMm6() ? cube * 0.01f : cube / 100; // In MM6 0.01f makes 9 out of 1000, not 10.
+    int foodPrice = applyMerchantDiscount(player, basePrice), minFoodPrice = basePrice / 3;
     if (foodPrice < minFoodPrice)
         foodPrice = minFoodPrice;
 

@@ -666,7 +666,7 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
         }
 
         case SPELL_MM6_HEALING_TOUCH:
-            target->Heal(grng->randomDice(2, 3) + pick(mastery, 0, 3, 5));
+            target->Heal(grng->randomDice(2, 3) + pick(mastery, 1, 3, 5));
             cast->recovery -= Duration::fromTicks(level);
             showOn(*cast, {target});
             break;
