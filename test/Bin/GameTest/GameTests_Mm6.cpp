@@ -2663,3 +2663,39 @@ MM6_TEST(PartyWithoutFloorGoesBack) {
     game.tick(1);
     EXPECT_EQ(pParty->pos, pos);
 }
+
+MM6_TEST(DungeonPuzzles) {
+    // Altars, heads and shrines of the temples pay only when they are used in the right order.
+    auto use = [&](std::initializer_list<int> events) {
+        for (int event : events) {
+            prepareDrinker();
+            drink(game, event);
+            game.tick(1);
+        }
+    };
+    auto doorMoves = [](int id) {
+        return std::ranges::any_of(pIndoor->doors, [&](const BLVDoor &door) { return door.doorId == id && door.state != DOOR_OPEN; });
+    };
+
+    Character &character = pParty->pCharacters[0];
+    goToMap(game, "t5.blv");
+    auto stats = character._stats;
+    use({17, 19, 16, 18, 20, 21, 3}); // The last one is the door behind the altars.
+    for (Attribute stat : {ATTRIBUTE_PERSONALITY, ATTRIBUTE_ACCURACY, ATTRIBUTE_MIGHT, ATTRIBUTE_ENDURANCE, ATTRIBUTE_SPEED, ATTRIBUTE_LUCK})
+        EXPECT_EQ(character._stats[stat], stats[stat] + 5) << std::to_underlying(stat);
+    EXPECT_TRUE(doorMoves(3));
+
+    goToMap(game, "t7.blv");
+    uint64_t experience = character.experience;
+    use({72, 75}); // Not the first head.
+    EXPECT_EQ(character.experience, experience);
+    use({71, 72, 73, 74, 19, 75}); // The spiral comes after the four small heads.
+    EXPECT_EQ(character.experience, experience + 50000);
+
+    goToMap(game, "t6.blv");
+    int resistance = character.sResFireBase;
+    use({43}); // The altars come first.
+    EXPECT_EQ(character.sResFireBase, resistance);
+    use({40, 41, 42, 43, 43});
+    EXPECT_EQ(character.sResFireBase, resistance + 10);
+}
