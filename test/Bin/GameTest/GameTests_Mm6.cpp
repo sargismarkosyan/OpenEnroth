@@ -2380,3 +2380,21 @@ MM6_TEST(VoiceLinesHaveTheirOwnIds) {
         EXPECT_EQ(sound->name, name);
     }
 }
+
+MM6_TEST(WrappedTextKeepsItsMargin) {
+    // Lines after the first one of an indented text are drawn indented, but were wrapped as if they weren't, and ran out of the spell description.
+    GUIFont *font = assets->pFontSmallnum.get();
+    int margin = 80, width = 328;
+    int wrapped = 0;
+    for (SpellId spell : pSpellStats->pInfos.indices()) {
+        const SpellInfo &info = pSpellStats->pInfos[spell];
+        for (const std::string &text : {info.pBasicSkillDesc, info.pExpertSkillDesc, info.pMasterSkillDesc}) {
+            std::string result = font->WrapText(fmt::format("\t{:03}{}", margin, text), width, 0);
+            for (size_t pos = result.find('\n'); pos != std::string::npos; pos = result.find('\n', pos + 1)) {
+                EXPECT_LE(margin + font->GetLineWidth(result.substr(pos + 1)), width) << result;
+                wrapped++;
+            }
+        }
+    }
+    EXPECT_GT(wrapped, 0);
+}
