@@ -567,7 +567,7 @@ MM6_TEST(JumpIntoShopSign) {
     goToMap(game, "oute3.odm");
     game.runGameRoutine([] { pActors.clear(); });
     for (int start = -8800; start < -8700; start += 10) {
-        pParty->pos = Vec3f(start, -6576, 161);
+        pParty->pos = Vec3f(start, -6580, 161);
         pParty->velocity = Vec3f();
         pParty->_viewYaw = 0;
         game.pressKey(PlatformKey::KEY_UP);
@@ -576,7 +576,7 @@ MM6_TEST(JumpIntoShopSign) {
         game.releaseKey(PlatformKey::KEY_X);
         game.releaseKey(PlatformKey::KEY_UP);
         game.tick(1);
-        EXPECT_TRUE(pParty->pos.x < -8640 || std::abs(pParty->pos.y + 6580) > 20) << start << " " << pParty->pos.x << " " << pParty->pos.y;
+        EXPECT_TRUE(pParty->pos.x < -8624 || std::abs(pParty->pos.y + 6580) > 20) << start << " " << pParty->pos.x << " " << pParty->pos.y;
     }
 }
 
@@ -2470,4 +2470,59 @@ MM6_TEST(NoSlidingOnSlopes) {
     Vec3f pos = pParty->pos;
     game.tick(20);
     EXPECT_EQ(pParty->pos, pos);
+}
+
+MM6_TEST(DoorstepsHaveAFloor) {
+    // The game crashed at the first door of the Temple of Baa. It opens a bit too far and folds the outline of its doorstep.
+    goToMap(game, "t1.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(-13766, 120, -256);
+    pParty->_viewYaw = 0;
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(20); // The door opens.
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_GT(pParty->pos.x, -13600);
+}
+
+MM6_TEST(SteepSlopesCanBeClimbed) {
+    // The way to the barrels of the Abandoned Temple leads over a steep rock that the party slid off.
+    goToMap(game, "d02.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    drink(game, 1); // The door on top of it.
+    game.tick(30);
+    pParty->pos = Vec3f(3330, 7150, -1167);
+    pParty->_viewYaw = 512;
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(30);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_GT(pParty->pos.y, 7600);
+}
+
+MM6_TEST(LowLedgesLiftTheParty) {
+    // The party walked into the low platforms of the Hive and sank into the floor.
+    goToMap(game, "hive.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(850, 8720, -767);
+    pParty->_viewYaw = 768;
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(1);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick(1);
+    EXPECT_NEAR(pParty->pos.z, -730, 1);
+}
+
+MM6_TEST(FloorsEndAtTheirEdges) {
+    // A thin triangle far away counted as the floor under the party in the Hive and lifted it off the ground.
+    goToMap(game, "hive.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(3420.7f, 7718, -1541);
+    game.tick(3);
+    EXPECT_LT(pParty->pos.z, -1530);
 }

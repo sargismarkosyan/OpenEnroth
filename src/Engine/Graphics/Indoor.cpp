@@ -507,6 +507,29 @@ void BLVFace::Flatten(FlatFace *points, int model_idx, FaceAttributes override_p
     }
 }
 
+/**
+ * Slower than the check in `BLVFace::Contains`, but also right for polygons that aren't convex. In MM6 some doors open one
+ * unit too far, and the outline of the floor at the doorstep then folds back on itself.
+ *
+ * @param points                        Vertices of the polygon.
+ * @param size                          Number of vertices.
+ * @param u                             First coordinate of the point to check.
+ * @param v                             Second coordinate of the point to check.
+ * @return                              Whether the point is inside the polygon.
+ */
+static bool containsByCrossings(const FlatFace &points, int size, float u, float v) {
+    bool inside = false;
+    for (int i = 0, j = size - 1; i < size; j = i++) {
+        if ((points.v[i] > v) == (points.v[j] > v))
+            continue;
+
+        float edgeU = points.u[i] + (points.u[j] - points.u[i]) * (v - points.v[i]) / (points.v[j] - points.v[i]);
+        if (u < edgeU)
+            inside = !inside;
+    }
+    return inside;
+}
+
 bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttributes override_plane) const {
     assert(!override_plane ||
             override_plane == FACE_XY_PLANE || override_plane == FACE_YZ_PLANE || override_plane == FACE_XZ_PLANE);
@@ -538,20 +561,6 @@ bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttribute
         v = pos.z;
     }
 
-#if 0
-    // Old algo for reference.
-    bool inside = false;
-    for (int i = 0, j = this->numVertices - 1; i < this->numVertices; j = i++) {
-        if ((points.v[i] > v) == (points.v[j] > v))
-            continue;
-
-        float edge_x = points.u[i] + (points.u[j] - points.u[i]) * (v - points.v[i]) / (points.v[j] - points.v[i]);
-        if (u < edge_x)
-            inside = !inside;
-    }
-    return inside;
-#endif
-
     // The polygons we're dealing with are convex, so instead of the usual ray casting algorithm we can simply
     // check that the point in question lies on the same side relative to all of the polygon's edges.
     int sign = 0;
@@ -577,8 +586,15 @@ bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttribute
         if (sign == 0) {
             sign = cross_sign;
         } else if (sign != cross_sign) {
-            return false;
+            return engine->resources()->isMm6() && containsByCrossings(points, this->vertexIds.size(), u, v);
         }
+    }
+
+    if (slack > 0) { // Far beyond the tip of a sliver, points are still close to the lines through all of its edges.
+        auto [minU, maxU] = std::minmax_element(points.u.begin(), points.u.begin() + this->vertexIds.size());
+        auto [minV, maxV] = std::minmax_element(points.v.begin(), points.v.begin() + this->vertexIds.size());
+        if (u < *minU - slack || u > *maxU + slack || v < *minV - slack || v > *maxV + slack)
+            return false;
     }
 
     // sign == 0 means we got an invalid polygon, so we return false in this case
@@ -1352,8 +1368,13 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
 
     // The party is round, so on a slope it touches the ground next to its feet and hangs a bit above the floor right under it.
     float slopeZ = pIndoor->faces[faceId].facePlane.normal.z;
-    bool isOnSlope = engine->resources()->isMm6() && slopeZ > 0.70767211914f && slopeZ < 1;
+    bool isOnSlope = engine->resources()->isMm6() && slopeZ >= 0.5f && slopeZ < 1;
     float hangZ = isOnSlope ? pParty->radius * (1 / slopeZ - 1) : 0;
+
+    if (engine->resources()->isMm6() && pParty->pos.z < floorZ) {
+        pParty->pos.z = floorZ + 1; // MM6 lifts the party up low ledges this way.
+        pParty->velocity.z = std::max(pParty->velocity.z, 0.0f);
+    }
 
     bool isAboveGround = pParty->pos.z > floorZ + 1 + hangZ;
 

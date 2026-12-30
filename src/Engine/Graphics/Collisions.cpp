@@ -310,6 +310,20 @@ static void CollideBodyWithFace(BLVFace *face, Pid face_pid, bool ignore_etherea
     }
 }
 
+static int partyHeadRadius() {
+    return engine->resources()->isMm6() ? pParty->radius / 2 : pParty->radius;
+}
+
+static int partyHeadHeight() { // TODO(pskelton): Check the MM7 value.
+    return pParty->height - (engine->resources()->isMm6() ? 32 : pParty->radius);
+}
+
+static bool isTooSteepToClimb(const BLVFace &face) {
+    if (engine->resources()->isMm6())
+        return false; // MM6 lets everyone walk up any slope.
+    return face.facePlane.normal.z > 0.0f && face.facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
+}
+
 /**
  * Performs a collision check with a cylinder.
  *
@@ -695,7 +709,7 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
 
         if (type == OBJECT_Face) {
             BLVFace *face = &pIndoor->faces[id];
-            bool bFaceSlopeTooSteep = face->facePlane.normal.z > 0.0f && face->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
+            bool bFaceSlopeTooSteep = isTooSteepToClimb(*face);
 
             // TODO(pskelton): Do actors need same exclusions as party?
 
@@ -899,12 +913,12 @@ static Vec3f decorationSlideDirection() {
 void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *faceId, int *faceEvent) {
     collision_state.total_move_distance = 0;
     collision_state.radius_lo = pParty->radius;
-    collision_state.radius_hi = pParty->radius;
+    collision_state.radius_hi = partyHeadRadius();
     collision_state.check_hi = true;
     collision_state.uSectorID = sectorId;
     for (unsigned i = 0; i < 5; i++) {
         collision_state.position_lo = pParty->pos + Vec3f(0, 0, collision_state.radius_lo);
-        collision_state.position_hi = pParty->pos + Vec3f(0, 0, pParty->height - collision_state.radius_lo); // TODO(pskelton): check this
+        collision_state.position_hi = pParty->pos + Vec3f(0, 0, partyHeadHeight());
         collision_state.velocity = pParty->velocity;
 
         Duration dt; // zero means use actual dt
@@ -958,7 +972,7 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
 
         if (collision_state.pid.type() == OBJECT_Face) {
             BLVFace *pFace = &pIndoor->faces[collision_state.pid.id()];
-            bool bFaceSlopeTooSteep = pFace->facePlane.normal.z > 0.0f && pFace->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
+            bool bFaceSlopeTooSteep = isTooSteepToClimb(*pFace);
 
             // TODO(pskelton): Better way to do this? Maybe add a climbable attribute
             if (engine->_currentLoadedMapId == MAP_TIDEWATER_CAVERNS && collision_state.pid.id() == 650) // Special case for steep staircase in tidewater
@@ -1026,13 +1040,13 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
     // --(Collisions)-------------------------------------------------------------------
     collision_state.total_move_distance = 0;
     collision_state.radius_lo = pParty->radius;
-    collision_state.radius_hi = pParty->radius;
+    collision_state.radius_hi = partyHeadRadius();
     collision_state.check_hi = true;
 
     // make 5 attempts to satisfy collisions
     for (unsigned i = 0; i < 5; i++) {
         collision_state.position_lo = *partyNewPos + Vec3f(0, 0, collision_state.radius_lo);
-        collision_state.position_hi = *partyNewPos + Vec3f(0, 0, pParty->height - collision_state.radius_lo); // TODO(pskelton): check this
+        collision_state.position_hi = *partyNewPos + Vec3f(0, 0, partyHeadHeight());
         collision_state.velocity = *partyInputSpeed;
         collision_state.uSectorID = 0;
 
@@ -1121,7 +1135,7 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
 
         if (collision_state.pid.type() == OBJECT_Face) {
             const BLVFace* pBLVFace = &pOutdoor->face(collision_state.pid);
-            bool bFaceSlopeTooSteep = pBLVFace->facePlane.normal.z > 0.0f && pBLVFace->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
+            bool bFaceSlopeTooSteep = isTooSteepToClimb(*pBLVFace);
 
             if (bFaceSlopeTooSteep && pBLVFace->boundingBox.z2 - pBLVFace->boundingBox.z1 < 128) // make small slopes walkable
                 bFaceSlopeTooSteep = false;
