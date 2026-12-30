@@ -2712,3 +2712,18 @@ MM6_TEST(LockedDoorTellsSo) {
     game.tick(1);
     EXPECT_EQ(engine->_statusBar->get(), levelString(5));
 }
+
+MM6_TEST(TorchesDontCatchSpace) {
+    // Space did nothing in front of a head of the Superior Temple, the torches next to it caught the key.
+    goToMap(game, "t7.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(-5504, -7100, 1);
+    pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, 60));
+    pParty->_viewYaw = TrigLUT.atan2(0, -1);
+    pParty->_viewPitch = 0;
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(1);
+    EXPECT_EQ(engine->_statusBar->get(), levelString(15));
+}

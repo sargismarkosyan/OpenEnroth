@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/BspRenderer.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -753,7 +754,7 @@ bool Vis::isBillboardPartOfSelection(int billboardId, Vis_SelectionFilter *filte
             MM_WARNING("Unsupported \"exclusion if no event\" type in CVis::isBillboardPartOfSelection");
             return true;
         }
-        if (pLevelDecorations[object_idx].uCog ||
+        if ((pLevelDecorations[object_idx].uCog && !engine->resources()->isMm6()) || // In MM6 torches have it too, without an event.
             pLevelDecorations[object_idx].uEventID)
             return true;
         return pLevelDecorations[object_idx].IsInteractive();
