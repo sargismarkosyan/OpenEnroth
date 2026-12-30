@@ -293,6 +293,16 @@ static float gameSpeed() {
     return result;
 }
 
+/**
+ * Prince Nicolai runs away while the party that travels with him rests.
+ */
+static void maybeLoseNicolaiMm6() {
+    if (!pParty->_questBits[QBIT_MM6_NICOLAI_IN_PARTY] || !pNPCStats->pNPCData[13].Hired())
+        return;
+    current_npc_text.clear();
+    runEvent(EvtContext(EVT_SOURCE_GLOBAL, 20));
+}
+
 void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     bool isLoadingSave = !engine->_pendingLoadFileName.empty();
     std::optional<int> reputation = 0;
@@ -329,7 +339,11 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
             processMm6Messages();
             if (current_screen_type == SCREEN_GAME)
                 viewer.update();
-            if (uGameState == GAME_STATE_PARTY_DIED) {
+            if (current_screen_type == SCREEN_GAME && uGameState == GAME_STATE_PLAYING && std::exchange(pParty->hasRestedMm6, false))
+                maybeLoseNicolaiMm6();
+            if (uGameState == GAME_STATE_PARTY_DIED && viewer.isWorldDoomed()) {
+                viewer.changeMap();
+            } else if (uGameState == GAME_STATE_PARTY_DIED) {
                 passWeekAfterPartyDeath();
                 engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), PartyPlacement(Vec3f(-9728, -11319, 160), 512, 0, 0));
                 viewer.changeMap();

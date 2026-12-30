@@ -319,6 +319,7 @@ struct Party {
     IndexedArray<MonsterId, HOUSE_FIRST_TOWN_HALL, HOUSE_LAST_TOWN_HALL> monster_id_for_hunting;
     IndexedArray<bool, HOUSE_FIRST_TOWN_HALL, HOUSE_LAST_TOWN_HALL> monster_for_hunting_killed;
     unsigned char days_played_without_rest = 0;
+    bool hasRestedMm6 = false; // Cleared once the party is back in the world, where it may find that somebody ran away.
     IndexedBitset<QBIT_FIRST, QBIT_LAST> _questBits;
     IndexedArray<bool, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> pArcomageWins;
     IndexedArray<bool, HOUSE_FIRST_TAVERN_MM6, HOUSE_LAST_TAVERN_MM6> tavernDrinksMm6; // Taverns where the party had a drink.

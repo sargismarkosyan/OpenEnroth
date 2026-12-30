@@ -291,6 +291,7 @@ void finishRest() {
     }
     remainingRestTime = Duration();
     currentRestType = REST_NONE;
+    pParty->hasRestedMm6 = true;
 }
 
 void wait5Minutes() {

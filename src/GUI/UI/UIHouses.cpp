@@ -439,12 +439,12 @@ static constexpr IndexedArray<const char *, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_M
 }};
 
 /**
- * @param house                         600 for the good ending and 601 for the bad one, `hive.evt` enters them like houses.
+ * @param house                         Which ending to show, `hive.evt` enters them like houses.
  * @return                              Always false, there is no house to enter.
  */
-static bool finishGameMm6(int house) {
-    if (house == 600 || house == 601)
-        engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, house == 600, 0);
+static bool finishGameMm6(HouseId house) {
+    if (house == HOUSE_GOOD_ENDING_MM6 || house == HOUSE_BAD_ENDING_MM6)
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, house == HOUSE_GOOD_ENDING_MM6, 0);
     return false;
 }
 
@@ -454,7 +454,7 @@ bool enterHouse(HouseId uHouseID) {
 
     bool isMm6 = engine->resources()->isMm6();
     if (isMm6 && !houseTable.indices().contains(uHouseID))
-        return finishGameMm6(std::to_underlying(uHouseID));
+        return finishGameMm6(uHouseID);
 
     if (uHouseID == HOUSE_THRONEROOM_WIN_GOOD || uHouseID == HOUSE_THRONEROOM_WIN_EVIL) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_ShowGameOverWindow, 0, 0);

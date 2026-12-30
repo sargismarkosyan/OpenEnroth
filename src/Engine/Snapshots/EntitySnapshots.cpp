@@ -1573,6 +1573,63 @@ void reconstruct(const ActorJob_MM7 &src, ActorJob *dst) {
     dst->uMonth = src.month;
 }
 
+static DamageType damageTypeMm6(uint8_t type) {
+    static constexpr std::array<DamageType, 7> DAMAGE_TYPES = {
+        DAMAGE_PHYSICAL, DAMAGE_MIND, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_BODY, DAMAGE_ENERGY
+    };
+    return type < DAMAGE_TYPES.size() ? DAMAGE_TYPES[type] : DAMAGE_PHYSICAL; // Unused second attacks have garbage here.
+}
+
+static MonsterProjectile projectileMm6(uint8_t type) {
+    static constexpr std::array<MonsterProjectile, 10> PROJECTILES = {
+        MONSTER_PROJECTILE_NONE, MONSTER_PROJECTILE_ARROW, MONSTER_PROJECTILE_FLAMING_ARROW, MONSTER_PROJECTILE_FIRE_BOLT, MONSTER_PROJECTILE_AIR_BOLT,
+        MONSTER_PROJECTILE_WATER_BOLT, MONSTER_PROJECTILE_BODY_BOLT, MONSTER_PROJECTILE_SPIRIT_BOLT, MONSTER_PROJECTILE_MIND_BOLT, MONSTER_PROJECTILE_EARTH_BOLT
+    };
+    return type < PROJECTILES.size() ? PROJECTILES[type] : MONSTER_PROJECTILE_NONE;
+}
+
+void reconstruct(const MonsterInfo_MM6 &src, MonsterInfo *dst) {
+    dst->level = src.level;
+    dst->treasureDropChance = src.treasureDropChance;
+    dst->goldDiceRolls = src.goldDiceRolls;
+    dst->goldDiceSides = src.goldDiceSides;
+    dst->treasureLevel = static_cast<ItemTreasureLevel>(src.treasureLevel);
+    dst->treasureType = static_cast<RandomItemType>(src.treasureType);
+    dst->flying = src.flying;
+    dst->movementType = static_cast<MonsterMovementType>(src.movementType);
+    dst->aiType = static_cast<MonsterAiType>(src.aiType);
+    dst->attackPreferences = static_cast<MonsterAttackPreferences>(src.attackPreferences & 0x3F);
+    if (src.attackPreferences & 0x40)
+        dst->attackPreferences |= ATTACK_PREFERENCE_MALE;
+    if (src.attackPreferences & 0x80)
+        dst->attackPreferences |= ATTACK_PREFERENCE_FEMALE;
+    dst->specialAttackType = static_cast<MonsterSpecialAttack>(src.specialAttackType);
+    dst->specialAttackLevel = src.specialAttackLevel;
+    dst->attack1Type = damageTypeMm6(src.attack1Type);
+    dst->attack1DamageDiceRolls = src.attack1DamageDiceRolls;
+    dst->attack1DamageDiceSides = src.attack1DamageDiceSides;
+    dst->attack1DamageBonus = src.attack1DamageBonus;
+    dst->attack1MissileType = projectileMm6(src.attack1MissileType);
+    dst->attack2Chance = src.attack2Chance;
+    dst->attack2Type = damageTypeMm6(src.attack2Type);
+    dst->attack2DamageDiceRolls = src.attack2DamageDiceRolls;
+    dst->attack2DamageDiceSides = src.attack2DamageDiceSides;
+    dst->attack2DamageBonus = src.attack2DamageBonus;
+    dst->attack2MissileType = projectileMm6(src.attack2MissileType);
+    dst->spell1UseChance = src.spellUseChance;
+    dst->spell1Id = static_cast<SpellId>(src.spellId);
+    dst->spell1SkillMastery = CombinedSkillValue::fromJoined(src.spellSkillMastery);
+    dst->resFire = src.resFire;
+    dst->resAir = src.resElectricity;
+    dst->resWater = src.resCold;
+    dst->resBody = src.resPoison;
+    dst->resPhysical = src.resPhysical;
+    dst->resEarth = dst->resMind = dst->resSpirit = dst->resLight = dst->resDark = src.resMagic;
+    dst->numCharactersAttackedPerSpecialAbility = src.numCharactersAttacked;
+    dst->hp = src.hp;
+    dst->ac = src.ac;
+}
+
 void snapshot(const Actor &src, Actor_MM7 *dst) {
     memzero(dst);
 
@@ -1668,9 +1725,12 @@ void snapshot(const Actor &src, Actor_MM7 *dst) {
     dst->summonerId = src.summonerId.packed();
     dst->lastCharacterIdToHit = src.lastCharacterIdToHit.packed();
     dst->uniqueNameIndex = src.uniqueNameIndex;
+    snapshot(src.questName, &dst->name);
 }
 
 void reconstruct(const Actor_MM7 &src, Actor *dst) {
+    if (engine->resources()->isMm6()) // MM7 has the names of all actors there, in the language of the saved game.
+        reconstruct(src.name, &dst->questName);
     dst->npcId = src.npcId;
     dst->attributes = ActorAttributes(src.attributes);
     dst->hp = src.hp;

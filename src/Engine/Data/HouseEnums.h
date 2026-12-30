@@ -583,6 +583,8 @@ enum class HouseId {
     HOUSE_FIRST = HOUSE_WEAPON_SHOP_EMERALD_ISLAND,
     HOUSE_LAST = HOUSE_525,
     HOUSE_LAST_MM6 = 557, // MM6 has more houses.
+    HOUSE_GOOD_ENDING_MM6 = 600, // Not a house, entering it finishes the game.
+    HOUSE_BAD_ENDING_MM6 = 601,
     HOUSE_TEMPLE_FREE_HAVEN_MM6 = 70,
     HOUSE_TEMPLE_BAA_MM6 = 78,
     HOUSE_FIRST_TRAINING_HALL_MM6 = 79,

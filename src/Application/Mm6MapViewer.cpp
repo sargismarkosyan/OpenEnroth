@@ -52,10 +52,12 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/Books/PortalBooksMm6.h"
+#include "GUI/UI/UIHouses.h"
 
 #include "Library/Color/ColorTable.h"
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/Logger/Logger.h"
+#include "Library/Snapshots/CommonSnapshots.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -144,6 +146,13 @@ void Mm6MapViewer::update() {
 }
 
 void Mm6MapViewer::changeMap() {
+    if (isWorldDoomed()) {
+        engine->_pendingTransition.reset();
+        uGameState = GAME_STATE_PLAYING;
+        enterHouse(HOUSE_BAD_ENDING_MM6);
+        return;
+    }
+
     saveCurrentMapDelta();
     pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
     MapDestination destination = *std::exchange(engine->_pendingTransition, std::nullopt);
@@ -214,6 +223,11 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
         if (placement)
             placeParty(*placement);
     }
+    for (Actor &actor : pActors)
+        if ((actor.monsterInfo.id == MONSTER_MM6_REACTOR && pParty->_questBits[QBIT_MM6_REACTOR_DESTROYED]) ||
+            (actor.monsterInfo.id == MONSTER_MM6_DEMON_QUEEN && pParty->_questBits[QBIT_MM6_QUEEN_KILLED]))
+            actor.Remove(); // They don't come back when the map is filled again.
+
     if (indoor)
         pBLVRenderParams->Reset();
 
@@ -226,6 +240,10 @@ void Mm6MapViewer::loadMap(const MapDestination &destination, std::optional<int>
     pGameLoadingUI_ProgressBar->Progress();
     pGameLoadingUI_ProgressBar->Release();
     onMapLoad();
+}
+
+bool Mm6MapViewer::isWorldDoomed() const {
+    return ascii::noCaseEquals(_mapName, "hive") && pParty->_questBits[QBIT_MM6_REACTOR_DESTROYED] && !pParty->_questBits[QBIT_MM6_WORLD_SAVED];
 }
 
 Blob Mm6MapViewer::readMapFile(std::string_view extension) const {
@@ -378,8 +396,14 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
         if (!actor)
             break;
 
-        actor->monsterId = static_cast<MonsterId>(src.monsterId);
+        actor->monsterId = static_cast<MonsterId>(src.monsterInfo.id);
         actor->monsterInfo = pMonsterStats->infos[actor->monsterId];
+        reconstruct(src.monsterInfo, &actor->monsterInfo);
+        actor->hp = src.hp;
+        actor->carriedItemId = static_cast<ItemId>(src.carriedItemId);
+        reconstruct(src.name, &actor->questName);
+        if (actor->questName == "Peasant")
+            actor->questName.clear(); // Peasants get a name of their own.
         actor->pos = actor->initialPosition = src.initialPosition.toFloat();
         actor->guardingPosition = src.guardingPosition.toFloat();
         actor->tetherDistance = src.tetherDistance;

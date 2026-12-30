@@ -42,9 +42,15 @@ class Mm6MapViewer {
     void update();
 
     /**
-     * Moves the party to `Engine::_pendingTransition`.
+     * Moves the party to `Engine::_pendingTransition`, or ends the game if the world is doomed.
      */
     void changeMap();
+
+    /**
+     * @return                          Whether the game is lost once the party leaves the map or dies. That's so in the
+     *                                  Hive after its reactor is destroyed, until the party has won.
+     */
+    [[nodiscard]] bool isWorldDoomed() const;
 
  private:
     void loadMap(const MapDestination &destination, std::optional<int> reputation, bool restorePartyPosition = false);

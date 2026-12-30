@@ -818,6 +818,7 @@ void restAndHeal(Duration restTime) {
     pParty->uCurrentMonth = time.month - 1;
     pParty->uCurrentYear = time.year;
     pParty->restAndHeal();
+    pParty->hasRestedMm6 = true;
 
     for (Character &player : pParty->pCharacters) {
         player.timeToRecovery = 0_ticks;
@@ -969,6 +970,13 @@ void Party::placeHeldItemInInventoryOrDrop() {
 }
 
 bool Party::addItemToParty(Item *pItem, bool isSilent) {
+    if (engine->resources()->isMm6()) { // Scripts don't set these, and without them the prophet can't replace a lost item.
+        if (pItem->itemId == ITEM_MM6_DEVIL_PLANS)
+            _questBits.set(QBIT_MM6_FOUND_DEVIL_PLANS);
+        if (pItem->itemId == ITEM_MM6_DRAGON_CLAW)
+            _questBits.set(QBIT_MM6_FOUND_DRAGON_CLAW);
+    }
+
     if (!pItemTable->items[pItem->itemId].identifyAndRepairDifficulty)
         pItem->SetIdentified();
 

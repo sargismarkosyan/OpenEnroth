@@ -126,6 +126,7 @@ enum class SoundId {
     SOUND_stone_door0301 = 404,
     SOUND_stone_door0401 = 406,
     SOUND_stone_door0501 = 408,
+    SOUND_MM6_QUEEN_KILLED = 997,
     SOUND_MM6_STORY = 999, // The narrator on the new game screen.
     SOUND_hf445a = 5788,
     SOUND_Haste = 10040,

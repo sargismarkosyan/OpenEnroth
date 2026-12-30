@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/DecalBuilder.h"
 #include "Engine/Objects/Decoration.h"
@@ -24,6 +25,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -37,6 +39,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/UI/UIGameMm6.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -1739,6 +1742,40 @@ void Actor::resurrect(unsigned int uActorID) {
     pActor->buffs[ACTOR_BUFF_ENSLAVED].Reset();
 }
 
+/**
+ * What happens in the Hive of MM6 when its reactor is destroyed. Without the Ritual of the Void the world ends, with it
+ * the devils come for the party and the way to their queen opens.
+ */
+static void destroyReactorMm6() {
+    if (!pParty->hasItem(ITEM_MM6_RITUAL_OF_THE_VOID) && pParty->pPickedItem.itemId != ITEM_MM6_RITUAL_OF_THE_VOID) {
+        enterHouse(HOUSE_BAD_ENDING_MM6);
+        return;
+    }
+
+    pParty->_questBits.set(QBIT_MM6_REACTOR_DESTROYED);
+
+    for (Vec3f pos : {Vec3f(4352, 20096, -2256), Vec3f(6016, 21504, -2256), Vec3f(2816, 22016, -2256), Vec3f(2688, 19840, -2256),
+                      Vec3f(1920, 21760, -2256), Vec3f(6144, 19840, -2256), Vec3f(7168, 21760, -2256)})
+        spawnMonsters(1, MONSTER_TIER_C, 1, pos, 0, 0);
+    for (Vec3f pos : {Vec3f(4352, 24704, -2256), Vec3f(2944, 23552, -2256), Vec3f(6144, 23424, -2256), Vec3f(2584, 25728, -2256),
+                      Vec3f(5248, 25728, -2256), Vec3f(1792, 23168, -2256), Vec3f(2688, 25216, -2256), Vec3f(7296, 23040, -2256),
+                      Vec3f(6144, 25088, -2256)})
+        spawnMonsters(0, MONSTER_TIER_C, 1, pos, 0, 0);
+
+    switchDoorAnimation(28, DOOR_ACTION_OPEN);
+    switchDoorAnimation(30, DOOR_ACTION_CLOSE);
+    switchDoorAnimation(51, DOOR_ACTION_OPEN);
+    switchDoorAnimation(52, DOOR_ACTION_OPEN);
+    switchDoorAnimation(53, DOOR_ACTION_CLOSE);
+
+    placeParty(PartyPlacement(Vec3f(3328, 25920, -2256), 512, 0, 0));
+    pAudioPlayer->playUISound(SOUND_teleport);
+
+    for (Character &character : pParty->pCharacters)
+        character.conditions.resetAll();
+    pParty->restAndHeal();
+}
+
 //----- (00402D6E) --------------------------------------------------------
 void Actor::Die(unsigned int uActorID) {
     Actor *actor = &pActors[uActorID];
@@ -1763,8 +1800,16 @@ void Actor::Die(unsigned int uActorID) {
         pMonsterStats->infos[actor->monsterInfo.id].hostilityType == HOSTILITY_FRIENDLY)
         currentLocationInfo().reputation -= 100;
 
+    if (engine->resources()->isMm6() && actor->monsterInfo.id == MONSTER_MM6_DEMON_QUEEN) {
+        pParty->_questBits.set(QBIT_MM6_QUEEN_KILLED);
+        pAudioPlayer->playUISound(SOUND_MM6_QUEEN_KILLED);
+    }
+
     for (SpellBuff &buff : actor->buffs)
         buff.Reset();
+
+    if (engine->resources()->isMm6() && actor->monsterInfo.id == MONSTER_MM6_REACTOR)
+        destroyReactorMm6();
 
     Item drop;
     drop.Reset();
@@ -2348,6 +2393,8 @@ void Actor::ActorDamageFromMonster(Pid attacker_id,
 std::string Actor::GetDisplayName() const {
     if (uniqueNameIndex)
         return pMonsterStats->uniqueNames[uniqueNameIndex];
+    if (!questName.empty())
+        return questName;
     if (npcId)
         return NameAndTitle(getNPCData(npcId));
     return pMonsterStats->infos[monsterInfo.id].name;
@@ -4402,6 +4449,8 @@ void evaluateAoeDamage() {
                                     break;
                                 case OBJECT_Sprite:
                                     ItemDamageFromActor(attack.pid, actorID, attVF);
+                                    break;
+                                case OBJECT_None: // Chest traps and projectiles that are part of a map.
                                     break;
                                 default:
                                     assert(false);

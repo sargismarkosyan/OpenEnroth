@@ -30,6 +30,7 @@ struct IconFrameData;
 class Pid;
 class SoundInfo;
 class SpriteFrame;
+struct MonsterInfo;
 struct TextureFrameData;
 struct TileData;
 struct ActiveOverlay;
@@ -957,17 +958,77 @@ void snapshot(const ActorJob &src, ActorJob_MM7 *dst);
 void reconstruct(const ActorJob_MM7 &src, ActorJob *dst);
 
 
+struct MonsterInfo_MM6 {
+    uint32_t name;
+    uint32_t internalName;
+    uint8_t id; // Row in MM6's monsters.txt.
+    uint8_t level;
+    uint8_t treasureDropChance;
+    uint8_t goldDiceRolls;
+    uint8_t goldDiceSides;
+    uint8_t treasureLevel;
+    uint8_t treasureType;
+    uint8_t flying;
+    uint8_t movementType;
+    uint8_t aiType;
+    uint8_t hostilityType;
+    uint8_t attackPreferences;
+    uint8_t specialAttackType;
+    uint8_t specialAttackLevel;
+    uint8_t attack1Type;
+    uint8_t attack1DamageDiceRolls;
+    uint8_t attack1DamageDiceSides;
+    uint8_t attack1DamageBonus;
+    uint8_t attack1MissileType;
+    uint8_t attack2Chance;
+    uint8_t attack2Type;
+    uint8_t attack2DamageDiceRolls;
+    uint8_t attack2DamageDiceSides;
+    uint8_t attack2DamageBonus;
+    uint8_t attack2MissileType;
+    uint8_t spellUseChance;
+    uint8_t spellId;
+    uint8_t spellSkillMastery;
+    uint8_t resFire;
+    uint8_t resCold;
+    uint8_t resElectricity;
+    uint8_t resPoison;
+    uint8_t resPhysical;
+    uint8_t resMagic;
+    uint8_t numCharactersAttacked;
+    std::array<uint8_t, 5> field_2B;
+    uint32_t hp;
+    uint32_t ac;
+    uint32_t exp; // Not used by MM6 for monsters on the map, same as the two below. It looks them up in monsters.txt.
+    uint32_t baseSpeed;
+    uint32_t recoveryTime;
+    uint32_t field_44;
+};
+static_assert(sizeof(MonsterInfo_MM6) == 0x48);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(MonsterInfo_MM6)
+
+/**
+ * @param src                           Monster of an MM6 map, quest monsters differ from their row in monsters.txt.
+ * @param[in,out] dst                   Row of the monster in monsters.txt, gets everything that the map can change.
+ */
+void reconstruct(const MonsterInfo_MM6 &src, MonsterInfo *dst);
+
+
 struct Actor_MM6 {
     std::array<char, 32> name;
-    std::array<uint8_t, 20> field_20;
-    uint8_t monsterId; // Row in MM6's monsters.txt.
-    std::array<uint8_t, 73> field_35;
+    std::array<uint8_t, 8> field_20;
+    int16_t hp;
+    std::array<uint8_t, 2> field_2A;
+    MonsterInfo_MM6 monsterInfo;
+    std::array<uint8_t, 10> field_74;
     Vec3s pos;
     std::array<uint8_t, 14> field_84;
     Vec3s initialPosition;
     Vec3s guardingPosition;
     uint16_t tetherDistance;
-    std::array<uint8_t, 388> field_A0;
+    std::array<uint8_t, 4> field_A0;
+    uint16_t carriedItemId;
+    std::array<uint8_t, 382> field_A6;
 };
 static_assert(sizeof(Actor_MM6) == 0x224);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM6)

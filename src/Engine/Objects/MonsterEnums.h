@@ -290,6 +290,10 @@ enum class MonsterId {
     MONSTER_UNUSED_RAT_B = 275,
     MONSTER_UNUSED_RAT_C = 276,
 
+    // Monsters of MM6 have their own ids.
+    MONSTER_MM6_DEMON_QUEEN = 172,
+    MONSTER_MM6_REACTOR = 173,
+
     MONSTER_FIRST = MONSTER_ANGEL_A,
     MONSTER_LAST = MONSTER_UNUSED_RAT_C,
 };

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1197,4 +1198,110 @@ MM6_TEST(ItemsFindAPlaceInThePack) {
     character.inventory.take(character.inventory.entry(Pointi(13, 8)));
     EXPECT_FALSE(place({13, 8})); // No room at all.
     EXPECT_EQ(pParty->pPickedItem.itemId, big);
+}
+
+static Actor *findMonster(MonsterId id) {
+    auto pos = std::ranges::find(pActors, id, [](const Actor &actor) { return actor.monsterInfo.id; });
+    return pos == pActors.end() ? nullptr : &*pos;
+}
+
+static void killMonster(EngineController &game, MonsterId id) {
+    Actor *actor = findMonster(id);
+    ASSERT_NE(actor, nullptr);
+    game.runGameRoutine([&] { Actor::Die(actor->id); });
+    game.tick(3);
+}
+
+MM6_TEST(HiveIsWonWithTheRitual) {
+    // Destroying the reactor did nothing, so the game could not be finished.
+    goToMap(game, "hive.blv");
+    pParty->pCharacters[1].inventory.add(Item(ITEM_MM6_RITUAL_OF_THE_VOID));
+    size_t firstDevil = pActors.size();
+    pParty->pCharacters[0].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+
+    killMonster(game, MONSTER_MM6_REACTOR);
+    EXPECT_TRUE(pParty->_questBits[QBIT_MM6_REACTOR_DESTROYED]);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_NEAR(pParty->pos.x, 3328, 64);
+    EXPECT_NEAR(pParty->pos.y, 25920, 64);
+    EXPECT_FALSE(pParty->pCharacters[0].conditions.hasAny({CONDITION_DEAD}));
+    std::map<std::string, int> devils;
+    for (size_t i = firstDevil; i < pActors.size(); i++)
+        devils[pMonsterStats->infos[pActors[i].monsterInfo.id].internalName]++;
+    EXPECT_EQ(devils, (std::map<std::string, int>{{"DemonFlyC", 7}, {"DemonC", 9}}));
+
+    killMonster(game, MONSTER_MM6_DEMON_QUEEN);
+    EXPECT_TRUE(pParty->_questBits[QBIT_MM6_QUEEN_KILLED]);
+    drink(game, 60);
+    game.tick(3);
+    EXPECT_TRUE(pParty->_questBits[QBIT_MM6_WORLD_SAVED]);
+    EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+}
+
+MM6_TEST(HiveIsLostWithoutTheRitual) {
+    goToMap(game, "hive.blv");
+    killMonster(game, MONSTER_MM6_REACTOR);
+    EXPECT_FALSE(pParty->_questBits[QBIT_MM6_REACTOR_DESTROYED]);
+    EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+}
+
+MM6_TEST(LeavingTheHiveTooEarlyLosesTheGame) {
+    goToMap(game, "hive.blv");
+    pParty->pCharacters[1].inventory.add(Item(ITEM_MM6_RITUAL_OF_THE_VOID));
+    killMonster(game, MONSTER_MM6_REACTOR);
+    engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), MAP_START_POINT_PARTY);
+    uGameState = GAME_STATE_CHANGE_LOCATION;
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+}
+
+MM6_TEST(NicolaiRunsAwayAtNight) {
+    // Nicolai stayed with the party forever.
+    prepareDrinker();
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 18)); });
+    EXPECT_TRUE(pNPCStats->pNPCData[13].Hired());
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_REST);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    EXPECT_FALSE(pNPCStats->pNPCData[13].Hired());
+    EXPECT_FALSE(pParty->_questBits[QBIT_MM6_NICOLAI_IN_PARTY]);
+    EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+}
+
+MM6_TEST(OwnerlessFireballHurtsNobody) {
+    // Entering this dungeon closed the game, a fireball that nobody cast flies there.
+    goToMap(game, "d18.blv");
+    EXPECT_FALSE(pActors.empty());
+}
+
+MM6_TEST(QuestMonstersCarryTheirItems) {
+    // Quest monsters were ordinary ones without a name, and the keys and letters they carry didn't exist.
+    goToMap(game, "t8.blv");
+    auto isQ = [](const Actor &actor) { return actor.GetDisplayName() == "Q"; };
+    ASSERT_EQ(std::ranges::count_if(pActors, isQ), 1);
+    EXPECT_EQ(std::ranges::find_if(pActors, isQ)->hp, 16000);
+    EXPECT_EQ(std::ranges::find_if(pActors, isQ)->carriedItemId, ITEM_MM6_HORN_OF_ROS);
+
+    goToMap(game, "zdwj02.blv");
+    auto devil = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.GetDisplayName() == "Devil of Baa"; });
+    ASSERT_NE(devil, pActors.end());
+    game.runGameRoutine([&] {
+        Actor::Die(devil->id);
+        devil->LootActor();
+    });
+    EXPECT_TRUE(pParty->hasItem(ITEM_MM6_DEVIL_PLANS));
+    EXPECT_TRUE(pParty->_questBits[QBIT_MM6_FOUND_DEVIL_PLANS]); // Lets the prophet replace them.
+
+    goToMap(game, "t8.blv");
+    EXPECT_EQ(std::ranges::count_if(pActors, isQ), 1);
+}
+
+MM6_TEST(DemonQueenStaysDead) {
+    pParty->_questBits.set(QBIT_MM6_REACTOR_DESTROYED);
+    pParty->_questBits.set(QBIT_MM6_QUEEN_KILLED);
+    goToMap(game, "hive.blv");
+    EXPECT_EQ(findMonster(MONSTER_MM6_REACTOR)->aiState, Removed);
+    EXPECT_EQ(findMonster(MONSTER_MM6_DEMON_QUEEN)->aiState, Removed);
 }
