@@ -2085,3 +2085,73 @@ MM6_TEST(CompanionsRaiseAllMagic) {
         }
     }
 }
+
+MM6_TEST(SideQuests) {
+    // People give side quests, wait until the job is done, and pay for it.
+    struct Row {
+        int house;
+        int npc;
+        int start;
+        int finish;
+        int questBit;
+        int item; // What they want: a thing, a rescued person, or something done on a map.
+        int person;
+        int doneBit;
+        int gold;
+        int award;
+    };
+    std::vector<Row> rows = {
+        {89, 291, 3, 4, 83, 543, 0, 0, 2000, 53},
+        {89, 291, 5, 6, 84, 475, 0, 0, 5000, 54},
+        {102, 32, 290, 291, 124, 498, 0, 0, 0, 37},
+        {90, 37, 292, 293, 125, 503, 0, 0, 3000, 38},
+        {92, 1, 296, 297, 126, 449, 0, 0, 1000, 39},
+        {433, 77, 303, 304, 128, 479, 0, 0, 5000, 40},
+        {295, 171, 305, 306, 129, 464, 0, 0, 7500, 41},
+        {470, 207, 308, 309, 130, 481, 0, 0, 1000, 42},
+        {385, 267, 310, 311, 131, 0, 0, 23, 3000, 43},
+        {416, 290, 315, 316, 134, 0, 0, 21, 3000, 45},
+        {254, 118, 317, 318, 136, 0, 108, 0, 500, 46},
+        {296, 76, 322, 323, 137, 400, 0, 0, 30000, 47},
+        {89, 3, 324, 325, 138, 0, 193, 0, 2000, 48},
+        {471, 154, 328, 329, 139, 0, 195, 0, 500, 49},
+        {297, 200, 331, 332, 140, 0, 155, 0, 1500, 50},
+        {251, 212, 334, 335, 141, 0, 0, 17, 4000, 52},
+        {245, 201, 355, 356, 144, 480, 0, 0, 5000, 55},
+        {352, 330, 122, 123, 204, 0, 0, 9, 5000, 60}
+    };
+    prepareDrinker();
+    Character &character = pParty->pCharacters[0];
+    for (const Row &row : rows) {
+        SCOPED_TRACE(row.questBit);
+        QuestBit quest = static_cast<QuestBit>(row.questBit);
+        AwardId award = static_cast<AwardId>(row.award);
+        character.inventory.clear();
+
+        ask(game, row.house, row.npc, {row.start, row.finish}); // Comes back with empty hands.
+        leaveHouse(game);
+        EXPECT_TRUE(pParty->_questBits[quest]);
+        EXPECT_FALSE(character._achievedAwardsBits[award]);
+
+        if (row.item) {
+            Item item;
+            item.itemId = static_cast<ItemId>(row.item);
+            ASSERT_TRUE(character.inventory.tryAdd(item));
+        }
+        if (row.person)
+            pNPCStats->pNPCData[row.person].flags |= NPC_HIRED;
+        if (row.doneBit)
+            pParty->_questBits.set(static_cast<QuestBit>(row.doneBit));
+        int gold = pParty->GetGold();
+        uint64_t experience = character.experience;
+
+        ask(game, row.house, row.npc, {row.finish});
+        leaveHouse(game);
+        EXPECT_FALSE(pParty->_questBits[quest]);
+        EXPECT_TRUE(character._achievedAwardsBits[award]);
+        EXPECT_EQ(pParty->GetGold() - gold, row.gold);
+        EXPECT_GT(character.experience, experience);
+        if (row.person)
+            EXPECT_FALSE(pNPCStats->pNPCData[row.person].Hired());
+    }
+}
