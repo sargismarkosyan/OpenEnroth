@@ -563,7 +563,7 @@ int UnprojectX(int x) {
 
 //----- (0046A0F6) --------------------------------------------------------
 int UnprojectY(int y) {
-    return TrigLUT.atan2(pCamera3D->ViewPlaneDistPixels, pViewport.center().y - y);
+    return TrigLUT.atan2(pCamera3D->ViewPlaneDistPixels, pCamera3D->horizonY() - y);
 }
 
 //----- (004C248E) --------------------------------------------------------

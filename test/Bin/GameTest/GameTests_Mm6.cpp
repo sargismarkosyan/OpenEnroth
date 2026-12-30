@@ -21,6 +21,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -3247,4 +3248,16 @@ MM6_TEST(ShiftedRussianTexts) {
         EXPECT_TRUE(levelString(bones).contains("+5")) << bones;
     EXPECT_EQ(levelString(29), "");
     EXPECT_FALSE(levelString(28).empty());
+}
+
+MM6_TEST(ViewAngles) {
+    // The view had the angles of MM7, so everything outdoors looked a quarter too small, and dungeons a bit too close.
+    goToMap(game, "oute3.odm");
+    game.tick(1);
+    EXPECT_NEAR(pCamera3D->ViewPlaneDistPixels, 400, 1); // Same as in the original.
+
+    goToMap(game, "d01.blv");
+    game.tick(1);
+    EXPECT_NEAR(pCamera3D->ViewPlaneDistPixels, 369, 1);
+    EXPECT_NEAR(pCamera3D->horizonY(), 162, 1); // It was in the middle of the view, 18 pixels lower.
 }

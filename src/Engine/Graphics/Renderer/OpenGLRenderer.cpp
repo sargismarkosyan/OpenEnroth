@@ -759,14 +759,14 @@ void OpenGLRenderer::DrawIndoorSky(int uFaceID) {
     // lowers clouds as party goes up
     float  blv_horizon_height_offset = ((pCamera3D->ViewPlaneDistPixels * pCamera3D->vCameraPos.z)
         / (pCamera3D->ViewPlaneDistPixels + pCamera3D->GetFarClip())
-        + (pBLVRenderParams->viewportRect.center().y));
+        + pCamera3D->horizonY());
 
     double cam_y_rot_rad = (double)pCamera3D->_viewPitch * rot_to_rads;
 
     float depth_to_far_clip = std::cos(pCamera3D->_viewPitch * rot_to_rads) * pCamera3D->GetFarClip();
     float height_to_far_clip = std::sin(pCamera3D->_viewPitch * rot_to_rads) * pCamera3D->GetFarClip();
 
-    float blv_bottom_y_proj = ((pBLVRenderParams->viewportRect.center().y) -
+    float blv_bottom_y_proj = (pCamera3D->horizonY() -
         pCamera3D->ViewPlaneDistPixels /
         (depth_to_far_clip + 0.0000001f) *
         (height_to_far_clip - pCamera3D->vCameraPos.z));
@@ -1044,6 +1044,7 @@ void OpenGLRenderer::_set_3d_projection_matrix() {
 
     // build projection matrix with glm
     projmat = glm::perspective(glm::radians(pCamera3D->fov_y_deg), pCamera3D->aspect, near_clip, far_clip);
+    projmat[2][1] = -2.0f * (pViewport.center().y - pCamera3D->horizonY()) / pViewport.h;
 }
 
 // TODO(pskelton): to camera?
@@ -1488,12 +1489,12 @@ void OpenGLRenderer::DrawOutdoorSky() {
     // lowers clouds as party goes up
     float  horizon_height_offset = ((double)(pCamera3D->ViewPlaneDistPixels * pCamera3D->vCameraPos.z)
         / ((double)pCamera3D->ViewPlaneDistPixels + pCamera3D->GetFarClip())
-        + (double)(pViewport.center().y));
+        + (double)pCamera3D->horizonY());
 
     float depth_to_far_clip = std::cos((double)pCamera3D->_viewPitch * rot_to_rads) * pCamera3D->GetFarClip();
     float height_to_far_clip = std::sin((double)pCamera3D->_viewPitch * rot_to_rads) * pCamera3D->GetFarClip();
 
-    float bot_y_proj = ((double)(pViewport.center().y) -
+    float bot_y_proj = ((double)pCamera3D->horizonY() -
         (double)pCamera3D->ViewPlaneDistPixels /
         (depth_to_far_clip + 0.0000001) *
         (height_to_far_clip - (double)pCamera3D->vCameraPos.z));

@@ -105,6 +105,17 @@ void Camera3D::debug_outline_sw(RenderVertexSoft *a2,
     do_draw_debug_line_sw(&a2[uNumVertices - 1], uDiffuse32, a2, uDiffuse32, a5);
 }
 
+float Camera3D::horizontalFov() const {
+    bool isIndoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    int degrees = engine->resources()->isMm6() ? (isIndoor ? 64 : 60) : (isIndoor ? 60 : 75);
+    return degrees * M_PI / 180.0;
+}
+
+float Camera3D::horizonY() const {
+    float offset = engine->resources()->isMm6() ? 0.05f * pViewport.h : 0; // The horizon is above the middle in MM6.
+    return pViewport.center().y - offset;
+}
+
 //----- (004376E7) --------------------------------------------------------
 void Camera3D::CreateViewMatrixAndProjectionScale() {
     // set up view transform matrix (NB orig game has y rotation direction reversed)
@@ -123,28 +134,20 @@ void Camera3D::CreateViewMatrixAndProjectionScale() {
 
     // TODO(pskelton): fov calcs only need recalculating on level change or if we add config option
     // fov projection calcs
-    float halfFovTan = std::tan(odm_fov_rad / 2.0);
-    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
-        halfFovTan = std::tan(blv_fov_rad / 2.0);
-
-    ViewPlaneDistPixels = (double)pViewport.w * 0.5 / halfFovTan;
+    ViewPlaneDistPixels = (double)pViewport.w * 0.5 / std::tan(horizontalFov() / 2.0);
 
     // calculate vertical FOV in degrees for GL rendering
     fov_y_deg = (180.0 / M_PI) * 2.0 * std::atan((pViewport.h / 2.0) / pCamera3D->ViewPlaneDistPixels);
-
-    screenCenterX = (double)pViewport.center().x;
-    screenCenterY = (double)pViewport.center().y - pViewport.y;
 
     aspect = float(pViewport.w / float(pViewport.h));
 }
 
 //----- (004374E8) --------------------------------------------------------
 void Camera3D::BuildViewFrustum() {
-    float HalfAngleX = (M_PI / 2.0) - (odm_fov_rad / 2.0);
-    float HalfAngleY = (M_PI / 2.0) - (std::atan((pViewport.h / 2.0) / pCamera3D->ViewPlaneDistPixels));
-
-    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
-        HalfAngleX = (M_PI / 2.0) - (blv_fov_rad / 2.0);
+    float HalfAngleX = (M_PI / 2.0) - (horizontalFov() / 2.0);
+    float offset = pViewport.center().y - horizonY();
+    float topAngle = (M_PI / 2.0) - std::atan((pViewport.h / 2.0 - offset) / ViewPlaneDistPixels);
+    float bottomAngle = (M_PI / 2.0) - std::atan((pViewport.h / 2.0 + offset) / ViewPlaneDistPixels);
 
     glm::vec3 PlaneVec(0);
 
@@ -160,13 +163,14 @@ void Camera3D::BuildViewFrustum() {
     FrustumPlanes[1].w = glm::dot(glm::vec3(FrustumPlanes[1]), vCameraPos);
 
     // rotate (1,0,0) around y
-    PlaneVec.z = -std::sin(HalfAngleY);
+    PlaneVec.z = -std::sin(topAngle);
     PlaneVec.y = 0.0;
-    PlaneVec.x = std::cos(HalfAngleY);
+    PlaneVec.x = std::cos(topAngle);
     FrustumPlanes[2] = glm::vec4(ViewMatrix * PlaneVec, 1.0);
     FrustumPlanes[2].w = glm::dot(glm::vec3(FrustumPlanes[2]), vCameraPos);
 
-    PlaneVec.z = std::sin(HalfAngleY);
+    PlaneVec.z = std::sin(bottomAngle);
+    PlaneVec.x = std::cos(bottomAngle);
     FrustumPlanes[3] = glm::vec4(ViewMatrix * PlaneVec, 1.0);
     FrustumPlanes[3].w = glm::dot(glm::vec3(FrustumPlanes[3]), vCameraPos);
 }
@@ -279,7 +283,7 @@ bool Camera3D::ClipFaceToFrustum(RenderVertexSoft *pInVertices,
 
 Vec2f Camera3D::Project(const Vec3f& pos) const {
     float viewscalefactor = ViewPlaneDistPixels / pos.x;
-    return { pViewport.center().x - viewscalefactor * pos.y , pViewport.center().y - viewscalefactor * pos.z };
+    return { pViewport.center().x - viewscalefactor * pos.y , horizonY() - viewscalefactor * pos.z };
 }
 
 Vec2f Camera3D::FitToViewport(const Vec2f& projPos) const {

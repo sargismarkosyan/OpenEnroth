@@ -67,17 +67,18 @@ struct Camera3D {
 
     // field of view in vertical direction in degrees for GL
     float fov_y_deg = 0;
-    // centre of the game viewport
-    float screenCenterX = 0;
-    float screenCenterY = 0;
     // these are the effective focal distances of the camera in screen space pixels.
     float ViewPlaneDistPixels = 0;
 
-    // Camera field of view angles in degrees and radians
-    int odm_fov_deg = 75;
-    float odm_fov_rad = odm_fov_deg * M_PI / 180.0f;
-    int blv_fov_deg = 60;
-    float blv_fov_rad = blv_fov_deg * M_PI / 180.0f;
+    /**
+     * @return                          Field of view of the current level in horizontal direction, in radians.
+     */
+    float horizontalFov() const;
+
+    /**
+     * @return                          Screen height of the horizon when the camera looks straight ahead, in pixels.
+     */
+    float horizonY() const;
 
     // game viewport aspect ratio
     float aspect = 0;
