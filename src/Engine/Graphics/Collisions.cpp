@@ -628,8 +628,10 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying, 
         bool isInCrowd = actorCollisions > 1;
 
         if (collision_state.adjusted_move_distance > collision_state.move_distance) collision_state.adjusted_move_distance = collision_state.move_distance;
-        Vec3f adjusted_pos = actor.pos + (collision_state.adjusted_move_distance - closestdist) * collision_state.direction;
-        collision_state.collisionPos -= closestdist * collision_state.direction;
+        bool isBlocked = collision_state.adjusted_move_distance < collision_state.move_distance;
+        float stepBack = isBlocked ? closestdist : 0;
+        Vec3f adjusted_pos = actor.pos + (collision_state.adjusted_move_distance - stepBack) * collision_state.direction;
+        collision_state.collisionPos -= stepBack * collision_state.direction;
 
         int newFaceID = -1;
         float newFloorZ = GetIndoorFloorZ(adjusted_pos, &collision_state.uSectorID, &newFaceID);
@@ -940,12 +942,14 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
                 break; // No portal collisions => can break.
         }
 
-        // Set new position but moved back slightly so we never touch the face
+        // Set new position but moved back slightly so we never touch the face that we ran into
         if (collision_state.adjusted_move_distance > collision_state.move_distance)
             collision_state.adjusted_move_distance = collision_state.move_distance;
-        Vec3f adjusted_pos = pParty->pos + (collision_state.adjusted_move_distance - closestdist) * collision_state.direction;
+        bool isBlocked = collision_state.adjusted_move_distance < collision_state.move_distance;
+        float stepBack = isBlocked ? closestdist : 0;
+        Vec3f adjusted_pos = pParty->pos + (collision_state.adjusted_move_distance - stepBack) * collision_state.direction;
         // Adjust the collision position with the same offset
-        collision_state.collisionPos -= closestdist * collision_state.direction;
+        collision_state.collisionPos -= stepBack * collision_state.direction;
 
         float adjusted_floor_z = GetIndoorFloorZ(adjusted_pos + Vec3f(0, 0, collision_state.radius_lo), &collision_state.uSectorID, faceId);
         if (adjusted_floor_z == -30000 || adjusted_floor_z - pParty->pos.z > 128)

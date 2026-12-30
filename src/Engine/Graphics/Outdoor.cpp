@@ -1055,6 +1055,7 @@ void ODM_ProcessPartyActions() {
 
     // TODO(captainurist): #time think about a better way to write this formula.
     int64_t dturn = gameTimer->dt().ticks() * pParty->_yawRotationSpeed * TrigLUT.uIntegerPi / 180 / Duration::TICKS_PER_REALTIME_SECOND;
+    float strafeMultiplier = engine->resources()->isMm6() ? 0.5f : 0.75f;
     while (pPartyActionQueue->uNumActions) {
         switch (pPartyActionQueue->Next()) {
             case PARTY_FlyUp:
@@ -1127,11 +1128,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x -= 3 * dx / 4;
+                partyInputSpeed.x -= dx * strafeMultiplier;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y += 3 * dy / 4;
+                partyInputSpeed.y += dy * strafeMultiplier;
 
                 partyIsWalking = true;
             } break;
@@ -1140,11 +1141,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x += 3 * dx / 4;
+                partyInputSpeed.x += dx * strafeMultiplier;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y -= 3 * dy / 4;
+                partyInputSpeed.y -= dy * strafeMultiplier;
 
                 partyIsWalking = true;
             } break;

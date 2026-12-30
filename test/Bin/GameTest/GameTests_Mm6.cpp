@@ -19,6 +19,7 @@
 #include "Application/Startup/CrashReport.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Components/Deterministic/EngineDeterministicComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Camera.h"
@@ -3260,4 +3261,40 @@ MM6_TEST(ViewAngles) {
     game.tick(1);
     EXPECT_NEAR(pCamera3D->ViewPlaneDistPixels, 369, 1);
     EXPECT_NEAR(pCamera3D->horizonY(), 162, 1); // It was in the middle of the view, 18 pixels lower.
+}
+
+MM6_TEST(WalkingSpeed) {
+    // Strafing was half again too fast outdoors, and in dungeons the party and monsters were slower the more frames there were.
+    // Returns units per second.
+    auto speed = [&](std::initializer_list<PlatformKey> keys) {
+        for (PlatformKey key : keys)
+            game.pressKey(key);
+        game.tick(10); // Pick up speed.
+        Vec3f start = pParty->pos;
+        game.tick(50);
+        float result = (pParty->pos - start).xy().length() / 0.4f;
+        for (PlatformKey key : keys)
+            game.releaseKey(key);
+        game.tick(10); // Slow down.
+        return result;
+    };
+
+    struct {
+        std::string map;
+        Vec3f pos;
+        int yaw;
+    } rows[] = {
+        {"oute3.odm", Vec3f(-9963, -5826, 161), 0},
+        {"d01.blv", Vec3f(576, 6700, 193), 1536},
+    };
+    for (const auto &row : rows) {
+        SCOPED_TRACE(row.map);
+        goToMap(game, row.map);
+        ::application->component<EngineDeterministicComponent>()->restart(8, RANDOM_ENGINE_MERSENNE_TWISTER); // 125 frames per second.
+        pActors.clear();
+        pParty->pos = row.pos;
+        pParty->_viewYaw = row.yaw;
+        EXPECT_NEAR(speed({PlatformKey::KEY_CONTROL, PlatformKey::KEY_RIGHT}), 192, 8); // Same as in the original.
+        EXPECT_NEAR(speed({PlatformKey::KEY_UP}), 768, 16);
+    }
 }
