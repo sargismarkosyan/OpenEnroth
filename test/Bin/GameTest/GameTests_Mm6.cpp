@@ -2634,3 +2634,32 @@ MM6_TEST(Statuettes) {
     EXPECT_TRUE(everyoneHas(56));
     EXPECT_EQ(pParty->pCharacters[0].experience, experience + 75000);
 }
+
+MM6_TEST(FarMonstersAreVisible) {
+    // Monsters at the other end of a long hall in the Lair of the Wolf were not drawn.
+    goToMap(game, "d17.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    Actor &monster = pActors[0];
+    monster.aiState = Standing;
+    monster.moveSpeed = 0;
+    monster.pos = Vec3f(0, 4096, 2);
+    monster.sectorId = pIndoor->GetSector(monster.pos + Vec3f(0, 0, 60));
+    pParty->pos = Vec3f(-512, 21504, 2);
+    pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, 60));
+    pParty->_viewYaw = TrigLUT.atan2(512, -17408);
+    pParty->_viewPitch = 0;
+    game.tick(1);
+    EXPECT_TRUE(std::ranges::any_of(std::span(pBillboardRenderList).first(uNumBillboardsToDraw),
+                                    [](const RenderBillboard &billboard) { return billboard.object_pid == Pid(OBJECT_Actor, 0); }));
+}
+
+MM6_TEST(PartyWithoutFloorGoesBack) {
+    // The game quit when the party got to a place without a floor.
+    goToMap(game, "d01.blv");
+    game.tick(1);
+    Vec3f pos = pParty->pos;
+    pParty->pos = Vec3f(30000, 30000, 0);
+    game.tick(1);
+    EXPECT_EQ(pParty->pos, pos);
+}

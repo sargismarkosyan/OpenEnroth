@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Viewport.h"
@@ -31,6 +32,8 @@ float Camera3D::GetFarClip() const {
     // TODO(pskelton): do we want to be overriding the config value here?
     if (engine->_currentLoadedMapId == MAP_WROMTHRAXS_CAVE)
         return 25000.0f;
+    if (engine->resources()->isMm6() && uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        return 65536.0f; // Farther than any two points of a level.
     return engine->config->graphics.ClipFarDistance.value();
 }
 

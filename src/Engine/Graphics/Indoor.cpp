@@ -1336,6 +1336,7 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
     bool on_water = false;
     bool bFeatherFall;
 
+    static Vec3f lastPosWithFloor;
     int faceId = -1;
     float floorZ = GetIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &pBLVRenderParams->uPartySectorID, &faceId);
 
@@ -1344,10 +1345,13 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
     if (floorZ == -30000 || faceId == -1) {
         floorZ = GetApproximateIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &pBLVRenderParams->uPartySectorID, &faceId);
         if (floorZ == -30000 || faceId == -1) {
-            assert(false); // level built with errors
+            assert(engine->resources()->isMm6()); // level built with errors
+            pParty->pos = lastPosWithFloor;
+            pParty->uFallStartZ = lastPosWithFloor.z;
             return;
         }
     }
+    lastPosWithFloor = pParty->pos;
 
     int fall_start;
     if (pParty->FeatherFallActive() || pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT)
