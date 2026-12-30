@@ -203,9 +203,11 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                 buff.Reset();
             for (Character &character : pParty->pCharacters) {
                 int bonus = character.GetParameterBonus(character.GetActualPersonality()) + character.GetParameterBonus(character.GetActualLuck());
-                if (grng->random(std::max(bonus + 30, 1)) < 30)
+                if (grng->random(std::max(bonus + 30, 1)) < 30) {
                     for (SpellBuff &buff : character.pCharacterBuffs)
                         buff.Reset();
+                    spell_fx_renderer->playMm6PortraitOverlay(11210, character.characterIndex());
+                }
             }
             pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
             return;

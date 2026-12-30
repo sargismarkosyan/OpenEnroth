@@ -485,6 +485,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue) {
 //----- (0044A5CB) --------------------------------------------------------
 void setEvtVariable(Character &character, EvtVariable var_type, int var_value) {
     int gold = 0, food = 0;
+    bool isNewQuest = false;
     LocationInfo *ddm;
     Item item;
 
@@ -583,18 +584,19 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value) {
             return;
         case VAR_Award:
             character.giveAward(static_cast<AwardId>(var_value));
+            if (engine->resources()->isMm6())
+                character.PlayAwardSound_Anim_Face(SPEECH_AWARD_GOT);
             return;
         case VAR_Experience:
             character.experience = var_value;
             character.PlayAwardSound_Anim();
             return;
         case VAR_QBits_QuestsDone:
-            if (!pParty->_questBits[static_cast<QuestBit>(var_value)] && !pQuestTable[static_cast<QuestBit>(var_value)].empty()) {
+            isNewQuest = !pParty->_questBits[static_cast<QuestBit>(var_value)] && !pQuestTable[static_cast<QuestBit>(var_value)].empty();
+            if (isNewQuest)
                 bFlashQuestBook = true;
-                spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, character.characterIndex());
-                character.PlayAwardSound();
-                character.playReaction(SPEECH_QUEST_GOT);
-            }
+            if (isNewQuest || engine->resources()->isMm6())
+                character.PlayAwardSound_Anim_Face(SPEECH_QUEST_GOT);
             pParty->_questBits.set(static_cast<QuestBit>(var_value));
             return;
         case VAR_PlayerItemInHands:
@@ -681,12 +683,12 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value) {
         case VAR_AccuracyBonus:
         case VAR_ActualAccuracy:
             character._statBonuses[ATTRIBUTE_ACCURACY] = (uint8_t)var_value;
-            character.PlayAwardSound_Anim_Face(SPEECH_STAT_BASE_INC);
+            character.PlayAwardSound_Anim_Face(engine->resources()->isMm6() ? SPEECH_STAT_BONUS_INC : SPEECH_STAT_BASE_INC);
             return;
         case VAR_LuckBonus:
         case VAR_ActualLuck:
             character._statBonuses[ATTRIBUTE_LUCK] = (uint8_t)var_value;
-            character.PlayAwardSound_Anim_Face(SPEECH_STAT_BASE_INC);
+            character.PlayAwardSound_Anim_Face(engine->resources()->isMm6() ? SPEECH_STAT_BONUS_INC : SPEECH_STAT_BASE_INC);
             return;
         case VAR_FireResistance:
             character.sResFireBase = (uint8_t)var_value;
@@ -848,6 +850,8 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value) {
             return;
         case VAR_PlayerBits:
             character._characterEventBits.set(var_value);
+            if (engine->resources()->isMm6())
+                character.PlayAwardSound_Anim();
             return;
         case VAR_NPCs2:
             pParty->hirelingScrollPosition = 0;
@@ -1062,6 +1066,7 @@ static void addJoinedSkillValue(Character &character, Skill skill, int joinedVal
 //----- (0044AFFB) --------------------------------------------------------
 void addEvtVariable(Character &character, EvtVariable var_type, signed int val) {
     int food = 0;
+    bool isNewQuest = false;
     LocationInfo *ddm;
     Item item;
 
@@ -1158,7 +1163,7 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.sAgeModifier += val;
             return;
         case VAR_Award:
-            if (!character._achievedAwardsBits[static_cast<AwardId>(val)] && !pAwards[static_cast<AwardId>(val)].pText.empty())
+            if (engine->resources()->isMm6() || (!character._achievedAwardsBits[static_cast<AwardId>(val)] && !pAwards[static_cast<AwardId>(val)].pText.empty()))
                 character.PlayAwardSound_Anim97_Face(SPEECH_AWARD_GOT);
             character._achievedAwardsBits.set(static_cast<AwardId>(val));
             return;
@@ -1167,10 +1172,11 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97();
             return;
         case VAR_QBits_QuestsDone:
-            if (!pParty->_questBits[static_cast<QuestBit>(val)] && !pQuestTable[static_cast<QuestBit>(val)].empty()) {
+            isNewQuest = !pParty->_questBits[static_cast<QuestBit>(val)] && !pQuestTable[static_cast<QuestBit>(val)].empty();
+            if (isNewQuest)
                 bFlashQuestBook = true;
+            if (isNewQuest || engine->resources()->isMm6())
                 character.PlayAwardSound_Anim97_Face(SPEECH_QUEST_GOT);
-            }
             pParty->_questBits.set(static_cast<QuestBit>(val));
             return;
         case VAR_PlayerItemInHands:
@@ -1407,6 +1413,10 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97();
             return;
         case VAR_AutoNotes:
+            if (engine->resources()->isMm6()) {
+                character.giveAutonote(val);
+                return;
+            }
             if (!pParty->_autonoteBits[val] && !pAutonoteTxt[val].pText.empty()) {
                 character.playReaction(SPEECH_AWARD_GOT);
                 bFlashAutonotesBook = true;
@@ -1418,6 +1428,8 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             return;
         case VAR_PlayerBits:
             character._characterEventBits.set(val);
+            if (engine->resources()->isMm6())
+                character.PlayAwardSound_Anim97();
             return;
         case VAR_NPCs2:
             pParty->hirelingScrollPosition = 0;
@@ -1659,6 +1671,8 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
         case VAR_QBits_QuestsDone:
             pParty->_questBits.reset(static_cast<QuestBit>(pValue));
             character.playReaction(SPEECH_AWARD_GOT);
+            if (engine->resources()->isMm6())
+                character.PlayAwardSound_AnimSubtract();
             return true;
         case VAR_PlayerItemInHands:
             for (InventoryEntry entry : character.inventory.entries()) {

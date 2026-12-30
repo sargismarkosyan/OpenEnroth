@@ -1666,6 +1666,14 @@ static bool canBeStolenMm6(InventoryEntry entry) {
     return entry.zone() == INVENTORY_ZONE_GRID && !entry->standardEnchantment && entry->specialEnchantment == ITEM_ENCHANTMENT_NULL && !entry->IsBroken();
 }
 
+static void playSpecialAttackAnim(MonsterSpecialAttack attack, int characterIndex) {
+    if (engine->resources()->isMm6()) {
+        spell_fx_renderer->playMm6PortraitOverlay(10990 + 10 * std::to_underlying(attack), characterIndex);
+    } else {
+        spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, characterIndex);
+    }
+}
+
 //----- (0048DCF6) --------------------------------------------------------
 int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *pActor) { // long function - consider breaking into two??
     if (engine->callObserver)
@@ -1808,112 +1816,112 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
             case SPECIAL_ATTACK_CURSE:
                 SetCondition(CONDITION_CURSED, 1);
                 pAudioPlayer->playUISound(SOUND_star1);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_WEAK:
                 SetCondition(CONDITION_WEAK, 1);
                 pAudioPlayer->playUISound(SOUND_star1);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_SLEEP:
                 SetCondition(CONDITION_SLEEP, 1);
                 pAudioPlayer->playUISound(SOUND_star1);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_DRUNK:
                 SetCondition(CONDITION_DRUNK, 1);
                 pAudioPlayer->playUISound(SOUND_star1);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_INSANE:
                 SetCondition(CONDITION_INSANE, 1);
                 pAudioPlayer->playUISound(SOUND_star4);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_POISON_WEAK:
                 SetCondition(CONDITION_POISON_WEAK, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_POISON_MEDIUM:
                 SetCondition(CONDITION_POISON_MEDIUM, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_POISON_SEVERE:
                 SetCondition(CONDITION_POISON_SEVERE, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_DISEASE_WEAK:
                 SetCondition(CONDITION_DISEASE_WEAK, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_DISEASE_MEDIUM:
                 SetCondition(CONDITION_DISEASE_MEDIUM, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_DISEASE_SEVERE:
                 SetCondition(CONDITION_DISEASE_SEVERE, 1);
                 pAudioPlayer->playUISound(SOUND_star2);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_PARALYZED:
                 SetCondition(CONDITION_PARALYZED, 1);
                 pAudioPlayer->playUISound(SOUND_star4);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_UNCONSCIOUS:
                 SetCondition(CONDITION_UNCONSCIOUS, 1);
                 pAudioPlayer->playUISound(SOUND_star4);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_DEAD:
                 SetCondition(CONDITION_DEAD, 1);
                 pAudioPlayer->playUISound(SOUND_eradicate);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_PETRIFIED:
                 SetCondition(CONDITION_PETRIFIED, 1);
                 pAudioPlayer->playUISound(SOUND_eradicate);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_ERADICATED:
                 SetCondition(CONDITION_ERADICATED, 1);
                 pAudioPlayer->playUISound(SOUND_eradicate);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
@@ -1925,7 +1933,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                     itemtobreak->SetBroken();
                     pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
                 }
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
@@ -1934,7 +1942,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 if (isMm6) {
                     pActor->carriedItemId = inventory.take(itemtostealinvindex).itemId;
                     pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
-                    spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                    playSpecialAttackAnim(attType, whichplayer);
                     return 1;
                 }
 
@@ -1942,14 +1950,14 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 if (pActor->items[0].itemId != ITEM_NULL) {
                     actoritems = &pActor->items[1];
                     if (pActor->items[1].itemId != ITEM_NULL) {
-                        spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                        playSpecialAttackAnim(attType, whichplayer);
                         return 1;
                     }
                 }
 
                 *actoritems = inventory.take(itemtostealinvindex);
                 pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
             }
@@ -1958,7 +1966,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 playReaction(SPEECH_AGING);
                 ++this->sAgeModifier;
                 pAudioPlayer->playUISound(SOUND_eleccircle);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
@@ -1966,14 +1974,14 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 playReaction(SPEECH_SP_DRAINED);
                 this->mana = 0;
                 pAudioPlayer->playUISound(SOUND_eleccircle);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
             case SPECIAL_ATTACK_FEAR:
                 SetCondition(CONDITION_FEAR, 1);
                 pAudioPlayer->playUISound(SOUND_star1);
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                playSpecialAttackAnim(attType, whichplayer);
                 return 1;
                 break;
 
@@ -3984,7 +3992,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
 }
 
 void Character::giveAward(AwardId award) {
-    if (!_achievedAwardsBits[award] && !pAwards[award].pText.empty()) {
+    if (!engine->resources()->isMm6() && !_achievedAwardsBits[award] && !pAwards[award].pText.empty()) {
         PlayAwardSound_Anim();
         playReaction(SPEECH_AWARD_GOT);
     }
@@ -3992,6 +4000,11 @@ void Character::giveAward(AwardId award) {
 }
 
 void Character::giveAutonote(int autonote) {
+    if (engine->resources()->isMm6()) {
+        pParty->_autonoteBits.set(autonote); // Silent in MM6.
+        return;
+    }
+
     if (!pParty->_autonoteBits[autonote] && !pAutonoteTxt[autonote].pText.empty()) {
         spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, characterIndex());
         playReaction(SPEECH_AWARD_GOT);
@@ -4017,10 +4030,21 @@ void Character::PlayAwardSound_Anim() {
     PlayAwardSound();
 }
 
+static void playEventAnim(SpellId anim, SpeechId speech, int characterIndex) {
+    if (engine->resources()->isMm6() && speech == SPEECH_STAT_BASE_INC) {
+        spell_fx_renderer->playMm6PortraitOverlay(24, characterIndex);
+    } else if (engine->resources()->isMm6() && speech == SPEECH_STAT_BONUS_INC) {
+        spell_fx_renderer->playMm6PortraitOverlay(22, characterIndex);
+    } else {
+        spell_fx_renderer->SetPlayerBuffAnim(anim, characterIndex);
+    }
+}
+
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim_Face(SpeechId speech) {
     this->playReaction(speech);
-    PlayAwardSound_Anim();
+    playEventAnim(BECOME_MAGIC_GUILD_MEMBER, speech, characterIndex());
+    PlayAwardSound();
 }
 
 //----- (new function) --------------------------------------------------------
@@ -4040,7 +4064,8 @@ void Character::PlayAwardSound_Anim97() {
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim97_Face(SpeechId speech) {
     this->playReaction(speech);
-    PlayAwardSound_Anim97();
+    playEventAnim(SPELL_QUEST_COMPLETED, speech, characterIndex());
+    PlayAwardSound();
 }
 
 //----- (new function) --------------------------------------------------------
@@ -4063,7 +4088,8 @@ void Character::PlayAwardSound_AnimSubtract() {
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_AnimSubtract_Face(SpeechId speech) {
     this->playReaction(speech);
-    PlayAwardSound_AnimSubtract();
+    playEventAnim(SPELL_STAT_DECREASE, speech, characterIndex());
+    PlayAwardSound();
 }
 
 //----- (new function) --------------------------------------------------------

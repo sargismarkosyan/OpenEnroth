@@ -45,6 +45,7 @@
 #include "Engine/Objects/ItemUseMm6.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/CastSpellMm6.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
@@ -441,6 +442,57 @@ MM6_TEST(BaaTempleBlesses) {
     game.tick(2);
     EXPECT_EQ(currentLocationInfo().reputation, 100);
     EXPECT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_MM6_GUARDIAN_ANGEL].Active());
+}
+
+MM6_TEST(PortraitEffects) {
+    // Every piece of good news had the same sparkles on the portrait, and healing in a temple, losses and the special attacks
+    // of monsters had none.
+    auto effects = [] {
+        std::vector<std::pair<int, int>> result;
+        for (const Mm6PortraitOverlay &overlay : engine->spell_fx_renedrer->mm6PortraitOverlays)
+            result.push_back({overlay.characterIndex, overlay.spriteId});
+        engine->spell_fx_renedrer->mm6PortraitOverlays.clear();
+        return result;
+    };
+    using Effects = std::vector<std::pair<int, int>>;
+
+    goToMap(game, "oute3.odm");
+    prepareDrinker().health = 1;
+    pParty->SetGold(1000);
+    effects();
+    game.runGameRoutine([] {
+        ASSERT_TRUE(enterHouse(static_cast<HouseId>(69)));
+        createHouseUI(static_cast<HouseId>(69));
+    });
+    game.tick(1);
+    game.runGameRoutine([] { window_SpeakInHouse->houseDialogueOptionSelected(DIALOGUE_TEMPLE_HEAL); });
+    game.tick(1);
+    EXPECT_EQ(effects(), Effects({{0, 512}}));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+
+    drink(game, 150); // A well, might for a day and a note.
+    EXPECT_EQ(effects(), Effects({{0, 518}}));
+
+    game.runGameRoutine([] {
+        pParty->pCharacters[1].conditions.resetAll();
+        while (!pParty->pCharacters[1].ReceiveSpecialAttackEffect(SPECIAL_ATTACK_POISON_WEAK, nullptr)) {}
+        pParty->pCharacters[2].health = 50;
+        pParty->pCharacters[2].PlayAwardSound_AnimSubtract();
+    });
+    EXPECT_EQ(effects(), Effects({{1, 637}, {2, 512}}));
+
+    goToMap(game, "outd2.odm");
+    effects();
+    drink(game, 261); // The shrine of might, two quest marks before the gift.
+    EXPECT_EQ(effects(), Effects({{0, 512}, {0, 512}, {0, 524}, {1, 524}, {2, 524}, {3, 524}}));
+
+    drink(game, 100);
+    game.tick(30);
+    EXPECT_EQ(effects(), Effects()); // They end by themselves.
 }
 
 MM6_TEST(TavernFood) {
@@ -3464,6 +3516,8 @@ GAME_TEST(Mm6, StandingOnTileBorders) {
 
 GAME_TEST(Mm6, ChandeliersGiveLight) {
     // Chandeliers, braziers and crystals in dungeons gave no light, only torches did.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
     game.startNewGame();
     goToMap(game, "d19.blv");
     EXPECT_EQ(pStationaryLightsStack->uNumLightsActive, 3);

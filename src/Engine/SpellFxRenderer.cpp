@@ -31,7 +31,7 @@
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/OverlayTable.h"
 
-static constexpr int MM6_OVERLAY_GOOD_NEWS = 24;
+static constexpr int MM6_OVERLAY_EVENT = 20;
 static constexpr std::array<int, 4> MM6_PORTRAIT_CENTER_X = {51, 164, 277, 390};
 
 static constexpr std::array<Vec3f, 66> sphereVertPos = { // vertices for spheres
@@ -1122,27 +1122,31 @@ bool SpellFxRenderer::RenderAsSprite(SpriteObject *a2) {
     }
 }
 
+void SpellFxRenderer::playMm6PortraitOverlay(int overlayId, int characterIndex) {
+    auto overlay = std::ranges::find(pOverlayTable->overlays, overlayId, &OverlayData::uOverlayID);
+    if (overlay == pOverlayTable->overlays.end())
+        return;
+
+    int spriteId = overlay->uSpriteFramesetID;
+    mm6PortraitOverlays.push_back({characterIndex, spriteId, 0_ticks, pSpriteFrameTable->pSpriteSFrames[spriteId].animationLength});
+}
+
 //----- (004A89BD) --------------------------------------------------------
 void SpellFxRenderer::SetPlayerBuffAnim(SpellId uSpellID,
                                         uint16_t uPlayerID) {
+    if (engine->resources()->isMm6()) {
+        int overlayId = MM6_OVERLAY_EVENT;
+        if (isRegularSpell(uSpellID))
+            overlayId = (std::to_underlying(magicSchoolForSpell(uSpellID)) + 1) * 1000 + spellIndexInMagicSchool(uSpellID) * 10;
+        playMm6PortraitOverlay(overlayId, uPlayerID);
+        return;
+    }
+
     PlayerBuffAnim *pBuffAnim = &pCharacterBuffs[uPlayerID];
     const char *iconName;
 
     pBuffAnim->uSpellAnimTimeElapsed = 0_ticks;
     pBuffAnim->bRender = uSpellID != SPELL_NONE;
-
-    if (engine->resources()->isMm6()) {
-        int overlayId = MM6_OVERLAY_GOOD_NEWS;
-        if (isRegularSpell(uSpellID))
-            overlayId = (std::to_underlying(magicSchoolForSpell(uSpellID)) + 1) * 1000 + spellIndexInMagicSchool(uSpellID) * 10;
-        auto overlay = std::ranges::find(pOverlayTable->overlays, overlayId, &OverlayData::uOverlayID);
-        pBuffAnim->bRender = overlay != pOverlayTable->overlays.end() && uSpellID != SPELL_DISEASE && uSpellID != SPELL_STAT_DECREASE;
-        if (pBuffAnim->bRender) {
-            pBuffAnim->uSpellIconID = overlay->uSpriteFramesetID;
-            pBuffAnim->uSpellAnimTime = pSpriteFrameTable->pSpriteSFrames[overlay->uSpriteFramesetID].animationLength;
-        }
-        return;
-    }
 
     switch (uSpellID) {
         case SPELL_DISEASE:
@@ -1313,10 +1317,17 @@ void SpellFxRenderer::RenderSpecialEffects() {
 
 void SpellFxRenderer::resetPlayerBuffAnims() {
     pCharacterBuffs.fill(PlayerBuffAnim());
+    mm6PortraitOverlays.clear();
 }
 
 //----- (004A902A) --------------------------------------------------------
 void SpellFxRenderer::DrawPlayerBuffAnims() {
+    for (Mm6PortraitOverlay &overlay : mm6PortraitOverlays)
+        overlay.elapsed += gameTimer->dt();
+    std::erase_if(mm6PortraitOverlays, [](const Mm6PortraitOverlay &overlay) { return overlay.elapsed >= overlay.length; });
+    for (const Mm6PortraitOverlay &overlay : mm6PortraitOverlays)
+        drawSprite2D(overlay.spriteId, overlay.elapsed, {MM6_PORTRAIT_CENTER_X[overlay.characterIndex], 462});
+
     for (unsigned i = 0; i < 4; ++i) {
         PlayerBuffAnim *buff = &pCharacterBuffs[i];
         if (!buff->bRender) continue;
@@ -1324,11 +1335,6 @@ void SpellFxRenderer::DrawPlayerBuffAnims() {
         buff->uSpellAnimTimeElapsed += gameTimer->dt();
         if (buff->uSpellAnimTimeElapsed >= buff->uSpellAnimTime) {
             buff->bRender = false;
-            continue;
-        }
-
-        if (engine->resources()->isMm6()) {
-            drawSprite2D(buff->uSpellIconID, buff->uSpellAnimTimeElapsed, {MM6_PORTRAIT_CENTER_X[i], 462});
             continue;
         }
 

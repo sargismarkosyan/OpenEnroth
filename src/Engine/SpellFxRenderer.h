@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <cstdint>
+#include <vector>
 
 #include "Engine/Spells/SpellEnums.h"
 
@@ -59,6 +60,13 @@ struct PlayerBuffAnim {
     Duration uSpellAnimTimeElapsed;
     Duration uSpellAnimTime;
     int uSpellIconID = 0;
+};
+
+struct Mm6PortraitOverlay {
+    int characterIndex = 0;
+    int spriteId = 0;
+    Duration elapsed;
+    Duration length;
 };
 
 struct ProjectileAnim {
@@ -132,6 +140,14 @@ struct SpellFxRenderer {
     // void _4A80DC_implosion_particle_sw(SpriteObject *a2);
     bool RenderAsSprite(SpriteObject *a2);
     void SetPlayerBuffAnim(SpellId uSpellID, uint16_t uPlayerID);
+
+    /**
+     * Plays an effect over a character's portrait. MM6 only.
+     *
+     * @param overlayId                 Id of the effect in MM6's `doverlay.bin`, nothing plays if there is no such effect.
+     * @param characterIndex            Index of the character, from 0.
+     */
+    void playMm6PortraitOverlay(int overlayId, int characterIndex);
     void resetPlayerBuffAnims();
     void SetPartyBuffAnim(SpellId uSpellID);
     void FadeScreen__like_Turn_Undead_and_mb_Armageddon(Color uDiffuseColor, Duration uFadeTime);
@@ -146,6 +162,7 @@ struct SpellFxRenderer {
     int field_204 = 0; // fireball sphere tally
 
     std::array<PlayerBuffAnim, 4> pCharacterBuffs;
+    std::vector<Mm6PortraitOverlay> mm6PortraitOverlays;
     std::array<ProjectileAnim, 32> pProjectiles;
     int uNumProjectiles = 0;
     SpellFX_Billboard *_spellFXSphereInstance = nullptr;

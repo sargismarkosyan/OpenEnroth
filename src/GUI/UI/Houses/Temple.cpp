@@ -12,6 +12,7 @@
 #include "Engine/PriceCalculator.h"
 #include "Engine/LocationInfo.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Party.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -63,6 +64,8 @@ void GUIWindow_Temple::healDialogue() {
     }
     pAudioPlayer->playExclusiveSound(SOUND_heal);
     character.playReaction(SPEECH_TEMPLE_HEAL);
+    if (engine->resources()->isMm6())
+        engine->spell_fx_renedrer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, pParty->activeCharacterIndex());
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }
 
