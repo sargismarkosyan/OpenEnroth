@@ -3448,3 +3448,14 @@ GAME_TEST(Mm6, RunningBackwardsSoundsLikeRunning) {
     game.releaseKey(PlatformKey::KEY_DOWN);
     EXPECT_EQ(stepsTape, tape(SOUND_Invalid, SOUND_RunWood));
 }
+
+GAME_TEST(Mm6, StandingOnTileBorders) {
+    // The game quit when the party was less than a thousandth of a unit away from the border of a sloped tile.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    game.startNewGame();
+    goToPeacefulMap(game, "oute3.odm");
+    pParty->pos = Vec3f(-22528, -0.00001f, 1330);
+    game.tick(1);
+    EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+}
