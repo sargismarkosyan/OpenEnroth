@@ -2727,3 +2727,42 @@ MM6_TEST(TorchesDontCatchSpace) {
     game.tick(1);
     EXPECT_EQ(engine->_statusBar->get(), levelString(15));
 }
+
+MM6_TEST(WallsReactToBumps) {
+    // The two teleport walls of Castle Alamos and the locked door of the Control Center did nothing when the party walked into them.
+    auto walkInto = [&](const std::string &map, Vec3f pos, Vec3f direction) {
+        goToMap(game, map);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        pParty->pos = pos;
+        pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pos + Vec3f(0, 0, 60));
+        pParty->_viewYaw = TrigLUT.atan2(direction.x, direction.y);
+        pParty->_viewPitch = 0;
+        game.tick(1);
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(5);
+        game.releaseKey(PlatformKey::KEY_UP);
+    };
+    walkInto("cd1.blv", Vec3f(-3500, 2928, 224), Vec3f(-1, 0, 0));
+    EXPECT_GT(pParty->pos.y, 14000);
+    walkInto("cd1.blv", Vec3f(-1312, 15260, 40), Vec3f(0, 1, 0));
+    EXPECT_LT(pParty->pos.y, 8500);
+    walkInto("sci-fi.blv", Vec3f(-1000, 4210, 394), Vec3f(-1, 0, 0));
+    EXPECT_EQ(engine->_statusBar->get(), levelString(5));
+}
+
+MM6_TEST(AnybodyCarriesTheKey) {
+    // Doors looked for their key only in the pack of the active character.
+    goToMap(game, "d03.blv");
+    for (Character &character : pParty->pCharacters)
+        character.inventory.clear();
+    pParty->setActiveCharacterIndex(0);
+    auto door = std::ranges::find(pIndoor->doors, 4, &BLVDoor::doorId);
+    ASSERT_NE(door, pIndoor->doors.end());
+    drink(game, 4);
+    EXPECT_EQ(door->state, DOOR_OPEN); // Nobody has the key.
+    pParty->pCharacters[2].inventory.add(Item(static_cast<ItemId>(560)));
+    drink(game, 4);
+    EXPECT_NE(door->state, DOOR_OPEN);
+    EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(560)));
+}

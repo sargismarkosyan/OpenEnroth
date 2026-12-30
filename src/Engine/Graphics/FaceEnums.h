@@ -24,7 +24,7 @@ enum class FaceAttribute : uint32_t {
     FACE_OUTLINED          = 0x00010000, // outline face debug
     FACE_TexAlignBottom    = 0x00020000,
     FACE_TexMoveByDoor     = 0x00040000,
-    FACE_UNKOWN_10         = 0x00080000, // MMExt: TriggerByTouch, doesn't work anymore
+    FACE_TriggerByTouch    = 0x00080000, // Event can be triggered by walking into the facet. Only works in MM6.
     FACE_EVENT_IS_HINT     = 0x00100000, // The event shows a hint and does nothing else, set on load.
                                          // MMExt: IsEventJustHint, [MM7+]
     FACE_INDOOR_CARPET     = 0x00200000, // MMExt: AlternativeSound

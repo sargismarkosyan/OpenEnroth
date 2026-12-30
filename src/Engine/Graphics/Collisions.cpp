@@ -1018,6 +1018,8 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
                 *faceEvent = pFace->eventId;
                 pParty->floor_face_id = *faceId;
             }
+            if (engine->resources()->isMm6() && pFace->attributes & FACE_TriggerByTouch)
+                *faceEvent = pFace->eventId;
 
             if (pFace->polygonType == POLYGON_Floor) {
                 float new_party_z_tmp = pIndoor->vertices[pFace->vertexIds[0]].z;

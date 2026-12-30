@@ -354,10 +354,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_Compare: {
             if (!validateVariableValue(ir))
                 break;
-            // The pedestals of the statuettes ask only the active character.
-            bool isStatuette = engine->resources()->isMm6() && ir.data.variable_descr.type == VAR_PlayerItemInHands
-                && ir.data.variable_descr.value >= 450 && ir.data.variable_descr.value <= 454;
-            for (Character &character : iterateCharacters(isStatuette ? CHOOSE_PARTY : _who, ir.data.variable_descr.type, grng))
+            // Doors and pedestals of MM6 ask only the active character for a key.
+            bool isKey = engine->resources()->isMm6() && _context.source == EVT_SOURCE_MAP && _who == CHOOSE_ACTIVE
+                && ir.data.variable_descr.type == VAR_PlayerItemInHands;
+            for (Character &character : iterateCharacters(isKey ? CHOOSE_PARTY : _who, ir.data.variable_descr.type, grng))
                 if (compareEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value))
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
