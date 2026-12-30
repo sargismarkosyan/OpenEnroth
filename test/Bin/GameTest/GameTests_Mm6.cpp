@@ -1873,3 +1873,140 @@ MM6_TEST(ColdAndElectricTraps) {
         EXPECT_LT(damageOf(SPRITE_TRAP_COLD, 200, 0) * 2, damageOf(SPRITE_TRAP_COLD, 0, 200));
     });
 }
+
+MM6_TEST(Promotions) {
+    // The quests of the lords promote everyone of the right class, the others get an honorary award.
+    struct Row {
+        int event;
+        Class from;
+        Class to;
+        int award;
+        int item;
+        std::vector<int> questBits;
+    };
+    std::vector<Row> rows = {
+        {69, CLASS_KNIGHT, CLASS_CAVALIER, 16, 0, {}},
+        {71, CLASS_CAVALIER, CLASS_CHAMPION, 18, 508, {}},
+        {14, CLASS_PALADIN, CLASS_CRUSADER, 8, 0, {}},
+        {16, CLASS_CRUSADER, CLASS_HERO, 10, 455, {}},
+        {92, CLASS_ARCHER, CLASS_WARRIOR_MAGE, 28, 486, {}},
+        {100, CLASS_WARRIOR_MAGE, CLASS_MASTER_ARCHER, 30, 0, {156, 157, 158, 159, 160, 161}},
+        {36, CLASS_CLERIC, CLASS_PRIEST, 20, 0, {106}},
+        {38, CLASS_PRIEST, CLASS_PRIEST_OF_SUN, 22, 0, {108}},
+        {365, CLASS_DRUID, CLASS_GREAT_DRUID, 24, 0, {}},
+        {366, CLASS_GREAT_DRUID, CLASS_ARCH_DRUID, 26, 0, {}},
+        {58, CLASS_SORCERER, CLASS_WIZARD, 12, 0, {}},
+        {60, CLASS_WIZARD, CLASS_ARCHAMGE, 14, 457, {}}
+    };
+    prepareDrinker();
+    pNPCStats->pNPCData[11].flags |= NPC_HIRED; // The rescued princess.
+    for (const Row &row : rows) {
+        for (Character &character : pParty->pCharacters)
+            character.classType = row.from;
+        Character &other = pParty->pCharacters[3];
+        other.classType = row.from == CLASS_KNIGHT ? CLASS_ARCHER : CLASS_KNIGHT;
+        Class otherClass = other.classType;
+        Character &character = pParty->pCharacters[0];
+        character.inventory.clear();
+        if (row.item) {
+            Item item;
+            item.itemId = static_cast<ItemId>(row.item);
+            ASSERT_TRUE(character.inventory.tryAdd(item)) << row.event;
+        }
+        for (int bit : row.questBits)
+            pParty->_questBits.set(static_cast<QuestBit>(bit));
+        uint64_t experience = character.experience;
+        int health = character.GetMaxHealth();
+
+        game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, row.event)); });
+
+        EXPECT_EQ(character.classType, row.to) << row.event;
+        EXPECT_EQ(pParty->pCharacters[2].classType, row.to) << row.event;
+        EXPECT_EQ(other.classType, otherClass) << row.event;
+        EXPECT_TRUE(character._achievedAwardsBits[static_cast<AwardId>(row.award)]) << row.event;
+        EXPECT_TRUE(other._achievedAwardsBits[static_cast<AwardId>(row.award + 1)]) << row.event;
+        EXPECT_FALSE(character._achievedAwardsBits[static_cast<AwardId>(row.award + 1)]) << row.event;
+        EXPECT_GT(character.experience, experience) << row.event;
+        EXPECT_GT(character.GetMaxHealth(), health) << row.event;
+    }
+}
+
+MM6_TEST(ThievesAndBrokenItems) {
+    // Thieves took worn and enchanted things too, and up to two of them. MM6's take one plain thing from the pack.
+    prepareDrinker();
+    goToMap(game, "d01.blv");
+    ASSERT_FALSE(pActors.empty());
+    Actor &thief = pActors[0];
+    thief.carriedItemId = ITEM_NULL;
+    Character &character = pParty->pCharacters[0];
+    for (Character &owner : pParty->pCharacters)
+        owner.inventory.clear();
+    Item sword;
+    sword.itemId = static_cast<ItemId>(1);
+    character.inventory.equip(ITEM_SLOT_MAIN_HAND, sword);
+    Item enchanted;
+    enchanted.itemId = static_cast<ItemId>(2);
+    enchanted.specialEnchantment = ITEM_ENCHANTMENT_OF_COLD;
+    character.inventory.add(enchanted);
+    auto attack = [&](MonsterSpecialAttack type) {
+        game.runGameRoutine([&] {
+            for (int i = 0; i < 20; i++)
+                character.ReceiveSpecialAttackEffect(type, &thief);
+        });
+    };
+
+    attack(SPECIAL_ATTACK_STEAL);
+    EXPECT_EQ(std::ranges::distance(character.inventory.entries()), 2);
+    EXPECT_EQ(thief.carriedItemId, ITEM_NULL);
+
+    Item dagger;
+    dagger.itemId = static_cast<ItemId>(15);
+    character.inventory.add(dagger);
+    character.inventory.add(dagger);
+    attack(SPECIAL_ATTACK_STEAL);
+    EXPECT_EQ(std::ranges::distance(character.inventory.entries()), 3);
+    EXPECT_EQ(thief.carriedItemId, dagger.itemId);
+
+    game.runGameRoutine([&] {
+        Actor::Die(thief.id);
+        thief.LootActor();
+    });
+    int daggers = pParty->pPickedItem.itemId == dagger.itemId;
+    for (Character &owner : pParty->pCharacters)
+        daggers += std::ranges::distance(owner.inventory.entries(dagger.itemId));
+    EXPECT_EQ(daggers, 2); // The body gives it back.
+
+    attack(SPECIAL_ATTACK_BREAK_WEAPON);
+    EXPECT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->IsBroken());
+    attack(SPECIAL_ATTACK_BREAK_ANY);
+    EXPECT_TRUE(std::ranges::all_of(character.inventory.entries(), [](InventoryEntry entry) { return entry->IsBroken(); }));
+}
+
+MM6_TEST(SavingThrows) {
+    // Resistances helped against the wrong attacks. The attribute that helps comes from MM6.exe.
+    prepareDrinker();
+    Character &character = pParty->pCharacters[0];
+    character.inventory.clear();
+    auto hits = [&](MonsterSpecialAttack type, int16_t Character::*helps) {
+        int result = 0;
+        int16_t before = character.*helps;
+        character.*helps = 5000;
+        for (int i = 0; i < 200; i++) {
+            character.conditions.resetAll();
+            result += character.ReceiveSpecialAttackEffect(type, nullptr);
+        }
+        character.*helps = before;
+        character.conditions.resetAll();
+        return result;
+    };
+    game.runGameRoutine([&] {
+        for (MonsterSpecialAttack type : {SPECIAL_ATTACK_PARALYZED, SPECIAL_ATTACK_PETRIFIED, SPECIAL_ATTACK_DEAD,
+                                          SPECIAL_ATTACK_ERADICATED, SPECIAL_ATTACK_AGING, SPECIAL_ATTACK_MANA_DRAIN}) {
+            EXPECT_LT(hits(type, &Character::sResMindBase), 20) << std::to_underlying(type); // Magic resistance.
+            EXPECT_GT(hits(type, &Character::sResBodyBase), 100) << std::to_underlying(type);
+        }
+        EXPECT_LT(hits(SPECIAL_ATTACK_POISON_WEAK, &Character::sResBodyBase), 20); // Poison resistance.
+        EXPECT_GT(hits(SPECIAL_ATTACK_FEAR, &Character::sResMindBase), 100);
+        EXPECT_GT(hits(SPECIAL_ATTACK_INSANE, &Character::sResMindBase), 100);
+    });
+}

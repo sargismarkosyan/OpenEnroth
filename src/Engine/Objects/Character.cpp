@@ -1639,6 +1639,33 @@ int Character::receiveDamage(signed int amount, DamageType dmg_type) {
     return recieved_dmg;
 }
 
+/**
+ * @param attack                        Special attack of a monster of MM6.
+ * @return                              Special attack of MM7 that is avoided with the same attribute.
+ */
+static MonsterSpecialAttack savingThrowMm6(MonsterSpecialAttack attack) {
+    switch (attack) {
+        case SPECIAL_ATTACK_PETRIFIED:
+        case SPECIAL_ATTACK_DEAD:
+        case SPECIAL_ATTACK_ERADICATED:
+        case SPECIAL_ATTACK_AGING:
+        case SPECIAL_ATTACK_MANA_DRAIN:
+            return SPECIAL_ATTACK_PARALYZED; // Magic resistance.
+        case SPECIAL_ATTACK_FEAR:
+            return SPECIAL_ATTACK_WEAK; // Endurance.
+        default:
+            return attack;
+    }
+}
+
+/**
+ * @param entry                         Item of a character of MM6.
+ * @return                              Whether thieves take it. They leave worn, enchanted and broken items alone.
+ */
+static bool canBeStolenMm6(InventoryEntry entry) {
+    return entry.zone() == INVENTORY_ZONE_GRID && !entry->standardEnchantment && entry->specialEnchantment == ITEM_ENCHANTMENT_NULL && !entry->IsBroken();
+}
+
 //----- (0048DCF6) --------------------------------------------------------
 int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *pActor) { // long function - consider breaking into two??
     if (engine->callObserver)
@@ -1651,7 +1678,9 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
     InventoryEntry itemtobreak;
     InventoryEntry itemtostealinvindex;
 
-    switch (attType) {
+    bool isMm6 = engine->resources()->isMm6();
+    MonsterSpecialAttack savingThrow = isMm6 ? savingThrowMm6(attType) : attType;
+    switch (savingThrow) {
         case SPECIAL_ATTACK_CURSE:
             statcheck = GetActualPersonality();
             statcheckbonus = GetParameterBonus(statcheck);
@@ -1670,6 +1699,11 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
             break;
 
         case SPECIAL_ATTACK_INSANE:
+            if (isMm6) {
+                statcheckbonus = GetParameterBonus(GetActualIntelligence());
+                break;
+            }
+            [[fallthrough]];
         case SPECIAL_ATTACK_PARALYZED:
         case SPECIAL_ATTACK_FEAR:
             statcheckbonus =
@@ -1741,8 +1775,11 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
             break;
 
         case SPECIAL_ATTACK_STEAL:
+            if (isMm6 && pActor->carriedItemId != ITEM_NULL)
+                return 0; // Thieves of MM6 carry one item.
+
             for (InventoryEntry entry : inventory.entries())
-                if (isRegular(entry->itemId))
+                if (isRegular(entry->itemId) && (!isMm6 || canBeStolenMm6(entry)))
                     itemstobreaklist.push_back(entry);
 
             if (itemstobreaklist.empty()) return 0;
@@ -1894,6 +1931,13 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
 
             case SPECIAL_ATTACK_STEAL: {
                 playReaction(SPEECH_ITEM_BROKEN);
+                if (isMm6) {
+                    pActor->carriedItemId = inventory.take(itemtostealinvindex).itemId;
+                    pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
+                    spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
+                    return 1;
+                }
+
                 Item *actoritems = &pActor->items[0];
                 if (pActor->items[0].itemId != ITEM_NULL) {
                     actoritems = &pActor->items[1];
