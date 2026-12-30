@@ -3140,7 +3140,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
 
     if (character->IsWeak()) uDamageAmount /= 2;
     if (pMonster->buffs[ACTOR_BUFF_STONED].Active()) uDamageAmount = 0;
-    bool ignoresResistance = isMm6 && projectileSprite && projectileSprite->uSpellID == SPELL_MM6_DESTROY_UNDEAD;
+    bool ignoresResistance = isMm6 && projectileSprite &&
+                             (projectileSprite->uSpellID == SPELL_MM6_DESTROY_UNDEAD || projectileSprite->uSpellID == SPELL_MM6_MOON_RAY);
     v61 = ignoresResistance ? uDamageAmount : pMonster->CalcMagicalDamageToActor(attackElement, uDamageAmount);
     if (!projectileSprite && character->IsUnarmed() &&
         character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].Active()) {

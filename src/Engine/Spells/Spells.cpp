@@ -538,6 +538,8 @@ void SpellStats::Initialize(const Blob &spells, bool isMm6) {
             pSpellDatas[spell].bonusSkillDamage = data.bonusSkillDamage;
             for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
                 pSpellDatas[spell].mana_per_skill[mastery] = fromString<int>(tokens[4 + std::to_underlying(mastery)]);
+            if (spell == SPELL_MM6_STATIC_CHARGE)
+                pSpellDatas[spell].mana_per_skill[MASTERY_EXPERT] = 2; // MM6.exe has its own cost table, it differs from spells.txt only here.
             pInfos[spell].pDescription = unquote(tokens[8]);
             pInfos[spell].pBasicSkillDesc = unquote(tokens[9]);
             pInfos[spell].pExpertSkillDesc = unquote(tokens[10]);
@@ -892,7 +894,7 @@ static int calcSpellDamageMm6(SpellId spell, int level, Mastery mastery, int cur
         case SPELL_MM6_MASS_DISTORTION:
             return currentHp * (data.baseDamage + data.bonusSkillDamage * level) / 100;
         case SPELL_MM6_MOON_RAY:
-            return level * grng->randomInSegment(1, 4);
+            return grng->randomDice(level, 4);
         case SPELL_MM6_FINGER_OF_DEATH:
             return grng->random(100) < level * (std::to_underlying(mastery) + 2) ? currentHp : 0;
         default:

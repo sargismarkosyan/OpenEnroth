@@ -337,8 +337,9 @@ static std::optional<LstrId> intervene(SpellCastMm6 *cast) {
     for (Character &character : pParty->pCharacters) {
         character.conditions.resetAll();
         character.health = character.GetMaxHealth();
-        character.mana = std::max(character.mana, character.GetMaxMana()); // The caster still has to pay for the spell.
+        character.mana = character.GetMaxMana();
     }
+    cast->mana = 0; // The caster gets it back at once.
     spellFxRenderer->SetPartyBuffAnim(cast->info->uSpellID);
     caster.sAgeModifier = std::min(caster.sAgeModifier + 10, 120);
     caster.uNumDivineInterventionCastsThisDay++;
@@ -503,7 +504,7 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
             if (pParty->uCurrentHour >= 5 && pParty->uCurrentHour < 21)
                 return LSTR_SPELL_FAILED;
             damageAll(*cast, visibleActors());
-            int healing = level * grng->randomInSegment(1, 4);
+            int healing = grng->randomDice(level, 4);
             for (Character &character : pParty->pCharacters)
                 character.Heal(healing);
             spellFxRenderer->SetPartyBuffAnim(spell);
@@ -667,7 +668,8 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
         }
 
         case SPELL_MM6_HEALING_TOUCH:
-            target->Heal(grng->randomInSegment(3, 7) + pick(mastery, 0, 2, 4));
+            target->Heal(grng->randomDice(2, 3) + pick(mastery, 0, 3, 5));
+            cast->recovery -= Duration::fromTicks(level);
             showOn(*cast, {target});
             break;
         case SPELL_MM6_FIRST_AID:
@@ -689,18 +691,15 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
             std::vector<Character *> alive;
             int health = level * pick(mastery, 1, 2, 3);
             for (Character &character : pParty->pCharacters) {
-                if (character.conditions.hasNone({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {
+                if (character.CanAct()) {
                     alive.push_back(&character);
                     health += character.health;
                 }
             }
             if (alive.empty())
                 return LSTR_SPELL_FAILED;
-            for (Character *character : alive) {
+            for (Character *character : alive)
                 character->health = std::min<int>(health / static_cast<int>(alive.size()), character->GetMaxHealth());
-                if (character->health > 0)
-                    character->conditions.reset(CONDITION_UNCONSCIOUS);
-            }
             showOn(*cast, alive);
             break;
         }
@@ -733,7 +732,8 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
 
         case SPELL_MM6_CREATE_FOOD: {
             int food = 1 + level * pick(mastery, 1, 2, 3) / 10;
-            if (food <= pParty->GetFood()) {
+            cast->recovery -= Duration::fromTicks(level);
+            if (food < pParty->GetFood()) {
                 cast->spendsManaOnFailure = true;
                 return LSTR_SPELL_FAILED;
             }
