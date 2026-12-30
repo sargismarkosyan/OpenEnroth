@@ -899,6 +899,11 @@ static void showEndingMm6(bool isWon) {
     pGameOverWindow = std::make_unique<GUIWindow_GameOver>(isWon ? UIMSG_OnGameOverWindowClose : UIMSG_Quit);
 }
 
+static bool doesClosingClickMm6(ScreenType screen) {
+    return screen == SCREEN_NPC_DIALOGUE || screen == SCREEN_CHEST || screen == SCREEN_CHEST_INVENTORY || screen == SCREEN_HOUSE ||
+           screen == SCREEN_SHOP_INVENTORY || screen == SCREEN_QUICK_REFERENCE;
+}
+
 void Game::processMm6Messages() {
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg = UIMSG_0;
@@ -906,6 +911,9 @@ void Game::processMm6Messages() {
         int param2 = 0;
         engine->_messageQueue->popMessage(&msg, &param, &param2);
         bool inGame = current_screen_type == SCREEN_GAME;
+
+        if (msg == UIMSG_Escape && doesClosingClickMm6(current_screen_type))
+            PlayButtonClickSound();
 
         if (pGameOverWindow) {
             if (msg == UIMSG_Escape)
@@ -1791,8 +1799,11 @@ void Game::passWeekAfterPartyDeath() {
     for (int i = 0; i < (signed int)pNPCStats->uNumNewNPCs; ++i)
         if (pNPCStats->pNPCData[i].field_24)
             pNPCStats->pNPCData[i].flags &= ~NPC_HIRED;
-    if (engine->config->settings.DeathMovie.value())
+    if (engine->config->settings.DeathMovie.value()) {
+        if (engine->resources()->isMm6())
+            pAudioPlayer->playUISound(SOUND_MM6_DEATH);
         pMediaPlayer->PlayFullscreenMovie("losegame");
+    }
     if (pMovie_Track)
         pMediaPlayer->Unload();
     ++pParty->uNumDeaths;

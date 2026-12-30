@@ -3344,3 +3344,43 @@ GAME_TEST(Mm6, NearestMonstersAreHeard) {
     makeSound(6, 500, SOUND_chimes);
     EXPECT_EQ(soundsTape.flatten(), tape(SOUND_shoot_bow01, SOUND_shoot_blaster01, SOUND_shoot_bow01, SOUND_shoot_blaster01, SOUND_chimes));
 }
+
+GAME_TEST(Mm6, ClosingChestClicks) {
+    // Closing a chest was silent.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    game.startNewGame();
+    goToPeacefulMap(game, "oute3.odm");
+    game.tick(1);
+    test.startTaping();
+    Chest::open(1, Pid());
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_openchest0101, SOUND_StartMainChoice02));
+}
+
+GAME_TEST(Mm6, ArrowsThatHitAreHeard) {
+    // Arrows that hit a character were silent.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    auto healthTape = charTapes.hps();
+    game.startNewGame();
+    goToMap(game, "oute3.odm");
+    pActors.resize(1);
+    pActors[0].pos = pParty->pos + Vec3f(500, 0, 0);
+    pActors[0].monsterInfo.level = 100; // Always hits.
+    pActors[0].monsterInfo.attack1DamageBonus = 5;
+    test.startTaping();
+    game.tick(1);
+    game.runGameRoutine([] {
+        AIDirection direction;
+        Actor::GetDirectionInfo(Pid(OBJECT_Actor, 0), Pid::character(0), &direction, 0);
+        Actor::AI_RangedAttack(0, &direction, MONSTER_PROJECTILE_ARROW, ABILITY_ATTACK1);
+    });
+    game.tick(1);
+    EXPECT_GT(healthTape.size(), 1);
+    EXPECT_CONTAINS(soundsTape.flatten(), SOUND_MM6_ARROW_HIT);
+}

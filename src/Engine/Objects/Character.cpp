@@ -4372,6 +4372,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
             }
 
             int reflectedDmg = playerPtr->receiveDamage(dmgToReceive, damageType);
+            if (engine->resources()->isMm6() && (spriteType == spriteForMm6Object(500) || spriteType == spriteForMm6Object(1010) || spriteType == spriteForMm6Object(4010)))
+                pAudioPlayer->playUISound(SOUND_MM6_ARROW_HIT); // Arrows, flame arrows and spirit arrows.
             if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION].Active()) {
                 AIState actorState = actorPtr->aiState;
                 if (actorState != Dying && actorState != Dead) {

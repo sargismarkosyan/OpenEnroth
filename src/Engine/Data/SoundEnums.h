@@ -20,6 +20,7 @@ enum class SoundId {
     SOUND_ClickPlus = 23,
     SOUND_ClickSkill = 24,
     SOUND_error = 27,
+    SOUND_MM6_ARROW_HIT = 28,
     SOUND_dull_strike = 44,
     SOUND_metal_vs_metal01h = 45,
     SOUND_metal_vs_metal03h = 47,
@@ -127,6 +128,7 @@ enum class SoundId {
     SOUND_stone_door0401 = 406,
     SOUND_stone_door0501 = 408,
     SOUND_MM6_QUEEN_KILLED = 997,
+    SOUND_MM6_DEATH = 998,
     SOUND_MM6_STORY = 999, // The narrator on the new game screen.
     SOUND_MM6_VOICE_VOLUME = 5044,
     SOUND_hf445a = 5788,
