@@ -749,8 +749,10 @@ void updateHouseNPCTopics(int npc) {
         int buttonsY = isMm6 ? 313 : 445;
         // TODO(Nik-RE-dev): can use GUIWindow_Transition
         pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), render->GetRenderDimensions());
-        pBtn_ExitCancel = pDialogueWindow->CreateButton("House_ExitNo", {566, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL), {ui_buttdesc2});
-        pBtn_YES = pDialogueWindow->CreateButton("House_ExitYes", {486, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
+        pBtn_ExitCancel = pDialogueWindow->CreateButton("House_ExitNo", {566, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO,
+                                                       localization->str(LSTR_CANCEL), {ui_buttdesc2});
+        pBtn_YES = pDialogueWindow->CreateButton("House_ExitYes", {486, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1,
+                                                INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
         pDialogueWindow->CreateButton(housePortraitPosition(1, 0), {63, 73}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1,
                                       INPUT_ACTION_INTERACT, houseNpcs[npc].label);
         pDialogueWindow->CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label);

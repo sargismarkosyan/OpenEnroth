@@ -621,8 +621,9 @@ void BLV_InitialiseDoors() {
 
 void BLV_UpdateDoors() {
     SoundId eDoorSoundID = SOUND_wood_door0101;
-    if (engine->_currentLoadedMapId != MAP_INVALID)
-        eDoorSoundID = pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
+    MapId mapId = engine->resources()->isMm6() ? engine->_mm6MapId : engine->_currentLoadedMapId; // The table is the same in MM6 and MM7.
+    if (mapId != MAP_INVALID)
+        eDoorSoundID = pDoorSoundIDsByLocationID[mapId];
 
     // loop over all doors
     for (unsigned i = 0; i < pIndoor->doors.size(); ++i) {
