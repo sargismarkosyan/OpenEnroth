@@ -1437,7 +1437,19 @@ MM6_TEST(MainStory) {
 
     ask(game, 162, 14, {79});
     leaveHouse(game);
-    pParty->_questBits.set(static_cast<QuestBit>(117)); // All stables lowered their prices.
+    for (int stable = 48; stable <= 56; stable++) {
+        SCOPED_TRACE(stable);
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(117)]);
+        ask(game, stable, 0, {});
+        if (houseNpcs.size() > 1) {
+            game.pressGuiButton("House_Npc0");
+            game.tick(2);
+        }
+        game.pressGuiButton("HouseDialogue_Option4"); // Asks to fix the prices.
+        game.tick(2);
+        leaveHouse(game);
+    }
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(117)]); // All stables fixed their prices.
     ask(game, 162, 14, {80});
     leaveHouse(game);
     EXPECT_TRUE(everyoneHas(6));
