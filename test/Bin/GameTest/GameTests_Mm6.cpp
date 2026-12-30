@@ -2814,3 +2814,317 @@ MM6_TEST(DragonsLairStarts) {
     goToMap(game, "zddb01.blv");
     EXPECT_NE(pParty->floor_face_id, -1);
 }
+
+// People who offer a topic, with the houses they live in.
+static std::vector<std::pair<int, int>> peopleWithTopic(int eventId) {
+    std::vector<std::pair<int, int>> result;
+    for (int i = 1; i < pNPCStats->uNumNewNPCs; i++) {
+        const NPCData &npc = pNPCStats->pNPCData[i];
+        for (unsigned topic : {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id})
+            if (topic == static_cast<unsigned>(eventId))
+                result.emplace_back(i, std::to_underlying(npc.house));
+    }
+    return result;
+}
+
+MM6_TEST(Teachers) {
+    // Every skill can be trained to expert and master, by those who are good enough. Prices and levels are from MM6.exe.
+    struct Row {
+        Skill skill;
+        int expertPrice;
+        int masterPrice;
+        int masterLevel; // Zero if the level doesn't matter.
+    };
+    std::vector<Row> rows = {
+        {SKILL_STAFF, 2000, 5000, 8}, {SKILL_SWORD, 2000, 0, 8}, {SKILL_DAGGER, 2000, 5000, 8}, {SKILL_AXE, 2000, 0, 0},
+        {SKILL_SPEAR, 2000, 5000, 8}, {SKILL_BOW, 2000, 0, 8}, {SKILL_MACE, 2000, 5000, 8}, {SKILL_BLASTER, 2000, 5000, 0},
+        {SKILL_SHIELD, 2000, 5000, 10}, {SKILL_LEATHER, 1000, 3000, 10}, {SKILL_CHAIN, 1000, 0, 10}, {SKILL_PLATE, 1000, 0, 0},
+        {SKILL_FIRE, 1000, 4000, 12}, {SKILL_AIR, 1000, 4000, 0}, {SKILL_WATER, 1000, 4000, 12}, {SKILL_EARTH, 1000, 4000, 12},
+        {SKILL_SPIRIT, 1000, 0, 0}, {SKILL_MIND, 1000, 4000, 12}, {SKILL_BODY, 1000, 4000, 12}, {SKILL_LIGHT, 2000, 0, 0},
+        {SKILL_DARK, 2000, 0, 0}, {SKILL_ITEM_ID, 500, 2500, 7}, {SKILL_MERCHANT, 2000, 4000, 7}, {SKILL_REPAIR, 500, 2500, 7},
+        {SKILL_BODYBUILDING, 500, 2500, 7}, {SKILL_MEDITATION, 500, 2500, 7}, {SKILL_PERCEPTION, 500, 2500, 7},
+        {SKILL_DIPLOMACY, 500, 2500, 0}, {SKILL_TRAP_DISARM, 500, 2500, 7}, {SKILL_LEARNING, 2000, 5000, 7}
+    };
+
+    Character &character = prepareDrinker();
+    ASSERT_TRUE(character.inventory.tryAdd(Item(static_cast<ItemId>(498))));
+    ask(game, 102, 32, {290, 291}); // The master of axes teaches after his quest.
+    leaveHouse(game);
+
+    ASSERT_TRUE(character.inventory.tryAdd(Item(ITEM_BLASTER)));
+    character.experience = 1000000;
+    for (Attribute attribute : allStatAttributes())
+        character._stats[attribute] = 40;
+    for (int award = 8; award < 32; award++)
+        character._achievedAwardsBits.set(static_cast<AwardId>(award)); // All promotions.
+
+    for (int i = 0; i < rows.size(); i++) {
+        const Row &row = rows[i];
+        currentLocationInfo().reputation = row.skill == SKILL_DARK ? -1000 : 1000;
+        for (bool isMaster : {false, true}) {
+            auto people = peopleWithTopic(200 + 2 * i + isMaster);
+            EXPECT_EQ(people.size(), isMaster ? 1 : 2) << i;
+            for (auto [npc, house] : people) {
+                SCOPED_TRACE(fmt::format("skill {} master {} house {}", i, isMaster, house));
+                int level = isMaster ? row.masterLevel : 4;
+                CombinedSkillValue unready(std::max(1, level - 1), isMaster ? MASTERY_EXPERT : MASTERY_NOVICE);
+                CombinedSkillValue ready(std::max(1, level), unready.mastery());
+                auto learn = [&](CombinedSkillValue skill) {
+                    pParty->SetGold(10000);
+                    character.setSkillValue(row.skill, skill);
+                    ask(game, house, npc, {200 + 2 * i + isMaster});
+                    game.runGameRoutine([] { selectHouseNPCDialogueOption(DIALOGUE_MASTERY_TEACHER_LEARN); });
+                    leaveHouse(game);
+                    return character.getSkillValue(row.skill).mastery();
+                };
+                if (level) {
+                    EXPECT_EQ(learn(unready), unready.mastery());
+                    EXPECT_EQ(pParty->GetGold(), 10000);
+                }
+                EXPECT_EQ(learn(ready), isMaster ? MASTERY_MASTER : MASTERY_EXPERT);
+                EXPECT_EQ(pParty->GetGold(), 10000 - (isMaster ? row.masterPrice : row.expertPrice));
+            }
+        }
+    }
+}
+
+MM6_TEST(GuildsSellTheirSpells) {
+    // The party can join all guilds, and their books teach every spell except the last ones of light and dark magic.
+    for (int event = 381; event <= 397; event++) {
+        auto people = peopleWithTopic(event);
+        ASSERT_FALSE(people.empty()) << event;
+        prepareDrinker();
+        pParty->SetGold(1000);
+        ask(game, people[0].second, people[0].first, {event});
+        game.runGameRoutine([] { selectHouseNPCDialogueOption(DIALOGUE_MAGIC_GUILD_JOIN); });
+        leaveHouse(game);
+        for (const Character &member : pParty->pCharacters)
+            EXPECT_TRUE(member._achievedAwardsBits[static_cast<AwardId>(event - 381 + 64)]) << event;
+    }
+
+    Character &character = prepareDrinker();
+    std::ranges::fill(character.bHaveSpell, false);
+    character.inventory.clear();
+    for (Skill skill : allMagicSkills())
+        character.setSkillValue(skill, CombinedSkillValue::novice());
+    for (int house = 120; house <= 136; house += 2) { // The better guild of each school.
+        SCOPED_TRACE(house);
+        for (int visit = 0; visit < 8; visit++) {
+            pParty->SetGold(1000000);
+            game.runGameRoutine([&] {
+                std::ranges::fill(pParty->PartyTimes.guildNextRefreshTime, Time());
+                pParty->GetPlayingTime() = Time::fromDays(400) + Duration::fromHours(house == 136 ? 23 : 12); // The dark guild opens at night.
+                ASSERT_TRUE(enterHouse(static_cast<HouseId>(house)));
+                createHouseUI(static_cast<HouseId>(house));
+            });
+            game.tick(2);
+            game.pressAndReleaseButton(BUTTON_LEFT, pDialogueWindow->GetControl(pDialogueWindow->pStartingPosActiveItem)->rect.center());
+            game.tick(2);
+            for (int i = 0; i < 12; i++) {
+                game.pressAndReleaseButton(BUTTON_LEFT, 47 + 70 * (i % 6), i < 6 ? 110 : 270);
+                game.tick(1);
+                game.runGameRoutine([&] {
+                    InventoryEntry book = character.inventory.entry(Pointi(0, 0));
+                    ASSERT_TRUE(book);
+                    pParty->pPickedItem = character.inventory.take(book);
+                    character.useItem(0, true);
+                    pParty->pPickedItem.Reset(); // A spell that is known already.
+                });
+            }
+            leaveHouse(game);
+        }
+    }
+    std::vector<int> unknown;
+    for (int spell = 1; spell <= 99; spell++)
+        if (!character.bHaveSpell[static_cast<SpellId>(spell)])
+            unknown.push_back(spell);
+    EXPECT_EQ(unknown, std::vector({std::to_underlying(SPELL_MM6_DIVINE_INTERVENTION) + 0, std::to_underlying(SPELL_MM6_DARK_CONTAINMENT) + 0}));
+}
+
+// Walks around a thing with an event until Space triggers it.
+static bool useThing(EngineController &game, int eventId, std::function<bool()> isDone) {
+    Vec3f center;
+    for (const BLVFace &face : pOutdoor->faces)
+        if (face.eventId == eventId && face.Clickable())
+            center = face.boundingBox.center();
+    for (const LevelDecoration &decoration : pLevelDecorations)
+        if (decoration.uEventID == eventId)
+            center = decoration.vPosition;
+    for (float distance : {150.0f, 250.0f, 400.0f, 600.0f, 800.0f}) {
+        for (int yaw = 0; yaw < 2048; yaw += 256) {
+            prepareDrinker();
+            Vec3f pos = center - Vec3f::fromPolar(distance, yaw, 0);
+            int faceId = 0;
+            bool isOnWater = false;
+            pos.z = ODM_GetFloorLevel(pos + Vec3f(0, 0, 200), &isOnWater, &faceId);
+            pParty->pos = pos;
+            pParty->velocity = Vec3f();
+            pParty->uFallStartZ = pos.z;
+            pParty->_viewYaw = yaw;
+            pParty->_viewPitch = 0;
+            game.tick(2);
+            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+            game.tick(2);
+            bool result = isDone();
+            leaveHouse(game); // Closes messages and chests too.
+            if (result)
+                return true;
+        }
+    }
+    return false;
+}
+
+static void goToPeacefulMap(EngineController &game, const std::string &name) {
+    goToMap(game, name);
+    pActors.clear();
+    pSpriteObjects.clear(); // Arrows in flight still name the monsters that shot them.
+}
+
+MM6_TEST(ObeliskTreasure) {
+    // The treasure of the obelisks opens once all of them have been read, and holds the two spell books that no guild sells.
+    auto openTreasure = [&] {
+        goToPeacefulMap(game, "outb3.odm");
+        return useThing(game, 108, [] { return current_screen_type == SCREEN_CHEST; });
+    };
+    pParty->SetGold(0);
+    EXPECT_FALSE(openTreasure());
+
+    int questBit = 361;
+    for (auto [map, event] : std::vector<std::pair<std::string, int>>{
+        {"outa2.odm", 200}, {"outa3.odm", 210}, {"outb1.odm", 152}, {"outb2.odm", 212}, {"outb3.odm", 107}, {"outc1.odm", 213}, {"outc2.odm", 213},
+        {"outc3.odm", 223}, {"outd1.odm", 224}, {"outd2.odm", 223}, {"outd3.odm", 232}, {"oute1.odm", 227}, {"oute2.odm", 212}, {"oute3.odm", 240}}) {
+        goToPeacefulMap(game, map);
+        EXPECT_TRUE(useThing(game, event, [&] { return pParty->_questBits[static_cast<QuestBit>(questBit)]; })) << map;
+        questBit++;
+    }
+
+    ASSERT_TRUE(openTreasure());
+    EXPECT_EQ(pParty->GetGold(), 250000);
+    std::vector<int> items;
+    for (InventoryEntry entry : vChests[6].inventory.entries())
+        items.push_back(std::to_underlying(entry->itemId));
+    std::ranges::sort(items);
+    EXPECT_EQ(items, std::vector({387, 398, 412, 413, 414}));
+}
+
+MM6_TEST(ShrinesOfTheMonth) {
+    // Each shrine helps in its own month and only once, with 10 points on the first visit and 3 in later years.
+    std::vector<std::pair<std::string, int>> shrines = { // By month.
+        {"outd2.odm", 261}, {"oute2.odm", 261}, {"outd1.odm", 261}, {"outc1.odm", 261}, {"outc2.odm", 261}, {"outc3.odm", 261},
+        {"oute3.odm", 261}, {"outb1.odm", 262}, {"outd3.odm", 261}, {"outb1.odm", 261}, {"oute1.odm", 261}, {"outb2.odm", 261}};
+    auto valuesOf = [](const Character &character) {
+        return std::vector<int>{character._stats[ATTRIBUTE_MIGHT], character._stats[ATTRIBUTE_INTELLIGENCE], character._stats[ATTRIBUTE_PERSONALITY],
+                                character._stats[ATTRIBUTE_ENDURANCE], character._stats[ATTRIBUTE_ACCURACY], character._stats[ATTRIBUTE_SPEED],
+                                character._stats[ATTRIBUTE_LUCK], character.sResFireBase, character.sResAirBase, character.sResWaterBase,
+                                character.sResBodyBase, character.sResMindBase};
+    };
+    for (int month = 0; month < 12; month++) {
+        auto [map, event] = shrines[month];
+        SCOPED_TRACE(map);
+        goToPeacefulMap(game, map);
+        auto gainAt = [&](int year, int visitMonth) {
+            int before = valuesOf(pParty->pCharacters[3])[month];
+            pParty->GetPlayingTime() = Time::fromDays(28 * (12 * year + visitMonth) + 10) + Duration::fromHours(12);
+            game.tick(1);
+            useThing(game, event, [&] { return valuesOf(pParty->pCharacters[3])[month] != before; });
+            return valuesOf(pParty->pCharacters[3])[month] - before;
+        };
+        pParty->_questBits.reset(static_cast<QuestBit>(206)); // The Seer resets it every month.
+        EXPECT_EQ(gainAt(1, (month + 1) % 12), 0);
+        EXPECT_EQ(gainAt(1, month), 10);
+        EXPECT_EQ(gainAt(1, month), 0);
+        pParty->_questBits.reset(static_cast<QuestBit>(206));
+        EXPECT_EQ(gainAt(2, month), 3);
+    }
+}
+
+MM6_TEST(Collectors) {
+    // Collectors pay for each thing they get, whoever carries it.
+    struct Row {
+        int house;
+        int npc;
+        int topic;
+        int item;
+        int gold;
+    };
+    for (const Row &row : std::vector<Row>{
+        {327, 329, 113, 462, 2000}, {525, 369, 114, 465, 1000}, {526, 370, 115, 470, 5}, {330, 179, 116, 471, 10}, {524, 368, 117, 472, 1000},
+        {527, 371, 118, 473, 300}, {528, 372, 119, 476, 500}, {530, 374, 120, 477, 25}, {531, 375, 121, 482, 500}, {472, 288, 312, 474, 300}}) {
+        SCOPED_TRACE(row.item);
+        for (int carrier = -1; carrier < 4; carrier++) {
+            prepareDrinker();
+            ItemId itemId = static_cast<ItemId>(row.item);
+            if (carrier >= 0)
+                ASSERT_TRUE(pParty->pCharacters[carrier].inventory.tryAdd(Item(itemId)));
+            int gold = pParty->GetGold();
+            ask(game, row.house, row.npc, {row.topic});
+            leaveHouse(game);
+            EXPECT_EQ(pParty->GetGold() - gold, carrier >= 0 ? row.gold : 0);
+            for (Character &character : pParty->pCharacters)
+                EXPECT_FALSE(character.inventory.find(itemId));
+        }
+    }
+}
+
+MM6_TEST(TraitorOnTheCouncil) {
+    // Silvertongue is unmasked with the letter from the temple of Baa.
+    Character &character = prepareDrinker();
+    auto carries = [&](int id) { return !!character.inventory.find(static_cast<ItemId>(id)); };
+    for (Character &member : pParty->pCharacters)
+        member._achievedAwardsBits.set(static_cast<AwardId>(2)); // Humphrey's help, or Silvertongue doesn't refuse to vote.
+
+    ask(game, 165, 304, {380});
+    leaveHouse(game);
+    ask(game, 154, 4, {101});
+    leaveHouse(game);
+    EXPECT_TRUE(carries(485));
+    ASSERT_TRUE(character.inventory.tryAdd(Item(static_cast<ItemId>(502))));
+    ask(game, 154, 4, {102});
+    leaveHouse(game);
+    int reputation = currentLocationInfo().reputation;
+    ask(game, 165, 304, {380});
+    leaveHouse(game);
+
+    EXPECT_FALSE(carries(502));
+    EXPECT_TRUE(character._achievedAwardsBits[static_cast<AwardId>(32)]);
+    EXPECT_EQ(currentLocationInfo().reputation, reputation + 200);
+    EXPECT_EQ(std::to_underlying(pNPCStats->pNPCData[304].house), 0);
+}
+
+MM6_TEST(CorruptedSilverHelms) {
+    // The proof against the Silver Helms can go to either lord, and brings gold and experience only once.
+    for (bool isStoneFirst : {false, true}) {
+        SCOPED_TRACE(isStoneFirst);
+        Character &character = prepareDrinker();
+        game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 300)); }); // The ghost of John Silver tells about the ankh.
+        ASSERT_TRUE(character.inventory.tryAdd(Item(static_cast<ItemId>(448))));
+        int gold = pParty->GetGold();
+        uint64_t experience = character.experience;
+        if (!isStoneFirst) {
+            ask(game, 162, 14, {362});
+            leaveHouse(game);
+        }
+        ask(game, 160, 16, {isStoneFirst ? 363 : 364});
+        leaveHouse(game);
+        EXPECT_EQ(pParty->GetGold() - gold, 5000);
+        EXPECT_EQ(character.experience - experience, 10000);
+        EXPECT_EQ(pNPCStats->pNPCData[14].dialogue_3_evt_id, 0);
+        EXPECT_EQ(pNPCStats->pNPCData[16].dialogue_3_evt_id, 0);
+    }
+}
+
+MM6_TEST(DrinkForTheCursed) {
+    // The drink in Agar's Laboratory kills everybody except the cursed, who get 50 intellect once.
+    goToMap(game, "d19.blv");
+    pActors.clear();
+    Character &character = prepareDrinker();
+    int intellect = character._stats[ATTRIBUTE_INTELLIGENCE];
+    drink(game, 35);
+    EXPECT_TRUE(character.IsDead());
+    for (int i = 0; i < 2; i++) {
+        character.conditions.resetAll();
+        character.SetCondition(CONDITION_CURSED, 0);
+        drink(game, 35);
+        EXPECT_EQ(character._stats[ATTRIBUTE_INTELLIGENCE], intellect + 50);
+    }
+}
