@@ -2010,3 +2010,52 @@ MM6_TEST(SavingThrows) {
         EXPECT_GT(hits(SPECIAL_ATTACK_INSANE, &Character::sResMindBase), 100);
     });
 }
+
+MM6_TEST(WeaponAndArmorSkills) {
+    // Shields, leather and spears gave the bonuses of MM7. The numbers come from MM6.exe.
+    struct Row {
+        ItemSlot slot;
+        int itemId;
+        std::array<int, 3> armorClass; // What ten skill points add for a novice, an expert and a master.
+        std::array<int, 3> damage;
+    };
+    Character &character = pParty->pCharacters[0];
+    for (const Row &row : {Row{ITEM_SLOT_MAIN_HAND, 61, {0, 10, 10}, {0, 0, 0}},  // Staff.
+                           Row{ITEM_SLOT_MAIN_HAND, 1, {0, 0, 0}, {0, 0, 0}},     // Sword.
+                           Row{ITEM_SLOT_MAIN_HAND, 15, {0, 0, 0}, {0, 0, 0}},    // Dagger.
+                           Row{ITEM_SLOT_MAIN_HAND, 23, {0, 0, 0}, {0, 0, 10}},   // Axe.
+                           Row{ITEM_SLOT_MAIN_HAND, 31, {0, 10, 10}, {0, 0, 10}}, // Spear.
+                           Row{ITEM_SLOT_MAIN_HAND, 50, {0, 0, 0}, {0, 10, 10}},  // Mace.
+                           Row{ITEM_SLOT_OFF_HAND, 84, {10, 20, 30}, {0, 0, 0}},  // Shield.
+                           Row{ITEM_SLOT_ARMOUR, 66, {10, 10, 10}, {0, 0, 0}},    // Leather.
+                           Row{ITEM_SLOT_ARMOUR, 71, {10, 10, 10}, {0, 0, 0}},    // Chain.
+                           Row{ITEM_SLOT_ARMOUR, 76, {10, 10, 10}, {0, 0, 0}}}) { // Plate.
+        character.inventory.clear();
+        Item item;
+        item.itemId = static_cast<ItemId>(row.itemId);
+        character.inventory.equip(row.slot, item);
+        character.setSkillValue(item.skill(), CombinedSkillValue::none());
+        int armorClass = character.GetActualAC();
+        int damage = character.GetMeleeDamageMaximal();
+        for (int i = 0; i < 3; i++) {
+            character.setSkillValue(item.skill(), CombinedSkillValue(10, static_cast<Mastery>(i + 1)));
+            EXPECT_EQ(character.GetActualAC() - armorClass, row.armorClass[i]) << row.itemId << " " << i;
+            EXPECT_EQ(character.GetMeleeDamageMaximal() - damage, row.damage[i]) << row.itemId << " " << i;
+        }
+    }
+}
+
+MM6_TEST(StrongMonstersResistEffects) {
+    // Strong monsters were stunned, slowed and charmed far too often. MM6.exe counts their whole level.
+    ASSERT_FALSE(pActors.empty());
+    Actor &actor = pActors[0];
+    actor.monsterInfo.resMind = 0;
+    actor.monsterInfo.level = 90;
+    int effects = 0;
+    game.runGameRoutine([&] {
+        for (int i = 0; i < 2000; i++)
+            effects += actor.DoesDmgTypeDoDamage(DAMAGE_MIND);
+    });
+    EXPECT_GT(effects, 400); // One in four.
+    EXPECT_LT(effects, 600);
+}

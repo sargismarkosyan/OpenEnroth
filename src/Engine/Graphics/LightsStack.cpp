@@ -29,7 +29,7 @@ bool LightsStack_MobileLight_::AddLight(const Vec3f &pos, int uSectorID, int uRa
 }
 
 bool LightsStack_StationaryLight_::AddLight(const Vec3f &pos, int sectorId, int16_t radius, Color color, char uLightType) {
-    if (uNumLightsActive >= 400) {
+    if (uNumLightsActive >= pLights.size()) {
         MM_WARNING("Too many stationary lights!");
         return false;
     }

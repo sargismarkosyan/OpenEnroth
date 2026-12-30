@@ -2939,6 +2939,7 @@ CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
 int Character::GetSkillBonus(Attribute inSkill) const {
                     // TODO(_): move the individual implementations to attribute
                     // classes once possible ?? check
+    bool isMm6 = engine->resources()->isMm6();
     int armsMasterBonus = 0;
     int armmaster_skill = getActualSkillValue(SKILL_ARMSMASTER).level();
     if (armmaster_skill > 0) {
@@ -2989,17 +2990,21 @@ int Character::GetSkillBonus(Attribute inSkill) const {
                     case SKILL_SWORD:
                     case SKILL_SPEAR:
                         currArmorSkillLevel = getActualSkillValue(itemSkillType).level();
-                        multiplier = GetMultiplierForSkillLevel(itemSkillType, 0, 0, 0, 1);
+                        if (isMm6 && itemSkillType == SKILL_SPEAR) {
+                            multiplier = GetMultiplierForSkillLevel(itemSkillType, 0, 1, 1, 1);
+                        } else {
+                            multiplier = GetMultiplierForSkillLevel(itemSkillType, 0, 0, 0, 1);
+                        }
                         break;
                     case SKILL_SHIELD:
                         currArmorSkillLevel = getActualSkillValue(itemSkillType).level();
                         wearingArmor = true;
-                        multiplier = GetMultiplierForSkillLevel(itemSkillType, 1, 1, 2, 2);
+                        multiplier = GetMultiplierForSkillLevel(itemSkillType, 1, isMm6 ? 2 : 1, isMm6 ? 3 : 2, 2);
                         break;
                     case SKILL_LEATHER:
                         currArmorSkillLevel = getActualSkillValue(itemSkillType).level();
                         wearingLeather = true;
-                        multiplier = GetMultiplierForSkillLevel(itemSkillType, 1, 1, 2, 2);
+                        multiplier = GetMultiplierForSkillLevel(itemSkillType, 1, 1, isMm6 ? 1 : 2, 2);
                         break;
                     case SKILL_CHAIN:
                         currArmorSkillLevel = getActualSkillValue(itemSkillType).level();
@@ -3101,7 +3106,7 @@ int Character::GetSkillBonus(Attribute inSkill) const {
                         return armsMasterBonus + baseSkillBonus;
                     case SKILL_MACE:
                     case SKILL_SPEAR:
-                        multiplier = GetMultiplierForSkillLevel(currItemSkillType, 0, 1, 1, 1);
+                        multiplier = GetMultiplierForSkillLevel(currItemSkillType, 0, isMm6 && currItemSkillType == SKILL_SPEAR ? 0 : 1, 1, 1);
                         baseSkillBonus = multiplier * currItemSkillLevel;
                         return armsMasterBonus + baseSkillBonus;
                     case SKILL_AXE:
@@ -4624,6 +4629,8 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
         attNegativeMod = effectiveActorArmor + 15;
     }
 
+    if (engine->resources()->isMm6())
+        return attPositiveMod >= attNegativeMod;
     return (attPositiveMod > attNegativeMod); // do the pos outweight the negs
 }
 

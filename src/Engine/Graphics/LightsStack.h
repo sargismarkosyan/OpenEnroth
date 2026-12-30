@@ -45,7 +45,7 @@ struct LightsStack_StationaryLight_ {
     //----- (004AD3C8) --------------------------------------------------------
     bool AddLight(const Vec3f &pos, int sectorId, int16_t radius, Color color, char uLightType);
 
-    std::array<StationaryLight, 400> pLights;
+    std::array<StationaryLight, 512> pLights; // The Tomb of VARN in MM6 has 445.
     unsigned int uNumLightsActive = 0;
 };
 

@@ -3814,7 +3814,8 @@ bool Actor::DoesDmgTypeDoDamage(DamageType uType) {
             return true;
     }
     if (resist < 200) {
-        return grng->random((this->monsterInfo.level >> 2) + resist + 30) < 30;
+        int level = engine->resources()->isMm6() ? this->monsterInfo.level : this->monsterInfo.level >> 2;
+        return grng->random(level + resist + 30) < 30;
     } else {
         return false;
     }
