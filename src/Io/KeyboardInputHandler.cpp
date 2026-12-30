@@ -62,6 +62,7 @@ static bool PartyMove(PartyAction direction) {
     if (direction != PARTY_WalkForward && direction != PARTY_RunForward && direction != PARTY_WalkBackward && direction != PARTY_RunBackward)
         return false;
 
+    pParty->_runsThisFrame = direction == PARTY_RunForward || direction == PARTY_RunBackward;
     return PartyDoTurnBasedAwareAction(direction);
 }
 
@@ -389,6 +390,7 @@ void Io::KeyboardInputHandler::ProcessGameplayAction(InputAction action) {
 
 //----- (0042FC4E) --------------------------------------------------------
 void Io::KeyboardInputHandler::GenerateInputActions() {
+    pParty->_runsThisFrame = false;
     if (!engine->config->settings.AlwaysRun.value()) {
         if (IsRunKeyToggled()) {
             pParty->uFlags2 |= PARTY_FLAGS_2_RUNNING;

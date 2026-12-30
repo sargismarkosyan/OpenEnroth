@@ -2636,13 +2636,19 @@ void Actor::UpdateActorAI() {
         pDir = &targetDirection;
         AIState uAIState = pActor->aiState;
 
+        bool isInMeleeRange = pDir->uDistance - pActor->radius <= radiusMultiplier * meleeRange;
+        bool isIdleOrMoving = uAIState == Pursuing || uAIState == Standing || uAIState == Tethered || uAIState == Fidgeting;
+        bool isHurtShooter = uAIState == InPain && pActor->monsterInfo.attack1MissileType != MONSTER_PROJECTILE_NONE;
+        bool canActNow = engine->resources()->isMm6() && pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY &&
+            pActor->monsterInfo.recoveryTime <= 0_ticks && (isInMeleeRange && isIdleOrMoving || isHurtShooter);
+
          // TODO(captainurist): this check makes no sense, it fails only for monsters that are:
         // in pain && non-friendly && recovering && far from target && don't have missile attack. Seriously?
-        if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY ||
+        if (!canActNow && (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY ||
             pActor->monsterInfo.recoveryTime > 0_ticks ||
             radiusMultiplier * meleeRange < pDir->uDistance ||
             uAIState != Pursuing && uAIState != Standing && uAIState != Tethered && uAIState != Fidgeting && pActor->monsterInfo.attack1MissileType == MONSTER_PROJECTILE_NONE ||
-            uAIState != InPain) {
+            uAIState != InPain)) {
             if (pActor->currentActionTime < pActor->currentActionLength) {
                 continue;
             } else if (pActor->aiState == AttackingMelee) {

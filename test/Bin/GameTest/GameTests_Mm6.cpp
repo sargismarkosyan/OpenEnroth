@@ -2209,3 +2209,43 @@ MM6_TEST(JumpHeight) {
     EXPECT_NEAR(highest - ground, 48, 4); // With 100 ms per frame, 61 with short ones.
     EXPECT_GE(landings, 3);
 }
+
+MM6_TEST(MonstersAttackOnceRecovered) {
+    // Monsters next to the party stood around for a second after they had recovered from their last attack.
+    prepareDrinker();
+    auto position = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.monsterInfo.aiType == MONSTER_AI_WIMP && pMonsterStats->infos[actor.monsterId].hostilityType == HOSTILITY_LONG;
+    });
+    ASSERT_NE(position, pActors.end());
+    Actor &goblin = *position;
+    for (Actor &actor : pActors)
+        if (&actor != &goblin)
+            actor.aiState = Removed;
+    goblin.monsterInfo.hostilityType = HOSTILITY_LONG;
+    goblin.pos = pParty->pos + Vec3f::fromPolar(200, pParty->_viewYaw, 0);
+    goblin.attributes = ActorAttributes(ACTOR_HOSTILE) | ACTOR_ACTIVE | ACTOR_NEARBY;
+
+    int attacks = 0;
+    AIState oldState = goblin.aiState;
+    for (int i = 0; i < 100; i++) {
+        game.tick();
+        attacks += goblin.aiState == AttackingMelee && oldState != AttackingMelee;
+        oldState = goblin.aiState;
+    }
+    EXPECT_EQ(attacks, 6); // One every 1.7 seconds.
+}
+
+MM6_TEST(StandingPartyRecovers) {
+    // With "always run" on the party recovered at half speed even when it stood still, and so attacked half as often.
+    engine->config->settings.AlwaysRun.setValue(true);
+    Character &character = pParty->pCharacters[0];
+    for (bool isRunning : {false, true}) {
+        character.timeToRecovery = 200_ticks;
+        if (isRunning)
+            game.pressKey(PlatformKey::KEY_UP);
+        game.tick(10);
+        if (isRunning)
+            game.releaseKey(PlatformKey::KEY_UP);
+        EXPECT_EQ(character.timeToRecovery, isRunning ? 136_ticks : 72_ticks);
+    }
+}

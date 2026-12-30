@@ -368,6 +368,7 @@ struct Party {
     int uFine = 0;
     float TorchLightLastIntensity = 0.0f;
 
+    bool _runsThisFrame = false; // The party moves at running speed, unlike PARTY_FLAGS_2_RUNNING, which "always run" keeps set.
     Duration _roundingDt; // keeps track of rounding remainder for recovery
 
     Duration _delayedReactionTimer;
