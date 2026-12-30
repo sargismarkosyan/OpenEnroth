@@ -2071,3 +2071,17 @@ MM6_TEST(StrongMonstersResistEffects) {
     EXPECT_GT(effects, 400); // One in four.
     EXPECT_LT(effects, 600);
 }
+
+MM6_TEST(CompanionsRaiseAllMagic) {
+    // Apprentices, mystics and spell masters helped only with the four elements. In MM6 they help with every school.
+    Character &character = pParty->pCharacters[0];
+    pParty->pHirelings[0].name = "A";
+    for (Skill skill : allMagicSkills()) {
+        character.setSkillValue(skill, CombinedSkillValue(5, MASTERY_NOVICE));
+        for (auto [profession, bonus] : {std::pair(NPC_PROFESSION_SCOUT, 0), {NPC_PROFESSION_APPRENTICE, 2},
+                                         {NPC_PROFESSION_MYSTIC, 3}, {NPC_PROFESSION_SPELL_MASTER, 4}}) {
+            pParty->pHirelings[0].profession = profession;
+            EXPECT_EQ(character.getActualSkillValue(skill).level(), 5 + bonus) << std::to_underlying(skill) << " " << bonus;
+        }
+    }
+}

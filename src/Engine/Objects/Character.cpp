@@ -2758,6 +2758,11 @@ int Character::actualSkillLevel(Skill skill) const {
         if (CheckHiredNPCSpeciality(NPC_PROFESSION_ARMS_MASTER)) bonus += 2;
         if (CheckHiredNPCSpeciality(NPC_PROFESSION_WEAPONS_MASTER)) bonus += 3;
     }
+    if (engine->resources()->isMm6() && skill >= SKILL_SPIRIT && skill <= SKILL_DARK) { // MM7 helps only with the elements.
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_APPRENTICE)) bonus += 2;
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_MYSTIC)) bonus += 3;
+        if (CheckHiredNPCSpeciality(NPC_PROFESSION_SPELL_MASTER)) bonus += 4;
+    }
     switch (skill) {
         case SKILL_STAFF:
         case SKILL_SWORD:
