@@ -78,6 +78,9 @@ static constexpr IndexedArray<IndexedArray<int, MONSTER_TIER_FIRST, MONSTER_TIER
 //----- (0042FB5C) --------------------------------------------------------
 // True if monster should play attack animation when casting this spell.
 bool ShouldMonsterPlayAttackAnim(SpellId spell_id) {
+    if (engine->resources()->isMm6())
+        return false; // MM6 always plays the monster's whole attack animation.
+
     switch (spell_id) {
         case SPELL_FIRE_HASTE:
         case SPELL_AIR_SHIELD:

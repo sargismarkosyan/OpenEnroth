@@ -21,6 +21,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/TurnEngine/TurnEngine.h"
@@ -2248,4 +2249,28 @@ MM6_TEST(StandingPartyRecovers) {
             game.releaseKey(PlatformKey::KEY_UP);
         EXPECT_EQ(character.timeToRecovery, isRunning ? 136_ticks : 72_ticks);
     }
+}
+
+MM6_TEST(MonstersFinishCastingAnimation) {
+    // Monsters threw their spells after half a second, in the middle of their attack animation.
+    prepareDrinker();
+    auto position = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.monsterInfo.aiType == MONSTER_AI_WIMP && pMonsterStats->infos[actor.monsterId].hostilityType == HOSTILITY_LONG;
+    });
+    ASSERT_NE(position, pActors.end());
+    Actor &goblin = *position;
+    for (Actor &actor : pActors)
+        if (&actor != &goblin)
+            actor.aiState = Removed;
+    goblin.monsterInfo.hostilityType = HOSTILITY_LONG;
+    goblin.monsterInfo.spell1Id = SPELL_MM6_FIRE_BOLT;
+    goblin.monsterInfo.spell1UseChance = 100;
+    goblin.monsterInfo.spell1SkillMastery = CombinedSkillValue(2, MASTERY_NOVICE);
+    goblin.pos = pParty->pos + Vec3f::fromPolar(200, pParty->_viewYaw, 0);
+    goblin.attributes = ActorAttributes(ACTOR_HOSTILE) | ACTOR_ACTIVE | ACTOR_NEARBY;
+
+    for (int i = 0; i < 40 && goblin.aiState != AttackingRanged3; i++)
+        game.tick();
+    ASSERT_EQ(goblin.aiState, AttackingRanged3);
+    EXPECT_EQ(goblin.currentActionLength, pSpriteFrameTable->pSpriteSFrames[goblin.spriteIds[ANIM_AtkRanged]].animationLength);
 }
