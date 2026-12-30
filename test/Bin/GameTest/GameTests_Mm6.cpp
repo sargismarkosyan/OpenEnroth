@@ -3196,3 +3196,39 @@ MM6_TEST(CuresFromTheSpellBook) {
         }
     }
 }
+
+MM6_TEST(ShotsStopAtWalls) {
+    // Shots flew through walls when they crossed several rooms in one frame, or along a wall that the party stood next to.
+    struct Row {
+        std::string map;
+        Vec3f pos;
+        int yaw;
+        int wall;
+    };
+    for (const Row &row : std::vector<Row>{
+        {"cd1.blv", Vec3f(-1408, 6128, -276), 1659, 364}, {"hive.blv", Vec3f(5696, 11200, -1530), 419, 1941}, {"d01.blv", Vec3f(1984, 2278, -768), 1059, 385}}) {
+        SCOPED_TRACE(row.map);
+        goToPeacefulMap(game, row.map);
+        Character &character = prepareDrinker();
+        character.inventory.clear();
+        character.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(ITEM_BLASTER));
+        character.setSkillValue(SKILL_BLASTER, CombinedSkillValue(10, MASTERY_NOVICE));
+        character.timeToRecovery = 0_ticks;
+        pParty->pos = row.pos;
+        pParty->velocity = Vec3f();
+        pParty->uFallStartZ = row.pos.z;
+        pParty->_viewYaw = row.yaw;
+        pParty->_viewPitch = 0;
+        game.tick(1);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(1);
+        EXPECT_GT(character.timeToRecovery, 0_ticks); // The shot went off.
+
+        for (int i = 0; i < 5; i++) {
+            game.tick(1);
+            for (const SpriteObject &shot : pSpriteObjects)
+                if (shot.uObjectDescID && shot.spell_caster_pid == Pid(OBJECT_Character, 0))
+                    EXPECT_GT(pIndoor->faces[row.wall].facePlane.signedDistanceTo(shot.vPosition), -1);
+        }
+    }
+}

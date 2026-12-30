@@ -21,6 +21,7 @@
 
 #include "Utility/Math/Float.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/SmallVector.h"
 
 CollisionState collision_state;
 
@@ -129,8 +130,12 @@ static bool CollideSphereWithFace(BLVFace* face, const Vec3f& pos, float radius,
 
         // This happens when we are already closer than the radius.
         // We are interested in edge collisions up to the point where the sphere center is touching the plane.
-        if (move_distance < -radius)
-            return false;
+        if (move_distance < -radius) {
+            if (ignore_ethereal)
+                return false;
+            radius = 0; // Sprites fly on until their center touches the plane, actors and the party slide along it.
+            move_distance = center_face_distance / -dir_normal_projection;
+        }
         if (move_distance > 65536.0f) return false; // moving almost parallal - TODO(pskelton): should probably tweak EPS when finished moving to floats
         projected_pos += move_distance * dir - radius * face->facePlane.normal;
     }
@@ -424,28 +429,21 @@ bool CollisionState::PrepareAndCheckIfStationary(Duration dt) {
 }
 
 void CollideIndoorWithGeometry(bool ignore_ethereal) {
-    std::array<int, 10> pSectorsArray;
-    pSectorsArray[0] = collision_state.uSectorID;
-    int totalSectors = 1;
+    gch::small_vector<int, 16> sectorIds = {collision_state.uSectorID};
+    for (size_t i = 0; i < sectorIds.size(); i++) { // Fast sprites can cross several sectors in one frame.
+        for (uint16_t portalId : pIndoor->sectors[sectorIds[i]].portalIds) {
+            const BLVFace &portal = pIndoor->faces[portalId];
+            if (!collision_state.bbox.intersects(portal.boundingBox))
+                continue;
 
-    // See if we're touching portals. If we do, we need to add corresponding sectors to the sectors array.
-    BLVSector *pSector = &pIndoor->sectors[collision_state.uSectorID];
-    for (uint16_t portalId : pSector->portalIds) {
-        BLVFace *pFace = &pIndoor->faces[portalId];
-        if (!collision_state.bbox.intersects(pFace->boundingBox))
-            continue;
-
-        float distance = std::abs(pFace->facePlane.signedDistanceTo(collision_state.position_lo));
-        if (distance > collision_state.move_distance + collision_state.radius_lo)
-            continue;
-
-        pSectorsArray[totalSectors++] =
-            pFace->sectorId == collision_state.uSectorID ? pFace->backSectorId : pFace->sectorId;
-        break;
+            int sectorId = portal.sectorId == sectorIds[i] ? portal.backSectorId : portal.sectorId;
+            if (!std::ranges::contains(sectorIds, sectorId))
+                sectorIds.push_back(sectorId);
+        }
     }
 
-    for (int i = 0; i < totalSectors; i++) {
-        pSector = &pIndoor->sectors[pSectorsArray[i]];
+    for (int sectorId : sectorIds) {
+        const BLVSector *pSector = &pIndoor->sectors[sectorId];
         for (uint16_t face_id : std::array {pSector->floorIds, pSector->wallIds, pSector->ceilingIds} | std::views::join) {
             BLVFace *face = &pIndoor->faces[face_id];
             if (face->isPortal() || !collision_state.bbox.intersects(face->boundingBox))
