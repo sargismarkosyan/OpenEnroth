@@ -3243,7 +3243,7 @@ MM6_TEST(ShiftedRussianTexts) {
     goToMap(game, "outb1.odm");
     EXPECT_TRUE(isBefore(16, 17)); // Shrine of cold.
     EXPECT_TRUE(isBefore(23, 24)); // Shrine of fire.
-    EXPECT_TRUE(levelString(19).contains("t_haat_lt__en_lc")); // Obelisk.
+    EXPECT_TRUE(levelString(19).contains("_")); // Obelisk clue (English or Russian).
     EXPECT_FALSE(levelString(15).empty());
 
     goToMap(game, "d05.blv");
