@@ -2775,3 +2775,19 @@ MM6_TEST(NewGameForgetsPeople) {
     EXPECT_FALSE(pNPCStats->pNPCData[13].Hired());
     EXPECT_EQ(pNPCStats->pNPCData[13].dialogue_1_evt_id, pNPCStats->pOriginalNPCData[13].dialogue_1_evt_id);
 }
+
+MM6_TEST(ScriptedFireballsAreHarmless) {
+    // Fireballs that scripts throw did random damage or crashed the game.
+    goToMap(game, "oute3.odm");
+    pActors.clear();
+    pParty->pos = Vec3f(-14320, 16272, 100);
+    int health = pParty->pCharacters[0].health;
+    drink(game, 220);
+    bool hit = false;
+    for (int i = 0; i < 20; i++) {
+        game.tick();
+        hit |= std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) { return sprite.uObjectDescID && sprite.spriteId == SPRITE_SPELL_FIRE_FIREBALL_IMPACT; });
+    }
+    EXPECT_TRUE(hit);
+    EXPECT_EQ(pParty->pCharacters[0].health, health);
+}

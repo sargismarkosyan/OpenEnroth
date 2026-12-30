@@ -4259,6 +4259,9 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
         ObjectType uActorType = spritefrom->spell_caster_pid.type();
         int uActorID = spritefrom->spell_caster_pid.id();
 
+        if (uActorType != OBJECT_Actor && spritefrom->uSpellID == SPELL_NONE)
+            return; // Fireballs that scripts throw have no spell.
+
         if (uActorType == OBJECT_Sprite) {
             Character *playerPtr;
 
