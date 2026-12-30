@@ -370,10 +370,8 @@ static std::optional<LstrId> startArmageddon(const SpellCastMm6 &cast) {
 static std::optional<LstrId> openTownPortal(SpellCastMm6 *cast) {
     if (cast->mastery < MASTERY_EXPERT && uCurrentlyLoadedLevelType == LEVEL_INDOOR)
         return LSTR_SPELL_FAILED;
-    if (grng->random(100) >= 10 * cast->level) {
-        cast->spendsManaOnFailure = true;
+    if (grng->random(100) >= 10 * cast->level)
         return LSTR_SPELL_FAILED;
-    }
     if (cast->mastery < MASTERY_MASTER) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, -1, 0);
         return std::nullopt;
@@ -532,7 +530,7 @@ std::optional<LstrId> castSpellMm6(SpellCastMm6 *cast) {
         }
 
         case SPELL_MM6_DAY_OF_PROTECTION: {
-            Duration duration = Duration::fromHours(5 * level + 20);
+            Duration duration = Duration::fromHours(level + 4);
             for (PartyBuff buff : {PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_MIND, PARTY_BUFF_RESIST_BODY})
                 buffParty(*cast, buff, duration, level * pick(mastery, 2, 3, 4));
             buffParty(*cast, PARTY_BUFF_FEATHER_FALL, duration, 1);

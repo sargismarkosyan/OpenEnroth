@@ -538,8 +538,6 @@ void SpellStats::Initialize(const Blob &spells, bool isMm6) {
             pSpellDatas[spell].bonusSkillDamage = data.bonusSkillDamage;
             for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
                 pSpellDatas[spell].mana_per_skill[mastery] = fromString<int>(tokens[4 + std::to_underlying(mastery)]);
-            if (spell == SPELL_MM6_STATIC_CHARGE)
-                pSpellDatas[spell].mana_per_skill[MASTERY_EXPERT] = 2; // MM6.exe has its own cost table, it differs from spells.txt only here.
             pInfos[spell].pDescription = unquote(tokens[8]);
             pInfos[spell].pBasicSkillDesc = unquote(tokens[9]);
             pInfos[spell].pExpertSkillDesc = unquote(tokens[10]);

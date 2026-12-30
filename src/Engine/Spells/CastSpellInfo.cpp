@@ -290,7 +290,8 @@ void CastSpellInfoHelpers::castSpell() {
             std::optional<LstrId> error = castSpellMm6(&cast);
             if (!error || cast.spendsManaOnFailure)
                 pPlayer->SpendMana(cast.mana);
-            setSpellRecovery(pCastSpell, error && !cast.spendsManaOnFailure ? failureRecoveryTime : cast.recovery);
+            if (!error || cast.spendsManaOnFailure || error == LSTR_CANT_CAST_JUMP_WHILE_AIRBORNE || error == LSTR_CAN_NOT_CAST_FLY_INDOORS)
+                setSpellRecovery(pCastSpell, cast.recovery);
             if (error) {
                 spellFailed(pCastSpell, *error);
             } else {

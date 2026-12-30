@@ -1708,7 +1708,7 @@ MM6_TEST(SpellBuffs) {
         {SPELL_MM6_PROTECTION_FROM_COLD, {PARTY_BUFF_RESIST_WATER}, {}, {10, 20, 30}, hours(10, 10, 10)},
         {SPELL_MM6_PROTECTION_FROM_MAGIC, {PARTY_BUFF_RESIST_MIND}, {}, {10, 20, 30}, hours(10, 10, 10)},
         {SPELL_MM6_PROTECTION_FROM_POISON, {PARTY_BUFF_RESIST_BODY}, {}, {10, 20, 30}, hours(10, 10, 10)},
-        {SPELL_MM6_DAY_OF_PROTECTION, resistances, {}, {20, 30, 40}, hours(70, 70, 70)},
+        {SPELL_MM6_DAY_OF_PROTECTION, resistances, {}, {20, 30, 40}, hours(14, 14, 14)},
         {SPELL_MM6_FEATHER_FALL, {PARTY_BUFF_FEATHER_FALL}, {}, {1, 1, 1}, minutes(50, 100, 600)},
         {SPELL_MM6_WATER_WALK, {PARTY_BUFF_WATER_WALK}, {}, {1, 1, 1}, minutes(50, 100, 600)},
         {SPELL_MM6_FLY, {PARTY_BUFF_FLY}, {}, {1, 1, 1}, minutes(50, 100, 600)},
@@ -1797,10 +1797,31 @@ MM6_TEST(HealingSpells) {
 }
 
 MM6_TEST(StaticChargeCost) {
-    // Experts pay 2 spell points in MM6.exe, spells.txt says 1.
+    // Experts paid 2 spell points instead of the 1 in spells.txt.
     prepareDrinker();
     castAtLevel10(game, SPELL_MM6_STATIC_CHARGE, MASTERY_EXPERT);
-    EXPECT_EQ(pParty->pCharacters[0].mana, 198);
+    EXPECT_EQ(pParty->pCharacters[0].mana, 199);
+}
+
+MM6_TEST(FailedSpells) {
+    // Spells that can't be cast somewhere took half of their recovery time.
+    prepareDrinker();
+    Character &caster = pParty->pCharacters[0];
+    game.tick(1);
+    for (SpellId spell : {SPELL_MM6_INFERNO, SPELL_MM6_PRISMATIC_LIGHT, SPELL_MM6_REANIMATE}) {
+        castAtLevel10(game, spell, MASTERY_MASTER);
+        EXPECT_EQ(caster.mana, 200);
+        EXPECT_EQ(caster.timeToRecovery, 0_ticks);
+    }
+
+    goToMap(game, "d01.blv");
+    game.tick(1);
+    castAtLevel10(game, SPELL_MM6_METEOR_SHOWER, MASTERY_MASTER);
+    EXPECT_EQ(caster.mana, 200);
+    EXPECT_EQ(caster.timeToRecovery, 0_ticks);
+    castAtLevel10(game, SPELL_MM6_FLY, MASTERY_MASTER);
+    EXPECT_EQ(caster.mana, 200);
+    EXPECT_GT(caster.timeToRecovery, 0_ticks);
 }
 
 static int standAtBarrel(EngineController &game, float distance) {
