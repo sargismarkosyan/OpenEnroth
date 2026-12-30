@@ -2766,3 +2766,12 @@ MM6_TEST(AnybodyCarriesTheKey) {
     EXPECT_NE(door->state, DOOR_OPEN);
     EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(560)));
 }
+
+MM6_TEST(NewGameForgetsPeople) {
+    // A second game started with "quick start" kept the companions and topics of the first.
+    pNPCStats->pNPCData[13].flags |= NPC_HIRED;
+    pNPCStats->pNPCData[13].dialogue_1_evt_id = 19;
+    game.startNewGame();
+    EXPECT_FALSE(pNPCStats->pNPCData[13].Hired());
+    EXPECT_EQ(pNPCStats->pNPCData[13].dialogue_1_evt_id, pNPCStats->pOriginalNPCData[13].dialogue_1_evt_id);
+}

@@ -218,6 +218,8 @@ bool Game::loop() {
                 if (segue == Mm6NewGameSegueChoice::SEGUE_QUICK_START) {
                     pParty->Reset();
                     pParty->createDefaultParty();
+                    pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
+                    pNPCStats->pGroups = pNPCStats->pOriginalGroups;
                 } else {
                     if (!PartyCreationUI_Loop())
                         break;
