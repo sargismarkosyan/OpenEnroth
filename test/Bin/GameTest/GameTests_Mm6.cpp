@@ -2174,3 +2174,22 @@ MM6_TEST(QuickLoadKeepsMonsters) {
     EXPECT_EQ(pActors[goblin].hp, 3);
     EXPECT_NE(pActors[goblin].monsterInfo.hostilityType, HOSTILITY_FRIENDLY);
 }
+
+MM6_TEST(QuickLoadAfterMainMenuLoad) {
+    // Quick loading in a game that was loaded from the main menu used to end in the main menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(1);
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(4);
+    game.pressGuiButton("LoadMenu_Slot0");
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.skipLoadingScreen();
+    pParty->SetGold(777);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_NONE);
+    EXPECT_EQ(pParty->GetGold(), 200);
+}

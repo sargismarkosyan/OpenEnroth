@@ -206,7 +206,8 @@ bool Game::loop() {
                 uGameState = GAME_STATE_PLAYING;
                 continue;
             }
-            break;
+            if (uGameState != GAME_STATE_LOADING_GAME)
+                break;
         } else if (GetCurrentMenuID() == MENU_NEWGAME) {
             pActiveOverlayList->Reset();
 
