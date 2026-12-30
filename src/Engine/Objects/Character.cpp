@@ -1415,6 +1415,9 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
     if (isImmuneTo(dmg_type))
         return 0;
 
+    if (dmg_type == DAMAGE_PHYSICAL && engine->resources()->isMm6())
+        return dmg; // Neither luck nor armor skills reduce it in MM6.
+
     std::optional<Attribute> resistance = resistanceForDamageType(dmg_type);
     int resist_value = resistance ? GetActualResistance(*resistance) : 0;
 
@@ -1435,9 +1438,6 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
     InventoryConstEntry armor = inventory.functionalEntry(ITEM_SLOT_ARMOUR);
     if (dmg_type == DAMAGE_PHYSICAL && armor) { // physical damage and wearing armour
         Skill armor_skill = armor->skill();
-
-        if (engine->resources()->isMm6()) // Armor skills only change armor class and recovery.
-            return dmg;
 
         // master and above half incoming damage
         if (armor_skill == SKILL_PLATE && getActualSkillValue(SKILL_PLATE).mastery() >= MASTERY_MASTER)

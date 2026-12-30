@@ -3590,3 +3590,24 @@ GAME_TEST(Mm6, SaveAndMainMenuPictures) {
     }));
     EXPECT_MISSES(pictureTape.flatten(), "mmloa1");
 }
+
+GAME_TEST(Mm6, LuckDoesNotReducePhysicalDamage) {
+    // Lucky characters often took only half the damage of blows, arrows and falling rocks.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto healthTape = charTapes.hps();
+    game.startNewGame();
+    goToMap(game, "t5.blv");
+    for (Character &character : pParty->pCharacters) {
+        character._stats[ATTRIBUTE_LUCK] = 500;
+        character.health = 1000;
+    }
+    test.startTaping();
+    game.tick(1);
+    game.runGameRoutine([] {
+        for (int i = 0; i < 20; i++)
+            runEvent(EvtContext(EVT_SOURCE_MAP, 16)); // The trap takes 10 health from everybody.
+    });
+    game.tick(1);
+    EXPECT_EQ(healthTape.delta(), std::vector<int>({-200, -200, -200, -200}));
+}
