@@ -42,6 +42,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Tables/HouseTable.h"
@@ -3126,5 +3127,72 @@ MM6_TEST(DrinkForTheCursed) {
         character.SetCondition(CONDITION_CURSED, 0);
         drink(game, 35);
         EXPECT_EQ(character._stats[ATTRIBUTE_INTELLIGENCE], intellect + 50);
+    }
+}
+
+MM6_TEST(TrainingHalls) {
+    // Every training hall trains up to its own level, and the one of Free Haven has no limit.
+    for (auto [house, limit] : std::initializer_list<std::pair<int, int>>{
+        {79, 15}, {80, 60}, {81, 40}, {83, 20}, {84, 100}, {85, 200}, {86, 30}, {87, 80}, {88, 50}, {82, 1000}}) {
+        SCOPED_TRACE(house);
+        for (int level : {limit - 1, limit}) {
+            Character &character = prepareDrinker();
+            pParty->GetPlayingTime() += Duration::fromHours(36 - pParty->uCurrentHour); // Noon.
+            game.tick(1);
+            pParty->SetGold(1000000);
+            character.uLevel = level;
+            character.uSkillPoints = 0;
+            character.experience = 1000000000;
+            game.runGameRoutine([&] {
+                ASSERT_TRUE(enterHouse(static_cast<HouseId>(house)));
+                createHouseUI(static_cast<HouseId>(house));
+            });
+            game.tick(2);
+            game.pressAndReleaseButton(BUTTON_LEFT, pDialogueWindow->GetControl(pDialogueWindow->pStartingPosActiveItem)->rect.center());
+            game.tick(2);
+            leaveHouse(game);
+
+            bool isTrained = level < limit || house == 82;
+            EXPECT_EQ(character.uLevel, level + isTrained);
+            EXPECT_EQ(character.uSkillPoints, isTrained ? (level + 1) / 10 + 5 : 0);
+            EXPECT_EQ(pParty->GetGold() < 1000000, isTrained);
+        }
+    }
+}
+
+MM6_TEST(CuresFromTheSpellBook) {
+    // Every bad condition has a spell in the book that takes it away.
+    prepareDrinker();
+    Character &patient = pParty->pCharacters[1];
+    for (auto [spell, condition] : std::initializer_list<std::pair<SpellId, Condition>>{
+        {SPELL_MM6_AWAKEN, CONDITION_SLEEP}, {SPELL_MM6_STONE_TO_FLESH, CONDITION_PETRIFIED}, {SPELL_MM6_REMOVE_CURSE, CONDITION_CURSED},
+        {SPELL_MM6_RAISE_DEAD, CONDITION_DEAD}, {SPELL_MM6_RESURRECTION, CONDITION_ERADICATED}, {SPELL_MM6_REMOVE_FEAR, CONDITION_FEAR},
+        {SPELL_MM6_CURE_PARALYSIS, CONDITION_PARALYZED}, {SPELL_MM6_CURE_INSANITY, CONDITION_INSANE}, {SPELL_MM6_CURE_WEAKNESS, CONDITION_WEAK},
+        {SPELL_MM6_CURE_POISON, CONDITION_POISON_SEVERE}, {SPELL_MM6_CURE_DISEASE, CONDITION_DISEASE_SEVERE}}) {
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER}) {
+            SCOPED_TRACE(fmt::format("spell {} mastery {}", std::to_underlying(spell), std::to_underlying(mastery)));
+            Character &caster = prepareDrinker();
+            caster.bHaveSpell[spell] = true;
+            caster.setSkillValue(skillForSpell(spell), CombinedSkillValue(10, mastery));
+            caster.mana = 100;
+            caster.timeToRecovery = 0_ticks;
+            patient.conditions.resetAll();
+            patient.conditions.set(condition, pParty->GetPlayingTime() - Duration::fromMinutes(10));
+
+            game.pressAndReleaseKey(PlatformKey::KEY_C);
+            game.tick(1);
+            game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(spell))));
+            game.tick(1);
+            for (int i = 0; i < 2; i++) {
+                game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(spell)));
+                game.tick(1);
+            }
+            game.tick(1); // The book closes, and then the spell asks for a target.
+            if (spell != SPELL_MM6_AWAKEN) // Wakes everybody at once.
+                game.pressAndReleaseButton(BUTTON_LEFT, 165, 420); // The second portrait.
+            game.tick(1);
+            EXPECT_FALSE(patient.conditions.has(condition));
+            EXPECT_EQ(caster.mana, 100 - pSpellDatas[spell].mana_per_skill[mastery]);
+        }
     }
 }
