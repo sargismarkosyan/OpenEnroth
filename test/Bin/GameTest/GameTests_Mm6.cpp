@@ -2155,3 +2155,22 @@ MM6_TEST(SideQuests) {
             EXPECT_FALSE(pNPCStats->pNPCData[row.person].Hired());
     }
 }
+
+MM6_TEST(QuickLoadKeepsMonsters) {
+    // Loading a save used to send every monster home, fully healed and no longer hostile.
+    pParty->pos = Vec3f(-14881, -13149, 586);
+    game.tick(20); // Goblins notice the party and come closer.
+    int goblin = std::ranges::find(pActors, Pursuing, &Actor::aiState) - pActors.begin();
+    ASSERT_LT(goblin, pActors.size());
+    pActors[goblin].hp = 3;
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(1);
+    Vec3f savedPos = pActors[goblin].pos;
+    ASSERT_GT((savedPos - pActors[goblin].initialPosition).length(), 300);
+    game.tick(20);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    EXPECT_LT((pActors[goblin].pos - savedPos).length(), 200);
+    EXPECT_EQ(pActors[goblin].hp, 3);
+    EXPECT_NE(pActors[goblin].monsterInfo.hostilityType, HOSTILITY_FRIENDLY);
+}

@@ -295,7 +295,10 @@ void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
                     actor.PrepareSprites(0);
                 ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
                 ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
-                Actor::InitializeActors();
+                if (!isLoadingSave) {
+                    Actor::InitializeActors();
+                    SpriteObject::InitializeSpriteObjects();
+                }
                 loadedFromSavedDelta = true;
             }
         } catch (const std::exception &e) {
@@ -364,7 +367,10 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
                     actor.PrepareSprites(0);
                 ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
                 ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
-                Actor::InitializeActors();
+                if (!isLoadingSave) {
+                    Actor::InitializeActors();
+                    SpriteObject::InitializeSpriteObjects();
+                }
                 loadedFromSavedDelta = true;
             }
         } catch (const std::exception &e) {
