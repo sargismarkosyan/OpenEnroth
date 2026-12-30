@@ -1477,7 +1477,7 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
             case PARTY_RunBackward:
                 pParty->velocity.x -= TrigLUT.cos(pParty->_viewYaw) * pParty->walkSpeed * fBackwardWalkSpeedMultiplier;
                 pParty->velocity.y -= TrigLUT.sin(pParty->_viewYaw) * pParty->walkSpeed * fBackwardWalkSpeedMultiplier;
-                party_walking_flag = true;
+                (engine->resources()->isMm6() ? party_running_flag : party_walking_flag) = true;
                 break;
 
             case PARTY_LookUp:

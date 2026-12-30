@@ -3408,3 +3408,43 @@ GAME_TEST(Mm6, YellingIsHeard) {
     yell();
     EXPECT_EQ(soundsTape.flatten(), tape(SOUND_MM6_MALE_YELL, SOUND_MM6_FEMALE_YELL));
 }
+
+GAME_TEST(Mm6, StableWithoutCoachesIgnoresClicks) {
+    // On days without a coach, clicking on "come back another day" beeped.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    game.startNewGame();
+    goToPeacefulMap(game, "oute3.odm");
+    pParty->SetGold(1000);
+    pParty->GetPlayingTime() += Duration::fromDays(1); // No coach leaves on the second day.
+    game.tick(1);
+    ASSERT_TRUE(enterHouse(HouseId(48)));
+    createHouseUI(HouseId(48));
+    game.tick(5);
+    test.startTaping();
+    game.moveMouse(560, 215);
+    game.tick(1);
+    game.pressAndReleaseButton(BUTTON_LEFT, 560, 215);
+    game.tick(2);
+    EXPECT_MISSES(soundsTape.flatten(), SOUND_error);
+}
+
+GAME_TEST(Mm6, RunningBackwardsSoundsLikeRunning) {
+    // Running backwards in a dungeon sounded like walking.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto stepsTape = tapes.custom([] { return pParty->currentWalkingSound; });
+    game.startNewGame();
+    goToPeacefulMap(game, "d01.blv");
+    pParty->pos = Vec3f(478, 6894, 193);
+    pParty->_viewYaw = 512; // The corridor is behind the party.
+    engine->config->settings.AlwaysRun.setValue(true);
+    game.tick(5);
+    test.startTaping();
+    game.tick(1);
+    game.pressKey(PlatformKey::KEY_DOWN);
+    game.tick(2);
+    game.releaseKey(PlatformKey::KEY_DOWN);
+    EXPECT_EQ(stepsTape, tape(SOUND_Invalid, SOUND_RunWood));
+}

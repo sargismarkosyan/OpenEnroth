@@ -41,12 +41,13 @@ Duration remainingRestTime;
 RestType currentRestType;
 
 static void prepareToLoadRestUI() {
+    bool isSilent = engine->resources()->isMm6() && current_screen_type == SCREEN_HOUSE; // A rented room.
     if (current_screen_type != SCREEN_GAME) {
         pGUIWindow_CurrentMenu = nullptr;
         current_screen_type = SCREEN_GAME;
     }
     gameTimer->setPaused(true);
-    if (currentRestType != REST_HEAL)
+    if (currentRestType != REST_HEAL && !isSilent)
         new OnButtonClick(engine->resources()->isMm6() ? Pointi(525, 399) : Pointi(518, 450), {0, 0}, pBtn_Rest);
     remainingRestTime = Duration();
     currentRestType = REST_NONE;
