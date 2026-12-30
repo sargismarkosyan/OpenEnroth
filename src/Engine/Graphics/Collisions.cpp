@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Engine/Evt/Processor.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -998,8 +999,11 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
             // set movement speed along sliding plane
             pParty->velocity = newDirection * dot(newDirection, pParty->velocity);
 
-            if (pParty->floor_face_id != collision_state.pid.id() && pFace->Pressure_Plate())
+            // Bumping into a wall does nothing, only slopes that the party walks up on count.
+            if (engine->resources()->isMm6() && *faceId == collision_state.pid.id() && pParty->floor_face_id != *faceId && pFace->Pressure_Plate()) {
                 *faceEvent = pFace->eventId;
+                pParty->floor_face_id = *faceId;
+            }
 
             if (pFace->polygonType == POLYGON_Floor) {
                 float new_party_z_tmp = pIndoor->vertices[pFace->vertexIds[0]].z;

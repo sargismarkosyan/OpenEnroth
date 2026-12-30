@@ -374,7 +374,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         auto [requestedType, requestedSkill] = itemTypeOrSkillForRandomItemType(uTreasureType);
         for (ItemId itemId : spawnableItems) {
             if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && (requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill)) {
-                if (items[itemId].uChanceByTreasureLvl[treasureLevel]) {
+                if (isMm6 || items[itemId].uChanceByTreasureLvl[treasureLevel]) {
                     weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
                     possibleItems.push_back(itemId);
                     cumulativeWeights.push_back(weightSum);
@@ -382,15 +382,18 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
             }
         }
 
-        if (weightSum) {
+        if (isMm6) { // MM6 rolls from 0, so the first item of the type can come up at levels where it has no chance.
+            int pickedWeight = weightSum ? grng->random(weightSum) : 0;
+            auto foundWeight = std::ranges::lower_bound(cumulativeWeights, pickedWeight);
+            assert(foundWeight != cumulativeWeights.end());
+            outItem->itemId = possibleItems[std::distance(cumulativeWeights.begin(), foundWeight)];
+        } else if (weightSum) {
             int pickedWeight = grng->random(weightSum) + 1;
             auto foundWeight = std::lower_bound(cumulativeWeights.begin(), cumulativeWeights.end(), pickedWeight);
 
             assert(foundWeight != cumulativeWeights.end());
 
             outItem->itemId = possibleItems[std::distance(cumulativeWeights.begin(), foundWeight)];
-        } else if (isMm6) {
-            return; // MM6 has no such items at this level, e.g. belts at level 1.
         } else {
             outItem->itemId = ITEM_CRUDE_LONGSWORD;
         }
@@ -411,7 +414,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         }
 
         // Otherwise try to spawn any random item.
-        int randomWeight = grng->random(this->itemChanceSumByTreasureLevel[treasureLevel]) + 1;
+        int randomWeight = grng->random(this->itemChanceSumByTreasureLevel[treasureLevel]) + (isMm6 ? 0 : 1);
         for (ItemId itemId : spawnableItems) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {

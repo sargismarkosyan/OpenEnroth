@@ -1350,7 +1350,12 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
         }
     }
 
-    bool isAboveGround = pParty->pos.z > floorZ + 1;
+    // The party is round, so on a slope it touches the ground next to its feet and hangs a bit above the floor right under it.
+    float slopeZ = pIndoor->faces[faceId].facePlane.normal.z;
+    bool isOnSlope = engine->resources()->isMm6() && slopeZ > 0.70767211914f && slopeZ < 1;
+    float hangZ = isOnSlope ? pParty->radius * (1 / slopeZ - 1) : 0;
+
+    bool isAboveGround = pParty->pos.z > floorZ + 1 + hangZ;
 
     if (!isAboveGround) {
         pParty->uFallStartZ = pParty->pos.z;
@@ -1478,7 +1483,8 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
         }
     }
 
-    pParty->velocity.z -= gameTimer->dt().ticks() * pParty->gravity();
+    if (isAboveGround || !isOnSlope)
+        pParty->velocity.z -= gameTimer->dt().ticks() * pParty->gravity();
 
     if (isAboveGround) {
         if (pParty->velocity.z < -500 && !bFeatherFall && pParty->pos.z - floorZ > 1000) {
@@ -1515,6 +1521,10 @@ void BLV_ProcessPartyActions() { // could this be combined with odm process acti
     if (pParty->pos.z <= oldPos.z) {
         pParty->velocity = Vec3f(0, 0, savedspeed.z);
         ProcessPartyCollisionsBLV(pBLVRenderParams->uPartySectorID, min_party_move_delta_sqr, &faceId, &faceEvent2);
+    }
+    if (faceEvent2) {
+        faceEvent = faceEvent2;
+        faceEventPid = Pid::face(pParty->floor_face_id);
     }
 
     // walking / running sounds ------------------------

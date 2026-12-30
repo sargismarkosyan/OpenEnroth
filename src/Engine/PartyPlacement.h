@@ -24,6 +24,8 @@ struct PartyPlacement {
     //                     meant to keep both angles. Investigate.
     int pitch = 0;
     int zSpeed = 0;
+    bool zeroKeeps = false; // MM6 scripts write 0 for what stays as it is - at the start point of a map being entered,
+                            // or where the party is.
 };
 
 /**

@@ -45,8 +45,20 @@ std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point) {
 }
 
 std::optional<PartyPlacement> MapDestination::resolvePlacement() const {
-    if (const PartyPlacement *placement = std::get_if<PartyPlacement>(&_arrival))
-        return *placement;
+    if (const PartyPlacement *placement = std::get_if<PartyPlacement>(&_arrival)) {
+        if (!placement->zeroKeeps)
+            return *placement;
+
+        PartyPlacement base(pParty->pos, pParty->_viewYaw, pParty->_viewPitch, pParty->velocity.z);
+        if (_map != MAP_INVALID)
+            base = placementForStartPoint(MAP_START_POINT_PARTY).value_or(base);
+        return PartyPlacement(Vec3f(placement->pos.x ? placement->pos.x : base.pos.x,
+                                    placement->pos.y ? placement->pos.y : base.pos.y,
+                                    placement->pos.z ? placement->pos.z : base.pos.z),
+                              placement->yaw ? placement->yaw : base.yaw,
+                              placement->pitch ? placement->pitch : base.pitch,
+                              placement->zSpeed ? placement->zSpeed : base.zSpeed);
+    }
     if (const MapStartPoint *startPoint = std::get_if<MapStartPoint>(&_arrival)) {
         assert(_map == engine->_currentLoadedMapId); // The decoration we're looking for lives in the target map.
         return placementForStartPoint(*startPoint);

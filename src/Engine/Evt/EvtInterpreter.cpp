@@ -160,9 +160,12 @@ static MapDestination moveToMapDestination(const EvtInstruction &ir) {
     const auto &descr = ir.data.move_map_descr;
 
     MapId map = !ir.str.starts_with('0') && !ir.str.empty() ? pMapTable->GetMapInfo(ir.str) : MAP_INVALID;
-    if (descr.x || descr.y || descr.z)
-        return MapDestination(map, PartyPlacement(Vec3f(descr.x, descr.y, descr.z),
-                                                  descr.yaw != -1 ? (descr.yaw & TrigLUT.uDoublePiMask) : -1, descr.pitch, descr.zspeed));
+    if (descr.x || descr.y || descr.z) {
+        PartyPlacement placement(Vec3f(descr.x, descr.y, descr.z),
+                                 descr.yaw != -1 ? (descr.yaw & TrigLUT.uDoublePiMask) : -1, descr.pitch, descr.zspeed);
+        placement.zeroKeeps = engine->resources()->isMm6();
+        return MapDestination(map, placement);
+    }
     if (map != MAP_INVALID)
         return MapDestination(map, MAP_START_POINT_PARTY); // Shipped MM6 doors name the map and nothing else.
     return {};

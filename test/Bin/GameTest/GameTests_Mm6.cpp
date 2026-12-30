@@ -2398,3 +2398,76 @@ MM6_TEST(WrappedTextKeepsItsMargin) {
     }
     EXPECT_GT(wrapped, 0);
 }
+
+MM6_TEST(TeleportsKeepFacing) {
+    // Teleports that don't name a direction turned the party to the east.
+    goToMap(game, "d07.blv");
+    pParty->_viewYaw = 1536;
+    drink(game, 47);
+    EXPECT_EQ(pParty->pos.toInt(), Vec3i(7, 3107, 1));
+    EXPECT_EQ(pParty->_viewYaw, 1536);
+
+    goToMap(game, "d08.blv");
+    drink(game, 53);
+    game.tick(1);
+    game.pressGuiButton("Transition_Yes");
+    game.tick(10); // The next map loads.
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "outc1.odm");
+    EXPECT_EQ(pParty->_viewYaw, placementForStartPoint(MAP_START_POINT_PARTY)->yaw);
+}
+
+MM6_TEST(BarrelAlwaysHasAnItem) {
+    // The barrel of the Abandoned Temple with a level 1 amulet was empty.
+    goToMap(game, "d02.blv");
+    drink(game, 17);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ItemId(130)); // The cheapest amulet.
+}
+
+MM6_TEST(StairsUnfoldWhileClimbing) {
+    // Steps of the Silver Helm Outpost that unfold when the party walks up on the one before stayed folded.
+    goToMap(game, "d07.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(-1750, 5488, 256);
+    pParty->_viewYaw = 1024;
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE); // The button at the wall unfolds the first steps.
+    game.tick(20);
+
+    pParty->pos = Vec3f(-1400, 4810, 256);
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int i = 0; i < 100 && pParty->pos.x > -2450; i++)
+        game.tick(1);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick(20); // The party comes down on the landing.
+    EXPECT_EQ(std::lround(pParty->pos.z), 641);
+}
+
+MM6_TEST(SecretDoorsDontOpenByBumping) {
+    // A bump into a door runs the script of the floor in front of it, so the secret doors of the Abandoned Temple stay closed.
+    goToMap(game, "d02.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pos = Vec3f(7810, 9700, -1880);
+    pParty->_viewYaw = 1536;
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(20);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_EQ(std::lround(pParty->pos.y), 9638);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(20);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(20);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_LT(pParty->pos.y, 9500);
+}
+
+MM6_TEST(NoSlidingOnSlopes) {
+    // The party slowly slid down every slope in a dungeon while standing still.
+    goToMap(game, "t8.blv"); // Its entrance is on a slope.
+    game.tick(5);
+    Vec3f pos = pParty->pos;
+    game.tick(20);
+    EXPECT_EQ(pParty->pos, pos);
+}
