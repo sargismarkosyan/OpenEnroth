@@ -9,6 +9,7 @@
 constexpr float MAX_SOUND_DIST = 60000.0f;
 constexpr float REFERENCE_DIST = 300.0f;
 constexpr float ROLLOFF_FACTOR = 1.5f;
+constexpr float MM6_MAX_SOUND_DIST = 4096.0f; // In MM6 sounds fade linearly and are silent from here on.
 
 class OpenALSoundProvider {
  public:

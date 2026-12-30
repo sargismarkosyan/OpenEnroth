@@ -4877,6 +4877,10 @@ void Character::playReaction(SpeechId speech, int a3) {
             portraitCount++;
     if (portraitCount) {
         PortraitId portrait = portraitVariants[speech][vrng->random(portraitCount)];
+        if (engine->resources()->isMm6() && speech == SPEECH_LOOK_UP)
+            portrait = PORTRAIT_PURSE_LIPS_3;
+        if (engine->resources()->isMm6() && speech == SPEECH_LOOK_DOWN)
+            portrait = PORTRAIT_32;
         Duration expressionDuration;
         if (portrait == PORTRAIT_TALK && pickedSoundID != SOUND_Invalid)
             expressionDuration = Duration::fromRealtimeMilliseconds(1000 * pAudioPlayer->getSoundLength(pickedSoundID)); // Was (sLastTrackLengthMS << 7) / 1000;

@@ -1,5 +1,7 @@
 #include "AudioSamplePool.h"
 
+#include <algorithm>
+
 SoundPlaybackResult AudioSamplePool::playNew(PAudioSample sample, PAudioDataSource source, bool positional) {
     update();
     if (!sample->Open(source))
@@ -30,6 +32,45 @@ SoundPlaybackResult AudioSamplePool::playUniquePid(PAudioSample sample, PAudioDa
         return SOUND_PLAYBACK_FAILED;
     sample->Play(_looping, positional);
     _samplePool.push_back(AudioSamplePoolEntry(sample, SOUND_Invalid, pid));
+    return SOUND_PLAYBACK_SUCCEEDED;
+}
+
+SoundPlaybackResult AudioSamplePool::playNearest(PAudioSample sample, PAudioDataSource source, SoundId id, Pid pid, const Vec3f &position,
+                                                 const Vec3f &listener, int maxSounds, bool positional) {
+    update();
+    auto playing = std::ranges::find(_samplePool, pid, &AudioSamplePoolEntry::pid);
+    if (playing != _samplePool.end() && playing->id == id)
+        return SOUND_PLAYBACK_SKIPPED;
+
+    if (playing == _samplePool.end()) {
+        int count = 0;
+        float maxDistance = (position - listener).length();
+        auto farthest = _samplePool.end();
+        for (auto it = _samplePool.begin(); it != _samplePool.end(); it++) {
+            if (it->pid.type() != pid.type())
+                continue;
+            count++;
+            if (float distance = (it->position - listener).length(); distance > maxDistance) {
+                maxDistance = distance;
+                farthest = it;
+            }
+        }
+        if (count >= maxSounds) {
+            if (farthest == _samplePool.end())
+                return SOUND_PLAYBACK_SKIPPED;
+            playing = farthest;
+        }
+    }
+
+    if (playing != _samplePool.end()) {
+        playing->samplePtr->Stop();
+        _samplePool.erase(playing);
+    }
+
+    if (!sample->Open(source))
+        return SOUND_PLAYBACK_FAILED;
+    sample->Play(_looping, positional);
+    _samplePool.push_back(AudioSamplePoolEntry(sample, id, pid, position));
     return SOUND_PLAYBACK_SUCCEEDED;
 }
 

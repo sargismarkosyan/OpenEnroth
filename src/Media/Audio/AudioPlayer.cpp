@@ -2,7 +2,9 @@
 
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <memory>
@@ -224,6 +226,8 @@ void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
         pid = mode == SOUND_MODE_HOUSE_DOOR ? FAKE_HOUSE_DOOR_PID : FAKE_HOUSE_SPEECH_PID;
         _regularSoundPool.stopPid(pid);
         result = _regularSoundPool.playUniquePid(sample, si->dataSource, pid);
+    } else if (engine->resources()->isMm6()) {
+        result = playObjectSoundMm6(si, sample, pid);
     } else {
         assert(pid);
 
@@ -354,12 +358,54 @@ bool AudioPlayer::loadSoundDataSource(SoundInfo* si) {
     return true;
 }
 
+SoundPlaybackResult AudioPlayer::playObjectSoundMm6(SoundInfo *si, PAudioSample sample, Pid pid) {
+    AudioSamplePool *pool = &_regularSoundPool;
+    int maxSounds = std::numeric_limits<int>::max();
+    std::optional<Vec3f> position;
+    switch (pid.type()) {
+        case OBJECT_Door: {
+            const BLVDoor &door = pIndoor->doors[pid.id()];
+            position = Vec3f(door.offsets[0].x, door.offsets[0].y, door.offsets[0].z);
+            break;
+        }
+        case OBJECT_Character:
+            sample->SetVolume(uVoiceVolume);
+            pool = &_voiceSoundPool;
+            break;
+        case OBJECT_Actor:
+            position = pActors[pid.id()].pos;
+            maxSounds = 4;
+            break;
+        case OBJECT_Decoration:
+            position = pLevelDecorations[pid.id()].vPosition;
+            pool = &_loopingSoundPool;
+            maxSounds = 1;
+            break;
+        case OBJECT_Sprite:
+            position = pSpriteObjects[pid.id()].vPosition;
+            maxSounds = 3;
+            break;
+        default:
+            break;
+    }
+
+    if (position) {
+        if ((*position - pParty->pos).length() > MM6_MAX_SOUND_DIST)
+            return SOUND_PLAYBACK_SKIPPED;
+        sample->SetPosition(position->x, position->y, position->z, MM6_MAX_SOUND_DIST);
+    }
+    return pool->playNearest(sample, si->dataSource, si->soundId, pid, position.value_or(pParty->pos), pParty->pos, maxSounds, position.has_value());
+}
+
 void AudioPlayer::UpdateSounds() {
     float pitch = M_PI * pParty->_viewPitch / 1024.f;
     float yaw = M_PI * pParty->_viewYaw / 1024.f;
 
     provider->SetOrientation(yaw, pitch);
     provider->SetListenerPosition(pParty->pos.x, pParty->pos.y, pParty->pos.z);
+
+    if (engine->resources()->isMm6())
+        playDecorationSounds(); // Only the nearest one is heard, and that changes when the party walks.
 
     _voiceSoundPool.update();
     _regularSoundPool.update();

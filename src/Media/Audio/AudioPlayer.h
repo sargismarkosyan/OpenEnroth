@@ -146,6 +146,17 @@ class AudioPlayer {
     }
 
  protected:
+    /**
+     * Plays the sound of an object with the rules of MM6: every object makes one sound at a time, sounds fade with the distance,
+     * and only the nearest 4 monsters, 3 projectiles and 1 decoration are heard.
+     *
+     * @param si                        Sound to play, already loaded.
+     * @param sample                    Sample to play it with.
+     * @param pid                       Object that makes the sound.
+     * @return                          Playback result.
+     */
+    SoundPlaybackResult playObjectSoundMm6(SoundInfo *si, PAudioSample sample, Pid pid);
+
     bool bPlayerReady = false;
     MusicId currentMusicTrack = MUSIC_INVALID;
     float uMasterVolume = 0;

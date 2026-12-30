@@ -1,7 +1,12 @@
 #include "OpenALSample16.h"
 
+#include <alext.h> // For AL_SOURCE_SPATIALIZE_SOFT. NOLINT: not a C system header.
+
 #include <cassert>
 #include <memory>
+
+#include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "OpenALSoundProvider.h"
 #include "OpenALAudioDataSource.h"
@@ -93,6 +98,12 @@ bool AudioSample16::Play(bool loop, bool positioned) {
     } else {
         alSource3f(al_source, AL_POSITION, _position.x, _position.y, _position.z);
         alSourcef(al_source, AL_MAX_DISTANCE, _maxDistance);
+        alSourcei(al_source, AL_SOURCE_SPATIALIZE_SOFT, AL_TRUE); // By default OpenAL ignores the position of stereo sounds, and door sounds are stereo.
+        if (engine->resources()->isMm6()) {
+            alSourcef(al_source, AL_REFERENCE_DISTANCE, 0.f);
+            alSourcef(al_source, AL_MAX_DISTANCE, MM6_MAX_SOUND_DIST);
+            alSourcef(al_source, AL_ROLLOFF_FACTOR, 1.f);
+        }
     }
     alSource3f(al_source, AL_VELOCITY, 0.f, 0.f, 0.f);
     alSourcef(al_source, AL_GAIN, _volume);

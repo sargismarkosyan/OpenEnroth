@@ -6,6 +6,7 @@
 #include <alext.h> // For ALC_HRTF_SOFT. NOLINT: not a C system header.
 
 #include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -86,6 +87,9 @@ bool OpenALSoundProvider::Initialize() {
         Release();
         return false;
     }
+
+    if (engine->resources()->isMm6())
+        alDistanceModel(AL_LINEAR_DISTANCE_CLAMPED);
 
     alListener3f(AL_POSITION, 0.f, 0.f, 0.f);
     alListener3f(AL_VELOCITY, 0.f, 0.f, 0.f);

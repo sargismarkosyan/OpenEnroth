@@ -3,6 +3,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Engine.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/OverlayTable.h"
@@ -118,7 +120,7 @@ void deserialize(const Blob &src, SoundList *dst) {
     for (SoundInfo &sound : sounds) {
         if (sound.name == "Human Town Hall") {
             sound.soundId = SOUND_HumanTownHall; // MM7 files it as 34302, but playHouseSound derives 31401 from its room sound id.
-        } else if (sound.soundId == SoundId(12071)) {
+        } else if (sound.soundId == SoundId(12071) && !engine->resources()->isMm6()) {
             sound.soundId = SOUND_AcidBurstImpact; // Acid Burst's impact, playSpellSound looks it up as the cast sound 12060 + 1.
         } else if (sound.name == "Dwarf Weapon Shop 01") {
             sound.soundId = SOUND_DwarfWeaponShop01; // MM7 files the dwarf smith in room 82 over the Elf Magic Shop lines, room 85 is free.

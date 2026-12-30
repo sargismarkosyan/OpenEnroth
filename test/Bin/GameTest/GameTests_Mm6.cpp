@@ -44,6 +44,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/CastSpellMm6.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -68,6 +69,7 @@
 #include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
 
+#include "Media/Audio/AudioPlayer.h"
 #include "Media/Audio/SoundInfo.h"
 #include "Media/Audio/SoundList.h"
 
@@ -3297,4 +3299,48 @@ MM6_TEST(WalkingSpeed) {
         EXPECT_NEAR(speed({PlatformKey::KEY_CONTROL, PlatformKey::KEY_RIGHT}), 192, 8); // Same as in the original.
         EXPECT_NEAR(speed({PlatformKey::KEY_UP}), 768, 16);
     }
+}
+
+GAME_TEST(Mm6, AcidBurstHitSound) {
+    // Acid Burst hit without a sound.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    game.startNewGame();
+    goToPeacefulMap(game, "d01.blv");
+    pParty->pos = Vec3f(1984, 2278, -768);
+    pParty->uFallStartZ = pParty->pos.z;
+    game.tick(1);
+    test.startTaping();
+    Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
+    castScriptSpellMm6(SPELL_MM6_ACID_BURST, MASTERY_NOVICE, 1, eye, eye + Vec3f(-1000, -100, 0));
+    game.tick(10); // The spell flies to the wall.
+    EXPECT_EQ(soundsTape.flatten(), tape(SoundId(12070), SoundId(12071)));
+}
+
+GAME_TEST(Mm6, NearestMonstersAreHeard) {
+    // Monsters were silent while another one made the same sound, and could be heard from any distance.
+    if (!engine->resources()->isMm6())
+        GTEST_SKIP() << "Needs the data of MM6.";
+    auto soundsTape = tapes.sounds();
+    game.startNewGame();
+    goToPeacefulMap(game, "oute3.odm");
+    pActors.resize(7);
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    game.tick(1);
+    test.startTaping();
+    auto makeSound = [&](int id, float distance, SoundId sound) {
+        pActors[id].pos = pParty->pos + Vec3f(distance, 0, 0);
+        pAudioPlayer->playSound(sound, SOUND_MODE_PID, Pid(OBJECT_Actor, id));
+        game.tick(1);
+    };
+    makeSound(0, 4200, SOUND_gong); // Too far away.
+    makeSound(1, 1000, SOUND_shoot_bow01);
+    makeSound(2, 1000, SOUND_shoot_blaster01);
+    makeSound(3, 1000, SOUND_shoot_bow01);
+    makeSound(4, 1000, SOUND_shoot_blaster01);
+    makeSound(5, 2000, SOUND_flute); // Four nearer monsters are heard already.
+    makeSound(6, 500, SOUND_chimes);
+    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_shoot_bow01, SOUND_shoot_blaster01, SOUND_shoot_bow01, SOUND_shoot_blaster01, SOUND_chimes));
 }
