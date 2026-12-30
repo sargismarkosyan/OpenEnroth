@@ -2799,6 +2799,39 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
     ///////////////// shader end
 }
 
+/**
+ * Uploads the ambient light level and the lights of every sector. Each row of the texture is a sector, its first texel
+ * holds the light level and the number of lights, the others hold the position and the radius of a light each.
+ *
+ * @param[in,out] texture              Texture to upload to, created if it's zero. Stays bound to the active unit.
+ */
+static void uploadSectorLights(GLuint *texture) {
+    size_t width = 1;
+    for (const BLVSector &sector : pIndoor->sectors)
+        width = std::max(width, sector.lightIds.size() + 1);
+
+    std::vector<std::array<float, 4>> texels(width * pIndoor->sectors.size());
+    for (size_t row = 0; row < pIndoor->sectors.size(); row++) {
+        const BLVSector &sector = pIndoor->sectors[row];
+        int count = 0;
+        for (int lightId : sector.lightIds) {
+            const BLVLight &light = pIndoor->lights[lightId];
+            if (light.uAtributes & 8) // Switched off.
+                continue;
+            texels[row * width + ++count] = {static_cast<float>(light.vPosition.x), static_cast<float>(light.vPosition.y),
+                                             static_cast<float>(light.vPosition.z), static_cast<float>(light.uRadius)};
+        }
+        texels[row * width] = {static_cast<float>(sector.minAmbientLightLevel), static_cast<float>(count), 0.0f, 0.0f};
+    }
+
+    if (*texture == 0)
+        glGenTextures(1, texture);
+    glBindTexture(GL_TEXTURE_2D, *texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, pIndoor->sectors.size(), 0, GL_RGBA, GL_FLOAT, texels.data());
+}
+
 void OpenGLRenderer::DrawIndoorFaces() {
     // void RenderOpenGL::DrawIndoorBSP() {
 
@@ -2921,7 +2954,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
             for (int l = 0; l < 16; l++) {
                 _bspBuffers[l].reset(GL_DYNAMIC_DRAW,
                     &ShaderVertex::pos, &ShaderVertex::texuv, &ShaderVertex::texturelayer,
-                    &ShaderVertex::normal, &ShaderVertex::attribs);
+                    &ShaderVertex::normal, &ShaderVertex::attribs, &ShaderVertex::sector);
             }
 
             // texture set up
@@ -3054,6 +3087,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                     v0.texturelayer = texlayer;
                     v0.normal = face->facePlane.normal;
                     v0.attribs = attribflags;
+                    v0.sector = face->sectorId;
 
                     // copy other two (z+1)(z+2)
                     for (unsigned i = 1; i < 3; ++i) {
@@ -3068,6 +3102,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                         v.texturelayer = texlayer;
                         v.normal = face->facePlane.normal;
                         v.attribs = attribflags;
+                        v.sector = face->sectorId;
                     }
                 }
             }
@@ -3215,6 +3250,13 @@ void OpenGLRenderer::DrawIndoorFaces() {
         uniforms.numPointLights = num_lights;
         uniforms.submit(bspshader);
 
+        glUniform1i(bspshader.uniformLocation("useSectorLights"), engine->resources()->isMm6());
+        glUniform1i(bspshader.uniformLocation("sectorLights"), GLint(16)); // Units 0-15 hold texture arrays, a unit can't serve two sampler types.
+        if (engine->resources()->isMm6()) {
+            glActiveTexture(GL_TEXTURE16);
+            uploadSectorLights(&_sectorLightsTexture);
+        }
+
         // toggle for water faces or not
         glUniform1i(bspshader.uniformLocation("watertiles"), GLint(1));
 
@@ -3295,7 +3337,8 @@ void OpenGLRenderer::DrawIndoorFaces() {
             }
 
             // blood draw
-            decal_builder->BuildAndApplyDecals(uCurrentAmbientLightLevel, LocationIndoors, pface->facePlane,
+            int decalLightLevel = engine->resources()->isMm6() ? pIndoor->sectors[pface->sectorId].minAmbientLightLevel : uCurrentAmbientLightLevel;
+            decal_builder->BuildAndApplyDecals(decalLightLevel, LocationIndoors, pface->facePlane,
                 pface->vertexIds.size(), static_vertices_buff_in,
                 0, pface->sectorId);
         }
@@ -3578,6 +3621,9 @@ void OpenGLRenderer::ReleaseBSP() {
         _bspBuffers[i].reset();
         _bspVertices[i].clear();
     }
+
+    glDeleteTextures(1, &_sectorLightsTexture);
+    _sectorLightsTexture = 0;
 }
 
 

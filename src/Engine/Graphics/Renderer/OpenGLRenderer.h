@@ -166,6 +166,7 @@ class OpenGLRenderer : public BaseRenderer {
     std::array<OpenGLVertexBuffer<ShaderVertex>, 16> _bspBuffers;
     std::array<std::vector<ShaderVertex>, 16> _bspVertices;
     GLuint bsptextures[16]{};
+    GLuint _sectorLightsTexture = 0; // One row per sector, see `glbspshader.frag`.
     unsigned int bsptexloaded[16]{};
     unsigned int bsptexturewidths[16]{};
     unsigned int bsptextureheights[16]{};

@@ -8,6 +8,7 @@ flat in float olayer;
 in vec3 vsPos;
 in vec3 vsNorm;
 flat in int vsAttrib;
+flat in int vsSector;
 
 out vec4 FragColour;
 
@@ -26,6 +27,30 @@ uniform int numPointLights;
 uniform float maxLight;
 
 uniform sampler2DArray textureArray0;
+
+uniform bool useSectorLights;
+uniform sampler2D sectorLights; // Rows are sectors: light level and number of lights, then position and radius of each.
+
+// Light level change from a light, from -30 at the light to 0 at its radius.
+float lightLevelStep(vec3 position, float radius, vec3 normal) {
+    vec3 toLight = position - vsPos;
+    if (radius < 1.0 || dot(toLight, normal) < 0.0)
+        return 0.0;
+    return min(30.0 * length(toLight) / radius - 30.0, 0.0);
+}
+
+// Brightness from 0 to 1. MM6 has 32 light levels, 0 is the brightest.
+float sectorBrightness(vec3 normal) {
+    vec4 sector = texelFetch(sectorLights, ivec2(0, vsSector), 0);
+    float level = sector.x;
+    for (int i = 1; i <= int(sector.y); i++) {
+        vec4 light = texelFetch(sectorLights, ivec2(i, vsSector), 0);
+        level += lightLevelStep(light.xyz, light.w, normal);
+    }
+    for (int i = 0; i < numPointLights; i++)
+        level += lightLevelStep(fspointlights[i].position, fspointlights[i].radius, normal);
+    return 1.0 - clamp(level, 0.0, 31.0) / 32.0;
+}
 
 void main() {
     vec3 fragnorm = normalize(vsNorm);
@@ -110,6 +135,9 @@ void main() {
     }
 
     result = min(result, max(fragcol.rgb * maxLight, vec3(maxLight - 1.0))); // At maxLight 1 nothing gets brighter than its texture.
+
+    if (useSectorLights)
+        result = fragcol.rgb * sectorBrightness(fragnorm);
 
     vec3 clamps = result; // fragcol.rgb * // clamp(result,0,1) * ;
 

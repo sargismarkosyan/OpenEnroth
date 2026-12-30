@@ -3,6 +3,7 @@ layout (location = 1) in vec2 vaTexUV;
 layout (location = 2) in float vaTexLayer;
 layout (location = 3) in vec3 vaNormal;
 layout (location = 4) in float vaAttrib;
+layout (location = 5) in float vaSector;
 
 out vec4 vertexColour;
 out vec2 texuv;
@@ -10,6 +11,7 @@ flat out float olayer;
 out vec3 vsPos;
 out vec3 vsNorm;
 flat out int vsAttrib;
+flat out int vsSector;
 
 uniform mat4 view;
 uniform mat4 projection;
@@ -26,4 +28,5 @@ void main() {
     vsPos = vaPos;
     vsNorm = vaNormal;
     vsAttrib = int(vaAttrib);
+    vsSector = int(vaSector);
 }

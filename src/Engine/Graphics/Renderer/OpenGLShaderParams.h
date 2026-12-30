@@ -126,6 +126,7 @@ struct ShaderVertex {
     float texturelayer = 0;
     Vec3f normal;
     float attribs = 0;
+    float sector = 0; // Indoor faces only.
 };
 
 struct PointLightUniform {

@@ -23,6 +23,8 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Camera.h"
+#include "Engine/Graphics/Lighting.h"
+#include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -3458,4 +3460,11 @@ GAME_TEST(Mm6, StandingOnTileBorders) {
     pParty->pos = Vec3f(-22528, -0.00001f, 1330);
     game.tick(1);
     EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+}
+
+GAME_TEST(Mm6, ChandeliersGiveLight) {
+    // Chandeliers, braziers and crystals in dungeons gave no light, only torches did.
+    game.startNewGame();
+    goToMap(game, "d19.blv");
+    EXPECT_EQ(pStationaryLightsStack->uNumLightsActive, 3);
 }

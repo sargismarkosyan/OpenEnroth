@@ -339,10 +339,13 @@ void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
     fillDecorations(!loadedFromSavedDelta);
     for (const LevelDecoration &decoration : pLevelDecorations) {
         const DecorationData *data = pDecorationTable->decoration(decoration.uDecorationDescID);
-        if ((decoration.uFlags & LEVEL_DECORATION_INVISIBLE) || data->dontDraw() || !data->uLightRadius)
+        if ((decoration.uFlags & LEVEL_DECORATION_INVISIBLE) || data->dontDraw())
             continue;
-        Vec3f pos = decoration.vPosition + Vec3f(0, 0, data->uDecorationHeight);
-        pStationaryLightsStack->AddLight(pos, pIndoor->GetSector(pos), data->uLightRadius, colorTable.White, _4E94D0_light_type);
+        int radius = pSpriteFrameTable->GetFrame(data->uSpriteID, 0_ticks)->glowRadius;
+        if (radius == 0)
+            continue;
+        Vec3f pos = decoration.vPosition + Vec3f(0, 0, data->uDecorationHeight / 2);
+        pStationaryLightsStack->AddLight(pos, pIndoor->GetSector(pos), radius, colorTable.White, _4E94D0_light_type);
     }
 
     MM_INFO("Loaded MM6 map '{}': {} sectors, {} faces, {} actors (savedDelta={}).", _mapName, pIndoor->sectors.size(), pIndoor->faces.size(), pActors.size(), loadedFromSavedDelta);
