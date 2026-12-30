@@ -29,7 +29,16 @@ class MPlayer {
     // TODO(Gerark) Remove this method once we move all the Video to be played in the Fsm
     void PlayFullscreenMovie(std::string_view pMovieName);
 
-    void OpenHouseMovie(std::string_view pMovieName);
+    /**
+     * @param pMovieName                Name of the video.
+     * @param isLooping                 Whether the video starts over when it ends.
+     */
+    void OpenHouseMovie(std::string_view pMovieName, bool isLooping = true);
+
+    /**
+     * Lets the current house video play to its end and stop there.
+     */
+    void finishHouseMovie();
     void HouseMovieLoop();
 
     bool IsMoviePlaying() const;
@@ -42,6 +51,7 @@ class MPlayer {
     VidReader might_list;
     VidReader magic_list;
     std::string sInHouseMovie;
+    bool _isHouseMovieLooping = true;
 
     Blob LoadMovie(std::string_view video_name);
 };

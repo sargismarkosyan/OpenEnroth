@@ -731,10 +731,13 @@ struct Party_MM6 {
     Item_MM6 pickedItem;
     uint32_t flags;
     Unaligned<int64_t> lastRegenerationTime;
-    std::array<uint8_t, 41212> field_5BD4; // Goods in shops and more.
+    std::array<uint8_t, 24> field_5BD4;
+    std::array<Unaligned<int64_t>, 6> counterEventValues;
+    std::array<uint8_t, 41140> field_5C1C; // Goods in shops and more.
 };
 static_assert(offsetof(Party_MM6, questBits) == 0xFD);
 static_assert(offsetof(Party_MM6, characters) == 0x2C4);
+static_assert(offsetof(Party_MM6, counterEventValues) == 0x5BEC);
 static_assert(sizeof(Party_MM6) == 0xFCD0);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(Party_MM6)
 

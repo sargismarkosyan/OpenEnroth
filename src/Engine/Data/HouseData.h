@@ -5,7 +5,6 @@
 #include "HouseEnums.h"
 
 #include "Engine/MapEnums.h"
-#include "Engine/PartyEnums.h"
 
 struct HouseData {
     HouseType uType = HOUSE_TYPE_INVALID;
@@ -20,5 +19,5 @@ struct HouseData {
     uint16_t uCloseTime = 0;
     int16_t uExitPicID = 0;
     MapId uExitMapID = MAP_INVALID;
-    QuestBit _quest_bit = QBIT_INVALID;
+    int16_t exitRestriction = 0; // Quest bit that opens the exit. Below zero the exit is always open and this picks where the party lands.
 };

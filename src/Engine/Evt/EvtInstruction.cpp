@@ -296,6 +296,8 @@ static EvtVariable variableFromMm6(uint8_t variable) {
 
     if (variable < 0x31)
         return static_cast<EvtVariable>(variable);
+    if (variable >= 0xD8 && variable <= 0xDD)
+        return static_cast<EvtVariable>(variable - 0xD8 + std::to_underlying(VAR_Counter1));
     if (variable < 0x56)
         return static_cast<EvtVariable>(variable - 0x38 + std::to_underlying(VAR_StaffSkill));
     return static_cast<EvtVariable>(variable - 0x57 + std::to_underlying(VAR_Cursed));

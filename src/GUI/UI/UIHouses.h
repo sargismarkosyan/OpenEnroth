@@ -43,6 +43,16 @@ void createHouseUI(HouseId houseId);
 bool enterHouse(HouseId uHouseID);
 
 /**
+ * Shows how a person leaves the house in MM6, if the house has a video of that. Call when a script moves the person.
+ */
+void showNpcLeavingMm6();
+
+/**
+ * Continues a scene of MM6 that goes through several videos, once the current one is over.
+ */
+void updateHouseSceneMm6();
+
+/**
  * Backs the house dialogue up one level, the way the player's escape does. The level above a house option comes from
  * `GUIWindow_House::updateDialogueOnEscape`. At the speaker's menu the speaker is deselected and the dialogue window
  * is queued to close. Also clears the message queue.

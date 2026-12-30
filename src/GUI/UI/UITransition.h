@@ -11,6 +11,12 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouseEnums.h"
 
+/**
+ * @param pictureId                     Id of the picture in a MM6 event or house.
+ * @return                              Name of the picture.
+ */
+std::string_view transitionPictureMm6(int pictureId);
+
 class GUIWindow_Transition : public GUIWindow {
  public:
     GUIWindow_Transition(WindowType windowType, ScreenType screenType);

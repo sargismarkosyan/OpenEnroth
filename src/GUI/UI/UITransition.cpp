@@ -63,11 +63,7 @@ int getSpecialTransferMessageIndex(std::string_view locationName) {
     return 0;
 }
 
-/**
- * @param pictureId                     Id of the picture in a MM6 event.
- * @return                              Name of the picture.
- */
-static std::string_view transitionPictureMm6(int pictureId) {
+std::string_view transitionPictureMm6(int pictureId) {
     static constexpr std::array<std::string_view, 9> pictures = {
         "", "castle", "dungeon", "idoor", "isecdoor", "istairdn", "istairup", "itrap", "outside"
     };

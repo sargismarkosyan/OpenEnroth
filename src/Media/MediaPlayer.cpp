@@ -791,7 +791,11 @@ void MPlayer::Initialize() {
     magic_list.open(dfs->read("anims/magic7.vid"));
 }
 
-void MPlayer::OpenHouseMovie(std::string_view pMovieName) {
+void MPlayer::finishHouseMovie() {
+    _isHouseMovieLooping = false;
+}
+
+void MPlayer::OpenHouseMovie(std::string_view pMovieName, bool isLooping) {
     if (IsMoviePlaying())
         return;
 
@@ -813,6 +817,7 @@ void MPlayer::OpenHouseMovie(std::string_view pMovieName) {
         return;
     pMovie_Track = std::dynamic_pointer_cast<IMovie>(pMovie);
     sInHouseMovie = pMovieName;
+    _isHouseMovieLooping = isLooping;
 }
 
 void MPlayer::HouseMovieLoop() {
@@ -830,6 +835,8 @@ void MPlayer::HouseMovieLoop() {
     Blob buffer = pMovie_Track->GetFrame();
     if (!pMovie_Track->IsPlaying()) {
         pMovie_Track = nullptr;
+        if (!_isHouseMovieLooping)
+            return;
         Blob blob = LoadMovie(sInHouseMovie);
         std::shared_ptr<Movie> pMovie = std::make_shared<Movie>();
         if (!blob || !pMovie->LoadFromLOD(blob))

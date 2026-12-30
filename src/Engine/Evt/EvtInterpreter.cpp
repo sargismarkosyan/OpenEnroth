@@ -534,21 +534,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         }
         case EVENT_MoveNPC:
             pNPCStats->pNPCData[ir.data.npc_move_descr.npc_id].house = ir.data.npc_move_descr.location_id;
-            // TODO(Nik-RE-dev): Looks like it's artifact of MM6
-#if 0
-            if (window_SpeakInHouse) {
-                if (window_SpeakInHouse->houseId() == HOUSE_BODY_GUILD_MASTER_ERATHIA) {
-                    houseDialogueGoBack();
-                    pMediaPlayer->Unload();
-                    window_SpeakInHouse->Release();
-                    if (enterHouse(HOUSE_BODY_GUILD_MASTER_ERATHIA)) {
-                        pAudioPlayer->playUISound(SOUND_Invalid);
-                        window_SpeakInHouse = new GUIWindow_House({0, 0}, render->GetRenderDimensions(), HOUSE_BODY_GUILD_MASTER_ERATHIA, "");
-                        window_SpeakInHouse->DeleteButtons();
-                    }
-                }
-            }
-#endif
+            if (engine->resources()->isMm6())
+                showNpcLeavingMm6();
             break;
         case EVENT_GiveItem:
         {

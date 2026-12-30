@@ -485,6 +485,7 @@ void reconstruct(const Party_MM6 &src, Party_MM7 *dst) {
     dst->jumpStrength = src.jumpStrength;
     dst->timePlayed = src.timePlayed;
     dst->lastRegenerationTime = src.lastRegenerationTime;
+    std::ranges::copy(src.counterEventValues, dst->partyTimes.counterEventValues.begin());
     dst->position = src.position;
     dst->viewYaw = src.viewYaw;
     dst->viewPitch = src.viewPitch;

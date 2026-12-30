@@ -32,11 +32,6 @@ extern float flt_4D84E8;
 
 extern unsigned int uGammaPos;
 
-extern std::array<int, 6> teleportX;
-extern std::array<int, 6> teleportY;
-extern std::array<int, 6> teleportZ;
-extern std::array<int, 6> teleportYaw;
-
 extern std::array<float, 10> flt_4E4A80;
 
 extern std::array<std::array<int, 6>, 6> pNPCPortraits_x; // 004E5E50

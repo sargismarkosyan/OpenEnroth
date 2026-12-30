@@ -31,6 +31,7 @@
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UITransition.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/Houses/MagicGuild.h"
@@ -448,6 +449,37 @@ static bool finishGameMm6(HouseId house) {
     return false;
 }
 
+static HouseId sceneNextHouseMm6 = HOUSE_INVALID; // The party gets there when the video ends.
+static bool isTraitorLeavingMm6 = false;
+
+void showNpcLeavingMm6() {
+    if (!window_SpeakInHouse)
+        return;
+    if (window_SpeakInHouse->houseId() == HOUSE_COUNCIL_MM6) {
+        isTraitorLeavingMm6 = true;
+        sceneNextHouseMm6 = HOUSE_COUNCIL_MM6;
+    } else if (window_SpeakInHouse->houseId() == HOUSE_LIBRARY_WITH_ARCHIBALD_MM6) {
+        pMediaPlayer->finishHouseMovie();
+        sceneNextHouseMm6 = HOUSE_LIBRARY_EMPTY_MM6;
+    }
+}
+
+void updateHouseSceneMm6() {
+    if (!window_SpeakInHouse || sceneNextHouseMm6 == HOUSE_INVALID || (!isTraitorLeavingMm6 && pMediaPlayer->IsMoviePlaying()))
+        return;
+
+    HouseId house = sceneNextHouseMm6;
+    std::string text = current_npc_text;
+    pMediaPlayer->Unload();
+    pDialogueWindow = nullptr;
+    window_SpeakInHouse = nullptr; // Clears the people of the house, so it has to go before the next one opens.
+    if (enterHouse(house)) {
+        createHouseUI(house);
+        current_npc_text = text;
+        pMediaPlayer->HouseMovieLoop();
+    }
+}
+
 bool enterHouse(HouseId uHouseID) {
     engine->_statusBar->clearAll();
     engine->_messageQueue->clear();
@@ -534,7 +566,16 @@ bool enterHouse(HouseId uHouseID) {
 
     if (houseNpcs.size() == 1)
         currentHouseNpc = 0;
-    pMediaPlayer->OpenHouseMovie(houseRoom(uCurrentHouse_Animation).video_name);
+    sceneNextHouseMm6 = HOUSE_INVALID;
+    if (isMm6 && uHouseID == HOUSE_LIBRARY_WITH_STATUE_MM6 && (pParty->hasItem(ITEM_MM6_TANIRS_BELL) || pParty->pPickedItem.itemId == ITEM_MM6_TANIRS_BELL)) {
+        pMediaPlayer->OpenHouseMovie("archie", false);
+        sceneNextHouseMm6 = HOUSE_LIBRARY_WITH_ARCHIBALD_MM6;
+    } else if (std::exchange(isTraitorLeavingMm6, false) && uHouseID == HOUSE_COUNCIL_MM6) {
+        pMediaPlayer->OpenHouseMovie("Citytrtr", false);
+        sceneNextHouseMm6 = HOUSE_COUNCIL_MM6;
+    } else {
+        pMediaPlayer->OpenHouseMovie(houseRoom(uCurrentHouse_Animation).video_name);
+    }
     HouseType type = houseTable[uHouseID].uType;
     if (isMm6 ? isGuildMm6(uHouseID) : isMagicGuild(uHouseID)) {
         // TODO(pskelton): check this behaviour
@@ -591,13 +632,14 @@ void prepareHouse(HouseId house) {
 
     // Dungeon entry (not present in MM7)
     if (houseTable[house].uExitPicID) {
-        if (houseTable[house]._quest_bit == QBIT_INVALID || !pParty->_questBits[houseTable[house]._quest_bit]) {
+        int restriction = houseTable[house].exitRestriction;
+        if (restriction <= 0 || pParty->_questBits[static_cast<QuestBit>(restriction)]) {
             MapId id = houseTable[house].uExitMapID;
 
             HouseNpcDesc desc;
             desc.type = HOUSE_TRANSITION;
             desc.label = localization->format(LSTR_ENTER_S, pMapTable->pInfos[id].name);
-            desc.icon = assets->getIcon(pHouse_ExitPictures[static_cast<int>(id)]);
+            desc.icon = assets->getIcon(engine->resources()->isMm6() ? transitionPictureMm6(houseTable[house].uExitPicID) : pHouse_ExitPictures[static_cast<int>(id)]);
             desc.targetMapID = id;
 
             houseNpcs.push_back(desc);
@@ -696,21 +738,23 @@ void updateHouseNPCTopics(int npc) {
     int num_menu_buttons = 0;
 
     currentHouseNpc = npc;
+    if (window_SpeakInHouse->currentDialogue() != DIALOGUE_OTHER) {
+        for (HouseNpcDesc &desc : houseNpcs) {
+            desc.button->Release();
+            desc.button = nullptr;
+        }
+    }
     if (houseNpcs[npc].type == HOUSE_TRANSITION) {
+        bool isMm6 = engine->resources()->isMm6();
+        int buttonsY = isMm6 ? 313 : 445;
         // TODO(Nik-RE-dev): can use GUIWindow_Transition
         pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), render->GetRenderDimensions());
-        pBtn_ExitCancel = pDialogueWindow->CreateButton({566, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL), {ui_buttdesc2});
-        pBtn_YES = pDialogueWindow->CreateButton({486, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
-        pDialogueWindow->CreateButton({pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]}, {63, 73}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1,
+        pBtn_ExitCancel = pDialogueWindow->CreateButton("House_ExitNo", {566, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL), {ui_buttdesc2});
+        pBtn_YES = pDialogueWindow->CreateButton("House_ExitYes", {486, buttonsY}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
+        pDialogueWindow->CreateButton(housePortraitPosition(1, 0), {63, 73}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1,
                                       INPUT_ACTION_INTERACT, houseNpcs[npc].label);
         pDialogueWindow->CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label);
     } else {
-        if (window_SpeakInHouse->currentDialogue() != DIALOGUE_OTHER) {
-            for (int i = 0; i < houseNpcs.size(); ++i) {
-                houseNpcs[i].button->Release();
-                houseNpcs[i].button = nullptr;
-            }
-        }
         window_SpeakInHouse->setCurrentDialogue(DIALOGUE_MAIN);
         window_SpeakInHouse->reinitDialogueWindow();
         if (houseNpcs[npc].type == HOUSE_PROPRIETOR) {
@@ -1094,6 +1138,14 @@ void GUIWindow_House::drawMm6House() {
         return;
 
     render->DrawQuad2D(_dialogueBackground, {481, 0});
+
+    if (currentHouseNpc != -1 && houseNpcs[currentHouseNpc].type == HOUSE_TRANSITION) {
+        render->DrawQuad2D(assets->getIcon("buttyes1"), {486, 313});
+        render->DrawQuad2D(ui_exit_cancel_button_background, {566, 313});
+        render->DrawQuad2D(houseNpcs[currentHouseNpc].icon, housePortraitPosition(1, 0));
+        houseNPCDialogue();
+        return;
+    }
     render->DrawQuad2D(ui_exit_cancel_button_background, houseExitButtonRect().topLeft());
 
     Recti window = this->frameRect;
@@ -1108,12 +1160,16 @@ void GUIWindow_House::drawMm6House() {
             continue; // No space for names.
 
         std::string title = npc.type == HOUSE_NPC ? NameAndTitle(npc.npc) :
+            npc.type == HOUSE_TRANSITION ? pMapTable->pInfos[npc.targetMapID].name :
             currentHouseNpc == -1 ? houseTable[houseId()].pProprieterTitle : NameAndTitle(houseTable[houseId()].pProprieterName, houseTable[houseId()].pProprieterTitle);
         DrawTitleText(assets->pFontCreate.get(), 483, 108 + 94 * i, colorTable.EasternBlue, title, 3, window);
     }
 
-    if (currentHouseNpc == -1)
+    if (currentHouseNpc == -1) {
+        if (!current_npc_text.empty())
+            DrawDialoguePanel(current_npc_text);
         return;
+    }
     if (houseNpcs[currentHouseNpc].type == HOUSE_PROPRIETOR) {
         houseSpecificDialogue();
     } else if (checkIfPlayerCanInteract()) {

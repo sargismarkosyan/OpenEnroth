@@ -50,7 +50,7 @@ static void initializeHousesMm6(const Blob &houses) {
         if (!houseTable.indices().contains(houseId))
             continue;
 
-        HouseData &house = houseTable[houseId]; // TODO(sargism): Exits to dungeons and other houses.
+        HouseData &house = houseTable[houseId];
         house.uAnimationID = numberOrZero<int>(tokens[4]);
         house.uType = houseRoom(house.uAnimationID).uBuildingType;
         house.name = unquote(tokens[5]);
@@ -60,6 +60,9 @@ static void initializeHousesMm6(const Blob &houses) {
         house.generation_interval_days = numberOrZero<int>(tokens[15]);
         house.uOpenTime = numberOrZero<int>(tokens[18]);
         house.uCloseTime = numberOrZero<int>(tokens[19]);
+        house.uExitPicID = numberOrZero<int>(tokens[20]);
+        house.uExitMapID = static_cast<MapId>(numberOrZero<int>(tokens[21]));
+        house.exitRestriction = numberOrZero<int>(tokens[22]);
     }
 }
 
@@ -142,6 +145,6 @@ void initializeHouses(const Blob &houses, bool isMm6) {
         houseTable[houseId].uCloseTime = intOrZero(tokens[19]);
         houseTable[houseId].uExitPicID = intOrZero(tokens[20]);
         houseTable[houseId].uExitMapID = static_cast<MapId>(intOrZero(tokens[21]));
-        houseTable[houseId]._quest_bit = static_cast<QuestBit>(intOrZero(tokens[22]));
+        houseTable[houseId].exitRestriction = intOrZero(tokens[22]);
     }
 }

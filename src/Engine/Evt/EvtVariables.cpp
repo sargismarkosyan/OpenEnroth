@@ -438,6 +438,8 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue) {
         case VAR_Counter10:
         {
             int idx = std::to_underlying(VarNum) - std::to_underlying(VAR_Counter1);
+            if (engine->resources()->isMm6())
+                return pParty->GetPlayingTime().toDays() - pParty->PartyTimes.CounterEventValues[idx].toDays() >= pValue;
             if (pParty->PartyTimes.CounterEventValues[idx].isValid())
                 return (pParty->PartyTimes.CounterEventValues[idx] + Duration::fromHours(pValue)) <= pParty->GetPlayingTime();
             return false;

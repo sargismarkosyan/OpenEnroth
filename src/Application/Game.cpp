@@ -359,6 +359,7 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
         }
 
         pMediaPlayer->HouseMovieLoop();
+        updateHouseSceneMm6();
         engine->drawWorld();
         render->BeginScene2D();
         GUI_UpdateWindows();
@@ -843,6 +844,28 @@ static void processMm6HouseMessage(UIMessageType msg, int param) {
     case UIMSG_ClickHouseNPCPortrait:
         updateHouseNPCTopics(param);
         break;
+    case UIMSG_HouseTransitionConfirmation: {
+        static const std::array<PartyPlacement, 6> sewerPlacements = {{
+            {Vec3f(-6575, 13740, 177), 1536, 0, 0},
+            {Vec3f(4234, 13224, -767), 512, 0, 0},
+            {Vec3f(8316, 5128, 273), 512, 0, 0},
+            {Vec3f(8853, 764, 1), 1024, 0, 0},
+            {Vec3f(7557, -4224, 257), 1536, 0, 0},
+            {Vec3f(-8171, -7633, 17), 512, 0, 0}
+        }};
+
+        pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+        autoSave();
+        MapId map = houseNpcs[currentHouseNpc].targetMapID;
+        int restriction = houseTable[window_SpeakInHouse->houseId()].exitRestriction;
+        engine->_pendingTransition = restriction < 0 ? MapDestination(map, sewerPlacements[-restriction - 1])
+                                                     : MapDestination(map, MAP_START_POINT_PARTY);
+        uGameState = GAME_STATE_CHANGE_LOCATION;
+        pMediaPlayer->Unload();
+        pDialogueWindow = nullptr;
+        onEscape();
+        break;
+    }
     case UIMSG_HouseScreenClick:
         window_SpeakInHouse->houseScreenClick();
         break;
@@ -1404,27 +1427,6 @@ void Game::processQueuedMessages() {
                 engine->_messageQueue->clear();
                 spellTargetPicked(Pid(), uMessageParam);
                 closeTargetedSpellWindow();
-                continue;
-            }
-            case UIMSG_HouseTransitionConfirmation: {
-                assert(false);
-                playButtonSoundOnEscape = false;
-                pAudioPlayer->playUISound(SOUND_StartMainChoice02);
-                autoSave();
-                MapDestination destination(houseNpcs[currentHouseNpc].targetMapID, MAP_START_POINT_PARTY);
-                engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
-                uGameState = GAME_STATE_CHANGE_LOCATION;
-                // v53 = buildingTable_minus1_::30[26 * (unsigned
-                // int)ptr_507BC0->ptr_1C];
-                uint16_t v53 = std::to_underlying(houseTable[window_SpeakInHouse->houseId()]._quest_bit); // TODO(captainurist): what's going on here?
-                if (v53 < 0) {
-                    int v54 = std::abs(v53) - 1;
-                    destination = MapDestination(houseNpcs[currentHouseNpc].targetMapID,
-                                                 PartyPlacement(Vec3f(teleportX[v54], teleportY[v54], teleportZ[v54]), teleportYaw[v54], 0, 0));
-                }
-                engine->_pendingTransition = destination;
-                houseDialogueGoBack();
-                engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
                 continue;
             }
             case UIMSG_OnCastTownPortal:

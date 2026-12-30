@@ -53,6 +53,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/Widgets/PaperdollWidget.h"
@@ -1212,6 +1213,52 @@ static void killMonster(EngineController &game, MonsterId id) {
     game.tick(3);
 }
 
+MM6_TEST(OracleOpensTheControlCenter) {
+    // The way from the Oracle to the Control Center was missing, so the main story could not be finished.
+    goToMap(game, "oracle.blv");
+    drink(game, 3);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(houseNpcs.size(), 1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+
+    pParty->_questBits.set(QBIT_MM6_CONTROL_CENTER_OPEN);
+    drink(game, 3);
+    ASSERT_EQ(houseNpcs.size(), 2);
+    game.pressGuiButton("House_Npc1");
+    game.tick(2);
+    game.pressGuiButton("House_ExitNo");
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    game.pressGuiButton("House_Npc1");
+    game.tick(2);
+    game.pressGuiButton("House_ExitYes");
+    game.tick(30); // The loading screen takes some frames.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "sci-fi.blv");
+}
+
+MM6_TEST(HousesLeadToTheSewers) {
+    for (auto [house, x, y] : {std::tuple(286, 4234, 13224), {290, 7557, -4224}, {316, -8171, -7633}, {323, -6575, 13740}, {331, 8853, 764}, {528, 8316, 5128}}) {
+        goToMap(game, "outc2.odm");
+        game.runGameRoutine([&] {
+            ASSERT_TRUE(enterHouse(static_cast<HouseId>(house)));
+            createHouseUI(static_cast<HouseId>(house));
+        });
+        game.tick(2);
+        if (houseNpcs.size() > 1) {
+            game.pressGuiButton(fmt::format("House_Npc{}", houseNpcs.size() - 1));
+            game.tick(2);
+        }
+        game.pressGuiButton("House_ExitYes");
+        game.tick(30); // The loading screen takes some frames.
+        EXPECT_EQ(pMapTable->pInfos[engine->_mm6MapId].fileName, "sewer.blv") << house;
+        EXPECT_NEAR(pParty->pos.x, x, 32) << house;
+        EXPECT_NEAR(pParty->pos.y, y, 32) << house;
+    }
+}
+
 MM6_TEST(HiveIsWonWithTheRitual) {
     // Destroying the reactor did nothing, so the game could not be finished.
     goToMap(game, "hive.blv");
@@ -1270,6 +1317,213 @@ MM6_TEST(NicolaiRunsAwayAtNight) {
     EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
 }
 
+static bool everyoneHas(int award) {
+    return std::ranges::all_of(pParty->pCharacters, [&](const Character &character) { return character._achievedAwardsBits[static_cast<AwardId>(award)]; });
+}
+
+// Opens a house, turns to a person and picks the topics one after another.
+static void ask(EngineController &game, int house, int npc, std::initializer_list<int> topics) {
+    game.runGameRoutine([&] {
+        pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) + Duration::fromHours(12);
+        ASSERT_TRUE(enterHouse(static_cast<HouseId>(house))) << house;
+        createHouseUI(static_cast<HouseId>(house));
+    });
+    game.tick(3);
+    for (int topic : topics) {
+        SCOPED_TRACE(fmt::format("house {} person {} topic {}", house, npc, topic));
+        ASSERT_TRUE(window_SpeakInHouse);
+        NPCData *person = &pNPCStats->pNPCData[npc];
+        auto pos = std::ranges::find(houseNpcs, person, &HouseNpcDesc::npc);
+        ASSERT_NE(pos, houseNpcs.end());
+        if (houseNpcs.size() > 1 && currentHouseNpc == -1) {
+            game.pressGuiButton(fmt::format("House_Npc{}", pos - houseNpcs.begin()));
+            game.tick(2);
+        }
+        std::array<unsigned, 6> ids = {person->dialogue_1_evt_id, person->dialogue_2_evt_id, person->dialogue_3_evt_id,
+                                  person->dialogue_4_evt_id, person->dialogue_5_evt_id, person->dialogue_6_evt_id};
+        auto line = std::ranges::find(ids, static_cast<unsigned>(topic));
+        ASSERT_NE(line, ids.end());
+        game.runGameRoutine([&] { selectHouseNPCDialogueOption(static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + (line - ids.begin()))); });
+        game.tick(3);
+        EXPECT_FALSE(current_npc_text.empty());
+    }
+}
+
+static void leaveHouse(EngineController &game) {
+    for (int i = 0; i < 4 && current_screen_type != SCREEN_GAME; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(3);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+// Runs a map event and takes everything out of the chest, if it opens one.
+static void take(EngineController &game, const std::string &map, int event, int item) {
+    SCOPED_TRACE(fmt::format("{} event {} item {}", map, event, item));
+    for (Character &character : pParty->pCharacters) // Makes room.
+        for (InventoryEntry entry : character.inventory.entries())
+            if (std::to_underlying(entry->itemId) < 400)
+                character.inventory.take(entry);
+    goToMap(game, map);
+    for (int i = 0; i < 2 && !pParty->hasItem(static_cast<ItemId>(item)) && current_screen_type == SCREEN_GAME; i++) { // The first try can set off a trap.
+        prepareDrinker();
+        drink(game, event);
+        game.tick(3);
+    }
+    if (current_screen_type == SCREEN_CHEST) {
+        game.runGameRoutine([] { Chest::GrabItem(true); });
+        game.tick(2);
+    }
+    leaveHouse(game);
+    pParty->placeHeldItemInInventoryOrDrop();
+    EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(item)));
+}
+
+static void loot(EngineController &game, const std::string &map, const std::string &name) {
+    goToMap(game, map);
+    for (Actor &actor : pActors) {
+        if (actor.GetDisplayName() == name) {
+            game.runGameRoutine([&] {
+                Actor::Die(actor.id);
+                actor.LootActor();
+            });
+        }
+    }
+    game.tick(2);
+}
+
+MM6_TEST(MainStory) {
+    // The main story can be played from the first letter to the end.
+    goToMap(game, "oute3.odm");
+    if (!pParty->hasItem(static_cast<ItemId>(505)))
+        pParty->pCharacters[0].inventory.add(Item(static_cast<ItemId>(505)));
+    ask(game, 92, 1, {1});
+    leaveHouse(game);
+    ask(game, 154, 4, {9, 10});
+    leaveHouse(game);
+
+    take(game, "outb2.odm", 68, 499);
+    ask(game, 154, 4, {11});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(2));
+
+    ask(game, 156, 5, {51});
+    leaveHouse(game);
+    take(game, "d07.blv", 16, 487);
+    take(game, "d18.blv", 48, 433);
+    ask(game, 156, 5, {52});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(3));
+
+    ask(game, 158, 6, {61});
+    leaveHouse(game);
+    loot(game, "zdwj02.blv", "Devil of Baa");
+    EXPECT_TRUE(pParty->hasItem(ITEM_MM6_DEVIL_PLANS));
+    ask(game, 158, 6, {62});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(4));
+
+    ask(game, 160, 16, {32});
+    leaveHouse(game);
+    goToMap(game, "sewer.blv");
+    drink(game, 8);
+    game.tick(3);
+    leaveHouse(game);
+    EXPECT_TRUE(pNPCStats->pNPCData[17].Hired());
+    ask(game, 160, 16, {33});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(5));
+
+    ask(game, 162, 14, {79});
+    leaveHouse(game);
+    pParty->_questBits.set(static_cast<QuestBit>(117)); // All stables lowered their prices.
+    ask(game, 162, 14, {80});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(6));
+
+    ask(game, 164, 15, {87});
+    leaveHouse(game);
+    ask(game, 552, 19, {96});
+    leaveHouse(game);
+    ask(game, 164, 15, {89});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(7));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(167)]);
+
+    ask(game, 165, 304, {380});
+    leaveHouse(game);
+    ask(game, 154, 4, {101});
+    leaveHouse(game);
+    loot(game, "t7.blv", "Priest of Baa");
+    EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(567)));
+    EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(492)));
+    take(game, "t7.blv", 40, 502);
+    ask(game, 165, 304, {380});
+    EXPECT_EQ(std::ranges::find(houseNpcs, &pNPCStats->pNPCData[304], &HouseNpcDesc::npc), houseNpcs.end());
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(32));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(167)]);
+
+    ask(game, 165, 0, {});
+    ASSERT_EQ(houseNpcs.back().type, HOUSE_TRANSITION); // The way to the Oracle.
+    leaveHouse(game);
+    ask(game, 170, 8, {73});
+    leaveHouse(game);
+    take(game, "t6.blv", 32, 550);
+    take(game, "cd1.blv", 59, 551);
+    take(game, "cd2.blv", 57, 552);
+    take(game, "cd3.blv", 62, 553);
+    goToMap(game, "oracle.blv");
+    drink(game, 14);
+    for (int event : {5, 15, 16, 17})
+        drink(game, event);
+    for (int crystal : {550, 551, 552, 553})
+        EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(crystal))) << crystal;
+    ask(game, 170, 8, {76});
+    leaveHouse(game);
+    EXPECT_TRUE(everyoneHas(33));
+
+    loot(game, "pyramid.blv", "Sentinel of Varn");
+    EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(575)));
+    pParty->pCharacters[0].inventory.add(Item(static_cast<ItemId>(576)));
+    take(game, "pyramid.blv", 43, 577);
+    take(game, "pyramid.blv", 41, 456);
+    ask(game, 170, 8, {76, 77});
+    EXPECT_TRUE(everyoneHas(34));
+    leaveHouse(game);
+
+    ask(game, 154, 13, {18});
+    leaveHouse(game);
+    goToMap(game, "oute3.odm");
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(3);
+    leaveHouse(game);
+    leaveHouse(game);
+    ask(game, 166, 13, {21, 26});
+    leaveHouse(game);
+    take(game, "outd3.odm", 231, 446);
+    EXPECT_TRUE(pNPCStats->pNPCData[13].Hired());
+    game.pressGuiButton("Game_Hireling1");
+    game.tick(2);
+    std::vector<DialogueId> options = mm6DialogueOptions(&pNPCStats->pNPCData[13], false);
+    game.pressGuiButton(fmt::format("NpcDialogue_Option{}", std::ranges::find(options, DIALOGUE_SCRIPTED_LINE_2) - options.begin()));
+    game.tick(2);
+    leaveHouse(game);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_MM6_TANIRS_BELL);
+
+    goToMap(game, "outd3.odm");
+    drink(game, 42);
+    game.tick(5);
+    ASSERT_TRUE(window_SpeakInHouse);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_LIBRARY_WITH_ARCHIBALD_MM6);
+    game.runGameRoutine([] { selectHouseNPCDialogueOption(DIALOGUE_SCRIPTED_LINE_1); });
+    game.tick(5);
+    EXPECT_EQ(window_SpeakInHouse->houseId(), HOUSE_LIBRARY_EMPTY_MM6);
+    EXPECT_FALSE(current_npc_text.empty());
+    leaveHouse(game);
+    EXPECT_TRUE(pParty->hasItem(ITEM_MM6_RITUAL_OF_THE_VOID));
+}
+
 MM6_TEST(OwnerlessFireballHurtsNobody) {
     // Entering this dungeon closed the game, a fireball that nobody cast flies there.
     goToMap(game, "d18.blv");
@@ -1304,4 +1558,135 @@ MM6_TEST(DemonQueenStaysDead) {
     goToMap(game, "hive.blv");
     EXPECT_EQ(findMonster(MONSTER_MM6_REACTOR)->aiState, Removed);
     EXPECT_EQ(findMonster(MONSTER_MM6_DEMON_QUEEN)->aiState, Removed);
+}
+
+static void castAtLevel10(EngineController &game, SpellId spell, Mastery mastery) {
+    // The first character casts the spell, on themselves if it needs a character.
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(skillForSpell(spell), CombinedSkillValue(10, mastery));
+    caster.mana = 200;
+    game.runGameRoutine([&] { pushSpellOrRangedAttack(spell, 0, CombinedSkillValue::none(), ON_CAST_CastViaQuickSpell); });
+    game.tick(1);
+    if (pGUIWindow_CastTargetedSpell) {
+        game.pressAndReleaseButton(BUTTON_LEFT, 50, 420);
+        game.tick(1);
+    }
+}
+
+MM6_TEST(SpellBuffs) {
+    // Strength and duration of the spells at skill level 10 for a novice, an expert and a master, as in MM6.exe.
+    struct Row {
+        SpellId spell;
+        std::vector<PartyBuff> partyBuffs;
+        std::vector<CharacterBuff> characterBuffs;
+        std::array<int, 3> powers;
+        std::array<Duration, 3> durations;
+        Mastery wholePartyFrom = MASTERY_NOVICE;
+    };
+    auto minutes = [](int a, int b, int c) { return std::array{Duration::fromMinutes(a), Duration::fromMinutes(b), Duration::fromMinutes(c)}; };
+    auto hours = [](int a, int b, int c) { return std::array{Duration::fromHours(a), Duration::fromHours(b), Duration::fromHours(c)}; };
+    std::vector<PartyBuff> resistances = {PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_MIND, PARTY_BUFF_RESIST_BODY};
+    std::vector<CharacterBuff> stats = {CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_LUCK,
+                                        CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_PERSONALITY, CHARACTER_BUFF_SPEED};
+    std::vector<Row> rows = {
+        {SPELL_MM6_TORCH_LIGHT, {PARTY_BUFF_TORCHLIGHT}, {}, {2, 3, 4}, hours(10, 10, 10)},
+        {SPELL_MM6_WIZARD_EYE, {PARTY_BUFF_WIZARD_EYE}, {}, {1, 2, 3}, hours(10, 10, 10)},
+        {SPELL_MM6_PROTECTION_FROM_FIRE, {PARTY_BUFF_RESIST_FIRE}, {}, {10, 20, 30}, hours(10, 10, 10)},
+        {SPELL_MM6_PROTECTION_FROM_ELECTRICITY, {PARTY_BUFF_RESIST_AIR}, {}, {10, 20, 30}, hours(10, 10, 10)},
+        {SPELL_MM6_PROTECTION_FROM_COLD, {PARTY_BUFF_RESIST_WATER}, {}, {10, 20, 30}, hours(10, 10, 10)},
+        {SPELL_MM6_PROTECTION_FROM_MAGIC, {PARTY_BUFF_RESIST_MIND}, {}, {10, 20, 30}, hours(10, 10, 10)},
+        {SPELL_MM6_PROTECTION_FROM_POISON, {PARTY_BUFF_RESIST_BODY}, {}, {10, 20, 30}, hours(10, 10, 10)},
+        {SPELL_MM6_DAY_OF_PROTECTION, resistances, {}, {20, 30, 40}, hours(70, 70, 70)},
+        {SPELL_MM6_FEATHER_FALL, {PARTY_BUFF_FEATHER_FALL}, {}, {1, 1, 1}, minutes(50, 100, 600)},
+        {SPELL_MM6_WATER_WALK, {PARTY_BUFF_WATER_WALK}, {}, {1, 1, 1}, minutes(50, 100, 600)},
+        {SPELL_MM6_FLY, {PARTY_BUFF_FLY}, {}, {1, 1, 1}, minutes(50, 100, 600)},
+        {SPELL_MM6_GUARDIAN_ANGEL, {PARTY_BUFF_MM6_GUARDIAN_ANGEL}, {}, {1, 1, 1}, hours(10, 10, 10)},
+        {SPELL_MM6_HASTE, {}, {CHARACTER_BUFF_HASTE}, {1, 1, 1}, minutes(74, 74, 94), MASTERY_EXPERT},
+        {SPELL_MM6_SHIELD, {}, {CHARACTER_BUFF_SHIELD}, {1, 1, 1}, minutes(114, 114, 214), MASTERY_EXPERT},
+        {SPELL_MM6_STONE_SKIN, {}, {CHARACTER_BUFF_STONESKIN}, {15, 15, 15}, minutes(114, 114, 214), MASTERY_EXPERT},
+        {SPELL_MM6_BLESS, {}, {CHARACTER_BUFF_BLESS}, {15, 15, 15}, minutes(114, 114, 214), MASTERY_EXPERT},
+        {SPELL_MM6_HEROISM, {}, {CHARACTER_BUFF_HEROISM}, {15, 15, 15}, minutes(114, 114, 214), MASTERY_EXPERT},
+        {SPELL_MM6_HOUR_OF_POWER, {}, {CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN}, {15, 15, 15}, minutes(164, 214, 664)},
+        {SPELL_MM6_HOUR_OF_POWER, {}, {CHARACTER_BUFF_HASTE}, {1, 1, 1}, minutes(84, 94, 184)},
+        {SPELL_MM6_LUCKY_DAY, {}, {CHARACTER_BUFF_LUCK}, {30, 40, 40}, hours(10, 10, 10), MASTERY_MASTER},
+        {SPELL_MM6_MEDITATION, {}, {CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY}, {30, 40, 40}, hours(10, 10, 10), MASTERY_MASTER},
+        {SPELL_MM6_PRECISION, {}, {CHARACTER_BUFF_ACCURACY}, {30, 40, 40}, hours(10, 10, 10), MASTERY_MASTER},
+        {SPELL_MM6_SPEED, {}, {CHARACTER_BUFF_SPEED}, {30, 40, 40}, hours(10, 10, 10), MASTERY_MASTER},
+        {SPELL_MM6_POWER, {}, {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_ENDURANCE}, {30, 40, 40}, hours(10, 10, 10), MASTERY_MASTER},
+        {SPELL_MM6_DAY_OF_THE_GODS, {}, stats, {30, 40, 50}, hours(20, 30, 40)},
+    };
+
+    prepareDrinker();
+    pActors.clear();
+    pSpriteObjects.clear();
+    game.tick(1);
+    for (const Row &row : rows) {
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER}) {
+            SCOPED_TRACE(fmt::format("spell {} mastery {}", std::to_underlying(row.spell), std::to_underlying(mastery)));
+            int index = std::to_underlying(mastery) - 1;
+            for (SpellBuff &buff : pParty->pPartyBuffs)
+                buff.Reset();
+            for (Character &character : pParty->pCharacters)
+                for (SpellBuff &buff : character.pCharacterBuffs)
+                    buff.Reset();
+
+            castAtLevel10(game, row.spell, mastery);
+            auto check = [&](const SpellBuff &buff) {
+                Duration left = buff.expireTime - pParty->GetPlayingTime();
+                EXPECT_EQ(buff.power, row.powers[index]);
+                EXPECT_LE(left, row.durations[index]);
+                EXPECT_GT(left, row.durations[index] - Duration::fromMinutes(1));
+            };
+            for (PartyBuff buff : row.partyBuffs)
+                check(pParty->pPartyBuffs[buff]);
+            for (CharacterBuff buff : row.characterBuffs) {
+                check(pParty->pCharacters[0].pCharacterBuffs[buff]);
+                for (int i = 1; i < 4; i++)
+                    EXPECT_EQ(pParty->pCharacters[i].pCharacterBuffs[buff].Active(), mastery >= row.wholePartyFrom);
+            }
+        }
+    }
+}
+
+MM6_TEST(HealingSpells) {
+    // Healing Touch healed 3 instead of 2 at least, Shared Life woke up the unconscious, and Divine Intervention took its price
+    // out of the spell points that it had just restored.
+    prepareDrinker();
+    pActors.clear();
+    pSpriteObjects.clear();
+    game.tick(1);
+    Character &caster = pParty->pCharacters[0];
+    Character &sleeper = pParty->pCharacters[1];
+    for (auto [mastery, minimum, maximum] : {std::tuple(MASTERY_NOVICE, 2, 6), {MASTERY_EXPERT, 5, 9}, {MASTERY_MASTER, 7, 11}}) {
+        int lowest = INT_MAX, highest = 0;
+        for (int i = 0; i < 40; i++) {
+            caster.health = 1;
+            castAtLevel10(game, SPELL_MM6_HEALING_TOUCH, mastery);
+            lowest = std::min(lowest, caster.health - 1);
+            highest = std::max(highest, caster.health - 1);
+        }
+        EXPECT_EQ(std::pair(lowest, highest), std::pair(minimum, maximum));
+    }
+
+    for (Character &character : pParty->pCharacters)
+        character.health = 10;
+    sleeper.health = -2;
+    sleeper.SetCondition(CONDITION_UNCONSCIOUS, 0);
+    castAtLevel10(game, SPELL_MM6_SHARED_LIFE, MASTERY_NOVICE);
+    EXPECT_EQ(sleeper.health, -2);
+    EXPECT_TRUE(sleeper.IsUnconcious());
+    EXPECT_EQ(pParty->pCharacters[2].health, 13); // 30 of the others and 10 of the spell, for three.
+
+    pParty->GetPlayingTime() = Time::fromDays(400) + Duration::fromHours(5);
+    game.tick(1);
+    castAtLevel10(game, SPELL_MM6_DIVINE_INTERVENTION, MASTERY_NOVICE);
+    EXPECT_FALSE(sleeper.IsUnconcious());
+    EXPECT_EQ(caster.mana, caster.GetMaxMana());
+}
+
+MM6_TEST(StaticChargeCost) {
+    // Experts pay 2 spell points in MM6.exe, spells.txt says 1.
+    prepareDrinker();
+    castAtLevel10(game, SPELL_MM6_STATIC_CHARGE, MASTERY_EXPERT);
+    EXPECT_EQ(pParty->pCharacters[0].mana, 198);
 }
