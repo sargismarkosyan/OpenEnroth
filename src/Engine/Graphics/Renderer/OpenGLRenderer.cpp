@@ -1613,6 +1613,9 @@ void OpenGLRenderer::DrawOutdoorSkyPolygon(int numVertices, Ptr<GraphicsImage> t
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     Colorf uTint = GetActorTintColor(dimmingLevel, 0, VertexRenderList[0].vWorldViewPosition.x, 1, 0).toColorf();
+    Colorf skyTint = uTint;
+    if (engine->resources()->isMm6())
+        skyTint = GetActorTintColor(0, 0, VertexRenderList[0].vWorldViewPosition.x, 0, 0).toColorf(); // Only the hour dims the sky.
     float scrspace = pCamera3D->GetFarClip();
 
     // load up poly
@@ -1625,7 +1628,7 @@ void OpenGLRenderer::DrawOutdoorSkyPolygon(int numVertices, Ptr<GraphicsImage> t
         v0.texuv = Vec2f(VertexRenderList[0].u, VertexRenderList[0].v);
         v0.texw = 1.0f;
         v0.screenspace = scrspace;
-        v0.color = uTint;
+        v0.color = skyTint;
         v0.texid = texid;
 
         // copy other two (z+1)(z+2)
@@ -1636,7 +1639,7 @@ void OpenGLRenderer::DrawOutdoorSkyPolygon(int numVertices, Ptr<GraphicsImage> t
             v.texuv = Vec2f(VertexRenderList[z + i].u, VertexRenderList[z + i].v);
             v.texw = 1.0f;
             v.screenspace = scrspace;
-            v.color = uTint;
+            v.color = skyTint;
             v.texid = texid;
         }
     }
@@ -1742,8 +1745,7 @@ void OpenGLRenderer::DrawForcePerVerts() {
             uniforms.fog.weakDistance = pCamera3D->GetFarClip();
             uniforms.fog.strongDistance = pCamera3D->GetFarClip();
             uniforms.fog.clipDistance = pCamera3D->GetFarClip();
-            float fogVal = _forcePerVertices[0].color.r;
-            uniforms.fog.color = Colorf(fogVal, fogVal, fogVal);
+            uniforms.fog.color = fog.color;
         }
     } else {
         uniforms.fog.weakDensity = 0.0f;
