@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <unordered_set>
+#include <vector>
 
 #include "Engine/Engine.h"
 
@@ -1615,11 +1616,34 @@ std::string levelString(int index) {
     return index >= 0 && index < engine->_levelStrings.size() ? engine->_levelStrings[index] : std::string();
 }
 
+/**
+ * Puts the lines of two maps back in place that are shifted in the Russian translation of MM6.
+ *
+ * @param mapName                       Name of the map, without the extension.
+ * @param[in,out] strings               Strings of the map. Other translations are left alone.
+ */
+static void unshiftRussianStrings(std::string_view mapName, std::vector<std::string> *strings) {
+    if (mapName == "outb1" && strings->size() == 24) { // One line holds two sentences.
+        std::string &line = (*strings)[14];
+        size_t split = line.find(". ");
+        if (split != std::string::npos) {
+            std::string second = line.substr(split + 2);
+            line.resize(split);
+            strings->insert(strings->begin() + 15, second);
+        }
+    } else if (mapName == "d05" && strings->size() == 30) { // Two empty lines are missing.
+        strings->insert(strings->begin() + 23, std::string());
+        strings->insert(strings->begin() + 29, std::string());
+    }
+}
+
 void loadMapEventsAndStrings(MapId mapid) {
     std::string mapName = pMapTable->pInfos[mapid].fileName;
     std::string mapNameWithoutExt = mapName.substr(0, mapName.rfind('.'));
 
     initLevelStrings(engine->resources()->eventsData(fmt::format("{}.str", mapNameWithoutExt)));
+    if (engine->resources()->isMm6())
+        unshiftRussianStrings(ascii::toLower(mapNameWithoutExt), &engine->_levelStrings);
 
     engine->_localEventMap = EvtProgram::load(engine->resources()->eventsData(fmt::format("{}.evt", mapNameWithoutExt)), engine->resources()->isMm6());
 }

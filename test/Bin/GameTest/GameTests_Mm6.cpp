@@ -3232,3 +3232,19 @@ MM6_TEST(ShotsStopAtWalls) {
         }
     }
 }
+
+MM6_TEST(ShiftedRussianTexts) {
+    // Lines are missing in the Russian texts of two maps, so shrines, an obelisk and bones showed the text of something else.
+    auto isBefore = [](int first, int second) { return levelString(first).starts_with("+10") && levelString(second).starts_with("+3"); };
+    goToMap(game, "outb1.odm");
+    EXPECT_TRUE(isBefore(16, 17)); // Shrine of cold.
+    EXPECT_TRUE(isBefore(23, 24)); // Shrine of fire.
+    EXPECT_TRUE(levelString(19).contains("t_haat_lt__en_lc")); // Obelisk.
+    EXPECT_FALSE(levelString(15).empty());
+
+    goToMap(game, "d05.blv");
+    for (int bones : {25, 26, 31})
+        EXPECT_TRUE(levelString(bones).contains("+5")) << bones;
+    EXPECT_EQ(levelString(29), "");
+    EXPECT_FALSE(levelString(28).empty());
+}
