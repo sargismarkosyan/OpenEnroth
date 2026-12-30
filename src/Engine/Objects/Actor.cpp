@@ -4240,6 +4240,8 @@ void Spawn_Light_Elemental(int spell_power, Mastery caster_skill_mastery, Durati
 
 static MonsterTier rollMonsterTier(int difficulty) {
     assert(monsterTierChances.indices().contains(difficulty));
+    if (engine->resources()->isMm6())
+        difficulty = std::min(difficulty, 4); // Several MM6 maps have encounters of difficulty 5.
     const auto &chances = monsterTierChances[difficulty];
     int roll = grng->random(100);
     for (MonsterTier tier : {MONSTER_TIER_A, MONSTER_TIER_B}) {

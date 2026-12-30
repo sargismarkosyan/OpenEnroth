@@ -44,6 +44,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/ItemUseMm6.h"
+#include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/SpellFxRenderer.h"
@@ -3641,4 +3642,13 @@ MM6_TEST(ChestTrapsHurtLate) {
         game.tick(7); // The explosion burns out.
         EXPECT_EQ(isHurt(), !runsAway);
     }
+}
+
+MM6_TEST(HardMapsHaveWeakMonstersToo) {
+    // Only one in ten monsters of the hardest maps was of the weakest rank, it should be about one in three.
+    goToMap(game, "hive.blv");
+    auto isWeakest = [](const Actor &actor) {
+        return monsterTierForMonsterId(actor.monsterInfo.id) == MONSTER_TIER_A;
+    };
+    EXPECT_GT(std::ranges::count_if(pActors, isWeakest) * 5, std::ssize(pActors));
 }
