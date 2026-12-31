@@ -20,6 +20,7 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Localization.h"
+#include "Engine/mm7text_ru.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/MonsterTable.h"
@@ -2410,7 +2411,7 @@ std::string Actor::GetDisplayName() const {
     if (uniqueNameIndex)
         return pMonsterStats->uniqueNames[uniqueNameIndex];
     if (!questName.empty())
-        return questName;
+        return russianMonsterName(questName);
     if (npcId)
         return NameAndTitle(getNPCData(npcId));
     return pMonsterStats->infos[monsterInfo.id].name;

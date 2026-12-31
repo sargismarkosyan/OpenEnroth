@@ -57,7 +57,7 @@ bool Localization::initialize() {
 
     // Only the Russian (Buka) localization uses `^`-tokens, see `sprintfex` in `mm7text_ru.h`.
     _hasSprintfexTokens = std::ranges::any_of(_localizationStrings, [](const std::string &s) { return s.contains('^'); });
-    loadDeclensions(engine->resources()->isMm6() && dfs->exists("mm6text.cas") ? std::string(dfs->read("mm6text.cas").str()) : std::string());
+    loadDeclensions(engine->resources()->isMm6() && _hasSprintfexTokens && dfs->exists("mm6text.cas") ? std::string(dfs->read("mm6text.cas").str()) : std::string());
     if (engine->resources()->isMm6()) {
         for (LstrId id : {LSTR_S_INFLICTS_LU_POINTS_KILLING_S, LSTR_S_SHOOTS_S_FOR_LU_POINTS})
             if (size_t pos = _localizationStrings[id].find("^Pv"); pos != std::string::npos)

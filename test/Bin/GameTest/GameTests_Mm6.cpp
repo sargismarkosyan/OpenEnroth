@@ -1481,7 +1481,7 @@ static void take(EngineController &game, const std::string &map, int event, int 
 static void loot(EngineController &game, const std::string &map, const std::string &name) {
     goToMap(game, map);
     for (Actor &actor : pActors) {
-        if (actor.GetDisplayName() == name) {
+        if (actor.questName == name) {
             game.runGameRoutine([&] {
                 Actor::Die(actor.id);
                 actor.LootActor();
@@ -1644,13 +1644,13 @@ MM6_TEST(OwnerlessFireballHurtsNobody) {
 MM6_TEST(QuestMonstersCarryTheirItems) {
     // Quest monsters were ordinary ones without a name, and the keys and letters they carry didn't exist.
     goToMap(game, "t8.blv");
-    auto isQ = [](const Actor &actor) { return actor.GetDisplayName() == "Q"; };
+    auto isQ = [](const Actor &actor) { return actor.questName == "Q"; };
     ASSERT_EQ(std::ranges::count_if(pActors, isQ), 1);
     EXPECT_EQ(std::ranges::find_if(pActors, isQ)->hp, 16000);
     EXPECT_EQ(std::ranges::find_if(pActors, isQ)->carriedItemId, ITEM_MM6_HORN_OF_ROS);
 
     goToMap(game, "zdwj02.blv");
-    auto devil = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.GetDisplayName() == "Devil of Baa"; });
+    auto devil = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.questName == "Devil of Baa"; });
     ASSERT_NE(devil, pActors.end());
     game.runGameRoutine([&] {
         Actor::Die(devil->id);
@@ -1666,7 +1666,7 @@ MM6_TEST(QuestMonstersCarryTheirItems) {
 MM6_TEST(QuestMonstersResist) {
     // The genie of the dungeon was immune to electricity and not to cold.
     goToMap(game, "d08.blv");
-    auto genie = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.GetDisplayName() == "Lesser Genie"; });
+    auto genie = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.questName == "Lesser Genie"; });
     ASSERT_NE(genie, pActors.end());
     EXPECT_EQ(genie->monsterInfo.resWater, 200);
     EXPECT_EQ(genie->monsterInfo.resAir, 0);
@@ -3796,5 +3796,17 @@ MM6_TEST(RussianNamesAreDeclined) {
             }
         });
         EXPECT_TRUE(engine->_statusBar->get().ends_with(encoded(killed))) << txt::encodedToUtf8(engine->_statusBar->get(), ENCODING_WINDOWS_1251);
+    }
+}
+
+MM6_TEST(NamedMonstersAreRussian) {
+    // Monsters with a name of their own, like the Queen Spider, had English names in the Russian version.
+    if (!localization->str(LSTR_S_INFLICTS_LU_POINTS_KILLING_S).contains("^P"))
+        GTEST_SKIP() << "Needs the Russian texts.";
+    for (auto [map, name] : {std::pair("d02.blv", "Царица-паук"), std::pair("d12.blv", "Чернокнижник"), std::pair("zdwj02.blv", "Дьявол Баа")}) {
+        goToMap(game, map);
+        auto named = std::ranges::find_if(pActors, [](const Actor &actor) { return !actor.questName.empty(); });
+        ASSERT_NE(named, pActors.end());
+        EXPECT_EQ(txt::encodedToUtf8(named->GetDisplayName(), ENCODING_WINDOWS_1251), name);
     }
 }

@@ -25,3 +25,12 @@
  *                                      forget them.
  */
 void loadDeclensions(std::string_view table);
+
+/**
+ * Some monsters of MM6 have a name of their own, and the Russian release has these names in English in its maps.
+ *
+ * @param name                          Name from a map of MM6.
+ * @return                              Its name in the Russian release, Windows-1251 encoded. `name` if there is none, or
+ *                                      if no declensions are loaded.
+ */
+[[nodiscard]] std::string russianMonsterName(std::string_view name);

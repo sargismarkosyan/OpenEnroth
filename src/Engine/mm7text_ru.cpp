@@ -722,6 +722,36 @@ void loadDeclensions(std::string_view table) {
 }
 
 /**
+ * Monsters of MM6 with a name of their own, as they are called in the maps and in mm6text.cas, monsters.txt or
+ * npcdata.txt of the Russian release.
+ */
+static constexpr std::pair<std::string_view, std::string_view> monster_name_table[] = {
+    {"Demon Queen", "Царица-демон"},
+    {"Devil of Baa", "Дьявол Баа"},
+    {"Fallen Defender", "Павший защитник"},
+    {"Lesser Genie", "Малый джинн"},
+    {"Lich King", "Король личей"},
+    {"Longfang Witherhide", "Дракон Длинный клык"},
+    {"Master Monk", "Монах"},
+    {"Priest of Baa", "Священник Баа"},
+    {"Queen Spider", "Царица-паук"},
+    {"Reactor", "Реактор"},
+    {"Rogue Leader", "Главарь банды"},
+    {"Sentinel of Varn", "Часовой ВАРН"},
+    {"Slicker Silvertongue", "Сликер Сильвертонг"},
+    {"Warlock", "Чернокнижник"},
+    {"Werewolf Leader", "Волк-оборотень"},
+};
+
+std::string russianMonsterName(std::string_view name) {
+    if (!declensions.names.empty())
+        for (const auto &[english, russian] : monster_name_table)
+            if (english == name)
+                return txt::utf8ToEncoded(russian, ENCODING_WINDOWS_1251);
+    return std::string(name);
+}
+
+/**
  * Declines a single word with the endings of `loadDeclensions`. Words are left as they are when the endings are not
  * reliable for them.
  *
