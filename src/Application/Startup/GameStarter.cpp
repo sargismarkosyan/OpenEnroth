@@ -92,11 +92,16 @@ void GameStarter::initialize() {
 
     // Init config.
     _config = std::make_shared<GameConfig>();
+    _config->reset();
+    if (isMm6Options(_options)) {
+        _config->graphics.Fog.setValue(false); // The original MM6 has no haze at the horizon.
+        if (!_options.ramFsUserData)
+            _config->window.Mode.setValue(WINDOW_MODE_FULLSCREEN_BORDERLESS);
+    }
     if (ufs->exists(configName)) {
         _config->load(ufs->openForReading(configName).get());
         MM_INFO("Configuration file '{}' loaded!", ufs->displayPath(configName));
     } else {
-        _config->reset();
 #ifdef OE_DISTRIBUTION_BUILD
         _config->window.Mode.setValue(WINDOW_MODE_FULLSCREEN_BORDERLESS);
 #endif

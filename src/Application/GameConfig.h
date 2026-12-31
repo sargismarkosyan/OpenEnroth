@@ -441,7 +441,7 @@ class GameConfig : public Config {
 
         Bool ColoredLights = {this, "colored_lights", true, "Enable colored lights."};
 
-        Bool Fog = {this, "fog", true, "Enable fog effect. Used at far clip and in foggy weather."};
+        Bool Fog = {this, "fog", true, "Enable fog effect. Used at far clip and in foggy weather. Off by default in MM6."};
 
         Int FogHorizon = {this, "fog_horizon", 39, "Fog height for bottom sky horizon."};
 
@@ -741,7 +741,8 @@ class GameConfig : public Config {
             "Order is platform-specific, e.g. on windows 0 is main display."};
 
         ConfigEntry<PlatformWindowMode> Mode = {this, "mode", ConfigWindowMode,
-            "Window mode, one of 'windowed', 'borderless', 'fullscreen' or 'fullscreen_borderless'."};
+            "Window mode, one of 'windowed', 'borderless', 'fullscreen' or 'fullscreen_borderless'. "
+            "The last one is the default in MM6."};
 
         Int PositionX = {this, "position_x", -1, &ValidatePosition,
             "Game window x position in display coordinates. Use -1 for centered."};
