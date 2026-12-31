@@ -84,6 +84,8 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Platform/Interface/PlatformEvents.h"
 
+#include "Utility/String/Encoding.h"
+
 // Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
 // These tests need `--mm6` and the data of MM6, and are skipped with the data of MM7.
 #define MM6_TEST(TestName)                                                                                              \
@@ -3770,5 +3772,29 @@ MM6_TEST(HiredHealersCureFirst) {
         EXPECT_FALSE(poisoned.conditions.has(CONDITION_POISON_WEAK));
         EXPECT_EQ(poisoned.health, poisoned.GetMaxHealth());
         EXPECT_EQ(eradicated.IsEradicated(), !isMaster);
+    }
+}
+
+MM6_TEST(RussianNamesAreDeclined) {
+    // The Russian messages of fights showed names in the nominative, like "убивает Кобра".
+    if (!localization->str(LSTR_S_INFLICTS_LU_POINTS_KILLING_S).contains("^P"))
+        GTEST_SKIP() << "Needs the Russian texts.";
+    goToMap(game, "d02.blv");
+    auto encoded = [](std::string_view utf8) { return txt::utf8ToEncoded(utf8, ENCODING_WINDOWS_1251); };
+    Actor &monster = pActors[0];
+    monster.questName.clear();
+    monster.uniqueNameIndex = 0;
+    for (auto [name, killed] : {std::pair("Кобра", "Кобру"), std::pair("Большая мышь", "Большую мышь"), std::pair("Паук", "Паука")}) {
+        for (MonsterId id : pMonsterStats->infos.indices())
+            if (pMonsterStats->infos[id].name == encoded(name))
+                monster.monsterInfo.id = id;
+        monster.aiState = Standing;
+        game.runGameRoutine([&] {
+            while (monster.aiState != Dying) {
+                monster.hp = 1;
+                Actor::DamageMonsterFromParty(Pid(OBJECT_Character, 0), 0, Vec3f());
+            }
+        });
+        EXPECT_TRUE(engine->_statusBar->get().ends_with(encoded(killed))) << txt::encodedToUtf8(engine->_statusBar->get(), ENCODING_WINDOWS_1251);
     }
 }

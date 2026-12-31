@@ -9,7 +9,7 @@
  * - `^I[<number>]` prints the number and remembers it for `^L`.
  * - `^L[a;b;c]` / `^L<n>[a;b;c]` picks a plural form by the n-th remembered number: `5 д^L[ень;ня;ней]` => `5 дней`.
  * - `^P<c>[<name>]` prints a name and remembers its gender for `^R`. `<c>` is a grammatical case letter
- *   (`IRDVTP`), only honored for a few special names.
+ *   (`IRDVTP`), only honored for a few special names and for what `loadDeclensions` knows.
  * - `^R[m;f;n]` picks an ending by the last `^P` gender: `^Pi[Анна] учитель^R[;ница;]` => `Анна учительница`.
  * Malformed tokens are copied through verbatim.
  *
@@ -17,3 +17,11 @@
  * @return                              String with all valid `^`-tokens expanded, Windows-1251 encoded.
  */
 [[nodiscard]] std::string sprintfex(std::string_view str);
+
+/**
+ * Loads how names are declined, `sprintfex` uses it from then on.
+ *
+ * @param table                         Contents of `mm6text.cas` from the Russian release of MM6, or an empty string to
+ *                                      forget them.
+ */
+void loadDeclensions(std::string_view table);

@@ -183,3 +183,27 @@ UNIT_TEST(Mm7TextRu, StandaloneFallbacks) {
     EXPECT_EQ(sprintfex(ru("д^L[ень;ня;ней]")), ru("дней"));
     EXPECT_EQ(sprintfex("^L9[a;b;c]"), "c");
 }
+
+UNIT_TEST(Mm7TextRu, Declensions) {
+    // Names of MM6 are declined with the table of its Russian release.
+    loadDeclensions(ru("//Gender\tI\tR\tD\tV\tT\tP\r\n"
+                       "F\tБольшая мышь\tБольшой мыши\tБольшой мыши\tБольшую мышь\tБольшой мышью\tБольшой мыши\r\n"
+                       "M\t*к\t*ка\t*ку\t*к\t*ком\t*ке\r\n"
+                       "F\t*а\t*ы\t*е\t*у\t*ой\t*е\r\n"
+                       "F\t*я\t*и\t*е\t*ю\t*ей\t*е\r\n"));
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Большая мышь]")), ru("удар Большой мыши"));
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Паук]")), ru("удар Пауку"));
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Кобра]")), ru("удар Кобре"));
+    EXPECT_EQ(sprintfex(ru("убивает ^Pa[Паук]")), ru("убивает Паука"));
+    EXPECT_EQ(sprintfex(ru("взять ^Pv[Тесак]")), ru("взять Тесак"));
+    EXPECT_EQ(sprintfex(ru("взять ^Pv[Булава]")), ru("взять Булаву"));
+    EXPECT_EQ(sprintfex(ru("взять ^Pv[Меч воина]")), ru("взять Меч воина")); // Only whole names are known.
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Посвящённый]")), ru("удар Посвящённый")); // An adjective.
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Прыжок]")), ru("удар Прыжок")); // Would be "Прыжку".
+    EXPECT_EQ(sprintfex(ru("выбрать ^Pv[Лезвия]")), ru("выбрать Лезвия")); // A plural.
+    EXPECT_EQ(sprintfex(ru("у ^Pr[Вероника] нет")), ru("у Вероники нет"));
+    EXPECT_EQ(sprintfex(ru("с ^Pt[Палица]")), ru("с Палицей"));
+    loadDeclensions("");
+    EXPECT_EQ(sprintfex(ru("удар ^Pd[Паук]")), ru("удар Паук"));
+    EXPECT_EQ(sprintfex(ru("у ^Pr[Вероника] нет")), ru("у Вероника нет"));
+}

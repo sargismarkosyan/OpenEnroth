@@ -18,6 +18,9 @@
 
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Encoding.h"
+#include "Utility/String/Format.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
 
 struct GenderTableEntry {
     const char *name;
@@ -577,9 +580,9 @@ struct SpecialNameEntry {
 };
 
 /**
- * Names the DLL special-cased, and the only ones whose `^P` case letter is honored: two phrases that decline
- * as a whole, and two indeclinable foreign names. All four also carry an explicit gender because they wouldn't
- * be found in the gender tables.
+ * Names the DLL special-cased, and the only ones whose `^P` case letter is honored without `loadDeclensions`: two
+ * phrases that decline as a whole, and two indeclinable foreign names. "Лезвия", a spell of MM6, is not from the DLL.
+ * All of them also carry an explicit gender because they wouldn't be found in the gender tables.
  *
  * Two deviations from the original mm7text.dll table, both clear bugs there: it returned masculine for
  * "Стены тумана", and it used the genitive "Врат в Бездну" for the accusative - both names are inanimate
@@ -589,6 +592,7 @@ struct SpecialNameEntry {
 static constexpr SpecialNameEntry special_name_table[] = {
     {"Мэри Джо", 1, {}},
     {"Ли Энн", 1, {}},
+    {"Лезвия", 1, {}}, // A plural.
     {"Врата в Бездну", 1, {"Врата в Бездну", "Врат в Бездну", "Вратам в Бездну", "Врата в Бездну", "Вратами в Бездну", "Вратах в Бездну"}},
     {"Стены тумана", 1, {"Стены тумана", "Стен тумана", "Стенам тумана", "Стены тумана", "Стенами тумана", "Стенах тумана"}},
 };
@@ -689,8 +693,87 @@ static int caseIndex(char c) {
     case 'v': return 3; // Accusative.
     case 't': return 4; // Instrumental.
     case 'p': return 5; // Prepositional.
+    case 'a': return 3; // Accusative of a living thing, see `declineWord`. Not a letter of the original DLL.
     default: return -1;
     }
+}
+
+struct Declensions {
+    std::vector<SpecialName> names;
+    std::vector<SpecialName> endings; // `name` is the ending of a word, `cases` are what replaces it.
+};
+
+static Declensions declensions;
+
+void loadDeclensions(std::string_view table) {
+    // mm6text.cas table structure: gender | name or "*ending" in each of the six cases.
+    declensions = {};
+    for (std::string_view line : split(table).by("\r\n").skip("")) {
+        if (line.starts_with("//"))
+            continue;
+        std::array<std::string_view, 7> tokens = split(line).by('\t');
+        bool isEnding = tokens[1].starts_with('*');
+        SpecialName &name = (isEnding ? declensions.endings : declensions.names).emplace_back();
+        name.gender = tokens[0] == "M" ? 0 : tokens[0] == "F" ? 1 : 2;
+        name.name = tokens[1].substr(isEnding);
+        for (size_t i = 0; i < name.cases.size(); i++)
+            name.cases[i] = tokens[i + 1].substr(isEnding && !tokens[i + 1].empty());
+    }
+}
+
+/**
+ * Declines a single word with the endings of `loadDeclensions`. Words are left as they are when the endings are not
+ * reliable for them.
+ *
+ * @param word                          Word to decline, Windows-1251 encoded.
+ * @param nameCase                      Index of the case.
+ * @param isAlive                       Whether this is the name of somebody. Masculine nouns have an accusative of
+ *                                      their own only then.
+ * @param gender                        Gender of the word. Words that end like feminine ones are declined like them.
+ * @return                              Declined word.
+ */
+static std::string declineWord(std::string_view word, int nameCase, bool isAlive, int gender) {
+    if (declensions.endings.empty())
+        return std::string(word);
+
+    auto encoded = [](std::string_view utf8) { return txt::utf8ToEncoded(utf8, ENCODING_WINDOWS_1251); };
+    static const std::string a = encoded("а");
+    static const std::string ya = encoded("я");
+    static const std::string unclear = encoded("ьоеёиыуюэй"); // Neuter, plural, adjectives or either gender.
+    static const std::string genitiveI = encoded("гкхжшщч"); // Letters that turn "ы" into "и".
+    static const std::string instrumentalE = encoded("жшщчц"); // Letters that turn "ой" into "ей".
+    static const std::string ets = encoded("ец");
+    static const std::string ok = encoded("ок");
+    static const std::string i = encoded("и");
+    static const std::string ey = encoded("ей");
+
+    if (word.size() < 2 || word.find_first_of(" -0123456789") != std::string_view::npos)
+        return std::string(word);
+    char last = word.back();
+    bool isFeminine = last == a[0] || last == ya[0];
+    if (unclear.contains(last) || (gender != 0 && !isFeminine))
+        return std::string(word);
+    if (isFeminine) {
+        gender = 1;
+        std::string_view stem = word.substr(0, word.size() - 1);
+        if (nameCase == 1 && genitiveI.contains(stem.back()))
+            return fmt::format("{}{}", stem, i);
+        if (nameCase == 4 && instrumentalE.contains(stem.back()))
+            return fmt::format("{}{}", stem, ey);
+    } else if (nameCase == 3) {
+        if (!isAlive)
+            return std::string(word);
+        nameCase = 1;
+    }
+
+    for (const SpecialName &ending : declensions.endings) {
+        if (ending.gender != gender || !word.ends_with(ending.name))
+            continue;
+        if (ending.name.size() == 1 && (word.ends_with(ets) || word.ends_with(ok)))
+            break; // The vowel would have to go, like in "Боец" and "Бойца".
+        return fmt::format("{}{}", word.substr(0, word.size() - ending.name.size()), ending.cases[nameCase]);
+    }
+    return std::string(word);
 }
 
 /**
@@ -803,20 +886,24 @@ static size_t expandToken(std::string_view str, size_t pos, gch::small_vector<in
                 break;
             }
         }
-        if (special) {
+        std::string_view name = trim(contents); // Some names of MM6 end with a space.
+        if (auto pos = std::ranges::find(declensions.names, name, &SpecialName::name); pos != declensions.names.end()) {
+            *gender = pos->gender;
+            *result += pos->cases[nameCase];
+        } else if (special) {
             *gender = special->gender;
             *result += special->cases[nameCase];
 
             // TODO(captainurist): this is sus!
             *result += contents.substr(special->name.size()); // Keep whatever follows the matched prefix.
         } else {
-            // Regular names are not declined, the case letter is ignored - that's what the original DLL
-            // did, so Buka players saw "наносит удар Гоблин" instead of "Гоблину".
+            // Without `loadDeclensions` regular names are not declined, the case letter is ignored - that's what
+            // the original DLL of MM7 did, so Buka players saw "наносит удар Гоблин" instead of "Гоблину".
             // TODO(captainurist): #2562 auto-decline regular names here. A big table of endings per
             //                     grammatical case would probably do - names and monster nouns decline
             //                     regularly enough.
             *gender = genderOf(contents);
-            *result += contents;
+            *result += declineWord(contents, nameCase, str[open - 1] == 'a', *gender);
         }
     } break;
 
