@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "Engine/MapEnumFunctions.h"
@@ -12,9 +13,11 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Random/Random.h"
 
+#include "Library/Logger/Logger.h"
 #include "Library/Serialization/Serialization.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Encoding.h"
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
 
@@ -165,8 +168,17 @@ int NPCStats::randomNewsMm6(MapId map) const {
 
 //----- (0047702F) --------------------------------------------------------
 void NPCStats::InitializeNPCProfsMm6(const Blob &npcProfs, const Blob &dailyTopics) {
-    static constexpr std::array<std::string_view, 13> personalities = {
-        "Peasant", "Monster", "Thief", "Merchant", "Sorcerer", "Scholar", "Adventurer", "Priest", "Official", "Guard", "Fanatic", "Paladin", "Noble"};
+    static const std::unordered_map<std::string, Mm6Personality> personalities = {
+        {"Peasant", MM6_PERSONALITY_PEASANT}, {"Monster", MM6_PERSONALITY_MONSTER}, {"Thief", MM6_PERSONALITY_THIEF},
+        {"Merchant", MM6_PERSONALITY_MERCHANT}, {"Sorcerer", MM6_PERSONALITY_SORCERER}, {"Scholar", MM6_PERSONALITY_SCHOLAR},
+        {"Adventurer", MM6_PERSONALITY_ADVENTURER}, {"Priest", MM6_PERSONALITY_PRIEST}, {"Official", MM6_PERSONALITY_OFFICIAL},
+        {"Guard", MM6_PERSONALITY_GUARD}, {"Fanatic", MM6_PERSONALITY_FANATIC}, {"Paladin", MM6_PERSONALITY_PALADIN},
+        {"Noble", MM6_PERSONALITY_NOBLE},
+        // The Russian release translates them. No row of it is a monster.
+        {"Крестьянин", MM6_PERSONALITY_PEASANT}, {"Вор", MM6_PERSONALITY_THIEF}, {"Купец", MM6_PERSONALITY_MERCHANT},
+        {"Волхв", MM6_PERSONALITY_SORCERER}, {"Учёный", MM6_PERSONALITY_SCHOLAR}, {"Искатель приключений", MM6_PERSONALITY_ADVENTURER},
+        {"Священник", MM6_PERSONALITY_PRIEST}, {"Чиновник", MM6_PERSONALITY_OFFICIAL}, {"Стражник", MM6_PERSONALITY_GUARD},
+        {"Фанатик", MM6_PERSONALITY_FANATIC}, {"Паладин", MM6_PERSONALITY_PALADIN}, {"Знать", MM6_PERSONALITY_NOBLE}};
 
     // npcprof.txt table structure in MM6: profession id | profession name (localized, not used) | chance | hire price |
     //                                     personality | action text (not used) | benefit description (localized) |
@@ -181,7 +193,12 @@ void NPCStats::InitializeNPCProfsMm6(const Blob &npcProfs, const Blob &dailyTopi
         if (!tryDeserialize(tokens[2], &profession.chanceMm6))
             profession.chanceMm6 = 0; // Children have "??" here, nobody in the streets is one.
         profession.uHirePrice = fromString<int>(tokens[3]);
-        profession.personalityMm6 = static_cast<Mm6Personality>(std::ranges::find(personalities, tokens[4]) - personalities.begin());
+        auto personality = personalities.find(txt::encodedToUtf8(trim(tokens[4]), ENCODING_WINDOWS_1251));
+        if (personality == personalities.end()) {
+            MM_WARNING("Profession {} has an unknown personality '{}'", id, txt::encodedToUtf8(tokens[4], ENCODING_WINDOWS_1251));
+        } else {
+            profession.personalityMm6 = personality->second;
+        }
         profession.pBenefits = unquote(tokens[6]);
         profession.pJoinText = unquote(tokens[7]);
     }
@@ -194,7 +211,7 @@ void NPCStats::InitializeNPCProfsMm6(const Blob &npcProfs, const Blob &dailyTopi
         if (!tryDeserialize(tokens[0], &id))
             continue;
         for (int day = 0; day < 7; day++)
-            pProfessions[static_cast<NpcProfession>(id)].dailyTopicsMm6[day] = {unquote(tokens[2 + 2 * day]), unquote(tokens[3 + 2 * day])};
+            pProfessions[static_cast<NpcProfession>(id)].dailyTopicsMm6[(day + 6) % 7] = {unquote(tokens[2 + 2 * day]), unquote(tokens[3 + 2 * day])}; // The file starts with Sunday.
     }
 }
 

@@ -45,6 +45,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/ItemUseMm6.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/SpellFxRenderer.h"
@@ -57,6 +58,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/MonsterTable.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
 
@@ -66,6 +68,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -3667,4 +3670,63 @@ MM6_TEST(MonstersLookAlongTheGround) {
     pBLVRenderParams->uPartySectorID = pBLVRenderParams->uPartyEyeSectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, 160));
     game.tick(5);
     EXPECT_FALSE(monster.ActorNearby());
+}
+
+// Opens a conversation with somebody in the street who doesn't like the reputation of the party.
+static NPCData *meetStranger(EngineController &game, NpcProfession profession) {
+    pActors.resize(1);
+    pActors[0].npcId = 5000;
+    NPCData *person = getNPCData(5000);
+    *person = NPCData();
+    person->name = "Ann";
+    person->portraitId = 129;
+    person->rep = 600;
+    person->profession = profession;
+    game.runGameRoutine([] { initializeNPCDialogue(5000, false, &pActors[0]); });
+    game.tick(1);
+    return person;
+}
+
+MM6_TEST(StrangersActLikeTheirProfession) {
+    // With the Russian texts all strangers were of an unknown kind, and nobody could be bribed or threatened.
+    goToMap(game, "oute3.odm");
+    for (auto [profession, isGenerous] : {std::pair(NPC_PROFESSION_SAILOR, true), std::pair(NPC_PROFESSION_TRADER, false)}) {
+        NPCData *person = meetStranger(game, profession);
+        int reputation = pParty->GetPartyReputation();
+        game.pressGuiButton("NpcDialogue_Option0"); // Begging.
+        game.tick(1);
+        EXPECT_EQ(pParty->GetPartyReputation() - reputation, isGenerous ? -10 : 0);
+        EXPECT_EQ(std::to_underlying(person->flags), isGenerous ? 2 : 1);
+        leaveHouse(game);
+    }
+}
+
+MM6_TEST(DiplomacyCountsTwiceForNovices) {
+    // A novice's skill counted once and an expert's twice, it should be two and three times.
+    goToMap(game, "oute3.odm");
+    for (auto [mastery, price, loss] : {std::tuple(MASTERY_NOVICE, 47, 44), std::tuple(MASTERY_EXPERT, 45, 41), std::tuple(MASTERY_MASTER, 44, 38)}) {
+        for (Character &character : pParty->pCharacters)
+            character.pActiveSkills[SKILL_DIPLOMACY] = CombinedSkillValue(3, mastery);
+        meetStranger(game, NPC_PROFESSION_SAILOR);
+        EXPECT_EQ(mm6BribePrice(), price);
+        int reputation = pParty->GetPartyReputation();
+        game.pressGuiButton("NpcDialogue_Option1"); // A threat.
+        game.tick(1);
+        EXPECT_EQ(reputation - pParty->GetPartyReputation(), loss);
+        leaveHouse(game);
+    }
+}
+
+MM6_TEST(StrangersTalkAboutTheDay) {
+    // Strangers told on Monday what they should tell on Sunday.
+    goToMap(game, "oute3.odm");
+    std::string table(engine->resources()->eventsText("proftext.txt").str());
+    std::string row = table.substr(table.find("\n8\t"));
+    NPCData *sailor = meetStranger(game, NPC_PROFESSION_SAILOR);
+    pParty->uCurrentDayOfMonth = 6; // The first Sunday.
+    std::string sunday = mm6DialogueOptionString(DIALOGUE_12, sailor);
+    pParty->uCurrentDayOfMonth = 7;
+    std::string monday = mm6DialogueOptionString(DIALOGUE_12, sailor);
+    ASSERT_NE(row.find(sunday), std::string::npos);
+    EXPECT_LT(row.find(sunday), row.find(monday)); // Sunday is the first day in the file.
 }

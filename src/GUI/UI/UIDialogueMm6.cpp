@@ -138,7 +138,7 @@ static int diplomacy() {
         return 0;
 
     CombinedSkillValue skill = character->getActualSkillValue(SKILL_DIPLOMACY);
-    return skill.level() * (skill.mastery() >= MASTERY_MASTER ? 4 : skill.mastery() == MASTERY_EXPERT ? 2 : 1);
+    return skill.level() * (skill.mastery() >= MASTERY_MASTER ? 4 : skill.mastery() == MASTERY_EXPERT ? 3 : 2);
 }
 
 int mm6BribePrice() {
@@ -781,7 +781,11 @@ void GUIWindow_Mm6Dialogue::Update() {
 
     Recti window = frameRect;
     window.w -= 10;
-    DrawTitleText(assets->pFontCreate.get(), 483, 108, colorTable.EasternBlue, NameAndTitle(_npc), 3, window);
+    DrawTitleText(assets->pFontCreate.get(), 483, 110, colorTable.EasternBlue, NameAndTitle(_npc), 3, window);
+    if (isFameTooLow(_npc) && !_npc->Hired()) {
+        DrawTitleText(assets->pFontCreate.get(), 483, 150, colorTable.White, current_npc_text, 3, window);
+        return;
+    }
     drawMm6DialogueOptions(_npc);
     DrawDialoguePanel(current_npc_text);
 }

@@ -135,7 +135,7 @@ struct NPCProfession {
     std::string pDismissText{};
     int chanceMm6 = 0; // Weight of the profession among the people in the streets of MM6.
     Mm6Personality personalityMm6 = MM6_PERSONALITY_PEASANT;
-    std::array<NPCTopic, 7> dailyTopicsMm6; // What people of the profession talk about in MM6, from Sunday.
+    std::array<NPCTopic, 7> dailyTopicsMm6; // What people of the profession talk about in MM6, from Monday.
 };
 
 struct NPCProfessionChance {

@@ -587,7 +587,7 @@ void reconstruct(const NPCData_MM6 &src, NPCData_MM7 *dst) {
     dst->evt_C = src.evt_C;
     dst->sex = src.sex;
     dst->hasUsedAbility = src.hasUsedAbility;
-    dst->newsTopic = src.newsTopic;
+    dst->newsTopic = src.newsTopic ? src.newsTopic + 1 : 0; // MM6 counts news from 0.
 }
 
 void reconstruct(const NPCData_MM7 &src, NPCData *dst) {
