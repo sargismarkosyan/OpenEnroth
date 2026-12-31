@@ -3730,3 +3730,45 @@ MM6_TEST(StrangersTalkAboutTheDay) {
     ASSERT_NE(row.find(sunday), std::string::npos);
     EXPECT_LT(row.find(sunday), row.find(monday)); // Sunday is the first day in the file.
 }
+
+MM6_TEST(OffersWithoutDetails) {
+    // Peasants and others without special abilities offered more information, and then had nothing to say.
+    goToMap(game, "oute3.odm");
+    for (auto [profession, optionCount] : {std::pair(NPC_PROFESSION_SAILOR, 2), std::pair(static_cast<NpcProfession>(52), 1)}) {
+        NPCData *person = meetStranger(game, profession);
+        person->canJoin = true;
+        game.pressGuiButton("NpcDialogue_Option0"); // Begging, so that they talk.
+        game.tick(1);
+        game.pressGuiButton("NpcDialogue_Option1"); // Asking them to join.
+        game.tick(1);
+        EXPECT_EQ(mm6DialogueOptions(person, true).size(), optionCount);
+        leaveHouse(game);
+    }
+}
+
+MM6_TEST(HiredHealersCureFirst) {
+    // Hired healers left poisoned characters below full health, and the master among them could not cure the eradicated.
+    goToPeacefulMap(game, "oute3.odm");
+    for (auto [profession, isMaster] : {std::pair(NPC_PROFESSION_EXPERT_HEALER, false), std::pair(NPC_PROFESSION_MASTER_HEALER, true)}) {
+        NPCData &healer = pParty->pHirelings[0];
+        healer = NPCData();
+        healer.name = "Ann";
+        healer.portraitId = 129;
+        healer.profession = profession;
+        healer.flags = NPC_HIRED;
+        pParty->CountHirelings();
+        Character &poisoned = pParty->pCharacters[0];
+        Character &eradicated = pParty->pCharacters[1];
+        poisoned.conditions.set(CONDITION_POISON_WEAK, pParty->GetPlayingTime());
+        eradicated.conditions.set(CONDITION_ERADICATED, pParty->GetPlayingTime());
+        game.pressGuiButton("Game_Hireling1");
+        game.tick(1);
+        EXPECT_EQ(current_npc_text, ""); // Companions don't greet the party.
+        std::vector<DialogueId> options = mm6DialogueOptions(&healer, false);
+        game.pressGuiButton(fmt::format("NpcDialogue_Option{}", std::ranges::find(options, DIALOGUE_USE_HIRED_NPC_ABILITY) - options.begin()));
+        game.tick(1);
+        EXPECT_FALSE(poisoned.conditions.has(CONDITION_POISON_WEAK));
+        EXPECT_EQ(poisoned.health, poisoned.GetMaxHealth());
+        EXPECT_EQ(eradicated.IsEradicated(), !isMaster);
+    }
+}

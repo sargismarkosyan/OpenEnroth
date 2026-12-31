@@ -159,7 +159,7 @@ static bool isReputationFine(const NPCData *npc) {
 }
 
 static std::string npcGreeting(NPCData *npc) {
-    if (isFameTooLow(npc) && !npc->Hired())
+    if (isFameTooLow(npc))
         return npcSays(npcPhrase(npc, MM6_PHRASE_FAME_TOO_LOW), npc);
 
     Mm6Phrase phrase = MM6_PHRASE_FIRST_GREETING;
@@ -604,8 +604,11 @@ bool isMm6OfferOpen() {
 std::vector<DialogueId> mm6DialogueOptions(NPCData *npc, bool isStranger) {
     if (openOfferEvent)
         return {isTeacher(openOfferEvent) ? DIALOGUE_MASTERY_TEACHER_LEARN : DIALOGUE_MAGIC_GUILD_JOIN};
-    if (isHireOfferOpen)
+    if (isHireOfferOpen) {
+        if (pNPCStats->pProfessions[npc->profession].pBenefits.empty())
+            return {DIALOGUE_HIRE_FIRE};
         return {DIALOGUE_PROFESSION_DETAILS, DIALOGUE_HIRE_FIRE};
+    }
     if (isArenaChoiceOpen)
         return {DIALOGUE_ARENA_SELECT_PAGE, DIALOGUE_ARENA_SELECT_SQUIRE, DIALOGUE_ARENA_SELECT_KNIGHT, DIALOGUE_ARENA_SELECT_LORD};
 
@@ -742,9 +745,12 @@ GUIWindow_Mm6Dialogue::GUIWindow_Mm6Dialogue(int npcId, Actor *actor)
     if (_npc->field_24 && !_npc->newsTopic)
         _npc->newsTopic = pNPCStats->randomNewsMm6(engine->_mm6MapId);
     resetMm6Conversation();
-    current_npc_text = npcGreeting(_npc);
-    if (!_npc->Hired())
+    if (_npc->Hired()) {
+        current_npc_text.clear();
+    } else {
+        current_npc_text = npcGreeting(_npc);
         react(pParty->GetPartyReputation() < 0 ? SPEECH_GOOD_EVENING : SPEECH_GOOD_DAY); // MM6 picks the greeting by reputation.
+    }
     createOptions();
 }
 

@@ -133,6 +133,8 @@ int UseNPCSkill(NpcProfession profession, int id) {
                 player.health = player.GetMaxHealth();
                 for (Condition condition : standardConditionsExcludeDead)
                     player.conditions.reset(condition);
+                if (engine->resources()->isMm6())
+                    player.health = player.GetMaxHealth(); // MM6 heals after the cures, some conditions lower the maximum.
                 player.playReaction(SPEECH_TEMPLE_HEAL);
             }
             pAudioPlayer->playExclusiveSound(SOUND_heal);
@@ -141,9 +143,11 @@ int UseNPCSkill(NpcProfession profession, int id) {
         case NPC_PROFESSION_MASTER_HEALER: {
             for (Character &player : pParty->pCharacters) {
                 player.health = player.GetMaxHealth();
-                for (Condition condition : standardConditionsIncludeDead) // Cures all but eradicated and zombie.
-                    if (condition != CONDITION_ERADICATED)
+                for (Condition condition : standardConditionsIncludeDead) // Cures all but zombie, and eradicated only in MM6.
+                    if (condition != CONDITION_ERADICATED || engine->resources()->isMm6())
                         player.conditions.reset(condition);
+                if (engine->resources()->isMm6())
+                    player.health = player.GetMaxHealth(); // MM6 heals after the cures, some conditions lower the maximum.
                 player.playReaction(SPEECH_TEMPLE_HEAL);
             }
             pAudioPlayer->playExclusiveSound(SOUND_heal);
