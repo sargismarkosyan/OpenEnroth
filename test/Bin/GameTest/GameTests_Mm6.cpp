@@ -57,6 +57,7 @@
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -75,6 +76,7 @@
 #include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/Widgets/PaperdollWidget.h"
 
@@ -860,25 +862,68 @@ MM6_TEST(DoubleSpeed) {
     EXPECT_EQ(gameTimer->time() - start, normal);
 }
 
+static void turnWheel(EngineController &game, int angle) {
+    std::unique_ptr<PlatformWheelEvent> event = std::make_unique<PlatformWheelEvent>();
+    event->type = EVENT_MOUSE_WHEEL;
+    event->window = ::application->window();
+    event->angleDelta = Pointi(0, angle);
+    game.postEvent(std::move(event));
+}
+
 MM6_TEST(MouseWheelFlight) {
     // The mouse wheel flies up and down, but only with the spell.
     prepareDrinker().mana = 100;
     pActors.clear();
-    auto turnWheel = [&](int angle) {
-        std::unique_ptr<PlatformWheelEvent> event = std::make_unique<PlatformWheelEvent>();
-        event->type = EVENT_MOUSE_WHEEL;
-        event->window = ::application->window();
-        event->angleDelta = Pointi(0, angle);
-        game.postEvent(std::move(event));
+    auto climb = [&](int angle) {
         float start = pParty->pos.z;
+        turnWheel(game, angle);
         game.tick(5);
         return pParty->pos.z - start;
     };
 
-    EXPECT_EQ(turnWheel(240), 0);
+    EXPECT_EQ(climb(240), 0);
     pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 5, 0, 0);
-    EXPECT_GT(turnWheel(240), 10);
-    EXPECT_LT(turnWheel(-120), -10);
+    EXPECT_GT(climb(240), 10);
+    EXPECT_LT(climb(-120), -10);
+}
+
+MM6_TEST(MouseWheelScrolls) {
+    // The mouse wheel did nothing in books and lists.
+    goToMap(game, "oute3.odm");
+    game.runGameRoutine([] {
+        for (int i = 0; i < 9; i++)
+            doSavegame("", fmt::format("{}", i));
+    });
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick(2);
+    int zoom = viewparams->uMapBookMapZoom;
+    turnWheel(game, 60);
+    game.tick(1);
+    EXPECT_EQ(viewparams->uMapBookMapZoom, zoom);
+    turnWheel(game, 60); // Touchpads scroll by less than a notch at a time.
+    game.tick(1);
+    EXPECT_EQ(viewparams->uMapBookMapZoom, zoom * 2);
+    turnWheel(game, -120);
+    game.tick(1);
+    EXPECT_EQ(viewparams->uMapBookMapZoom, zoom);
+
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(1);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(2);
+    auto topSlot = [&] {
+        game.pressGuiButton("LoadMenu_Slot0");
+        game.tick(1);
+        return saveLoadMenu()->selectedSlot().fileName;
+    };
+    std::string first = topSlot(); // The list starts at the last save, so there is more above.
+    turnWheel(game, 120);
+    game.tick(1);
+    EXPECT_NE(topSlot(), first);
+    turnWheel(game, -120);
+    game.tick(1);
+    EXPECT_EQ(topSlot(), first);
 }
 
 MM6_TEST(RecoveringCharacters) {

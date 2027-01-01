@@ -1,8 +1,10 @@
 #include "Mouse.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <list>
 #include <memory>
+#include <utility>
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -21,6 +23,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIGameOver.h"
@@ -205,6 +208,40 @@ void Io::Mouse::DrawPickedItem() {
         render->DrawQuad2D(pTexture, drawPos, colorTable.Green);
     } else {
         render->DrawQuad2D(pTexture, drawPos);
+    }
+}
+
+void Io::Mouse::scrollWithWheel(int angle) {
+    static constexpr int WHEEL_STEP = 120; // Angle between two notches of a regular mouse wheel.
+    static constexpr std::pair<UIMessageType, int> UP_BUTTONS[] = {
+        {UIMSG_ArrowUp, 0},
+        {UIMSG_ClickAwardsUpBtn, 0},
+        {UIMSG_ClickBooksBtn, std::to_underlying(BOOK_PREV_PAGE)},
+        {UIMSG_ClickBooksBtn, std::to_underlying(BOOK_ZOOM_IN)}
+    };
+    static constexpr std::pair<UIMessageType, int> DOWN_BUTTONS[] = {
+        {UIMSG_DownArrow, 0},
+        {UIMSG_ClickAwardsDownBtn, 0},
+        {UIMSG_ClickBooksBtn, std::to_underlying(BOOK_NEXT_PAGE)},
+        {UIMSG_ClickBooksBtn, std::to_underlying(BOOK_ZOOM_OUT)}
+    };
+
+    if (GetCurrentMenuID() == MENU_NONE && current_screen_type == SCREEN_GAME) {
+        _wheelAngle = 0;
+        return;
+    }
+
+    _wheelAngle += angle; // Touchpads scroll by less than a notch at a time.
+    int steps = _wheelAngle / WHEEL_STEP;
+    _wheelAngle %= WHEEL_STEP;
+    for (GUIWindow *window : lWindowList) {
+        for (GUIButton *button : window->vButtons) {
+            if (std::ranges::contains(steps > 0 ? UP_BUTTONS : DOWN_BUTTONS, std::pair(button->msg, static_cast<int>(button->msg_param)))) {
+                for (int i = 0; i < std::abs(steps); i++)
+                    engine->_messageQueue->addMessageCurrentFrame(button->msg, button->msg_param, 0);
+                return;
+            }
+        }
     }
 }
 

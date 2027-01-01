@@ -38,6 +38,12 @@ class Mouse {
 
     void UI_OnMouseLeftClick(bool isDoubleClick);
 
+    /**
+     * Turns pages, scrolls lists and zooms the map, like the arrow buttons next to them.
+     *
+     * @param angle                     Angle that the mouse wheel was turned by, in 1/8 of a degree. Positive is up.
+     */
+    void scrollWithWheel(int angle);
 
     int field_8 = 0;
     bool _arrowCursor = 0;
@@ -49,6 +55,7 @@ class Mouse {
     Pointi pCursorBitmapPos{};
     std::string cursor_name;
     Pointi _position;
+    int _wheelAngle = 0; // Part of a notch that the wheel was turned by since the last one.
 
     enum class MouseLookState { Disabled, Enabled, Suspended };
     using enum MouseLookState;

@@ -574,6 +574,8 @@ bool GameWindowHandler::mouseReleaseEvent(const PlatformMouseEvent *event) {
 bool GameWindowHandler::wheelEvent(const PlatformWheelEvent *event) {
     if (keyboardInputHandler && engine && engine->config->settings.MouseWheelFly.value())
         keyboardInputHandler->flyWithWheel(event->angleDelta.y);
+    if (mouse && engine)
+        mouse->scrollWithWheel(event->angleDelta.y);
     return false;
 }
 
