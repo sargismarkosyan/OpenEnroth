@@ -4352,20 +4352,24 @@ MM6_TEST(GoblinsClimbSteepHills) {
 }
 
 MM6_TEST(PartyCreepsUpSteepHills) {
-    // The party neither slid down steep hills nor got up them.
-    goToMap(game, "oute3.odm");
-    pActors.clear();
-    ::application->component<EngineDeterministicComponent>()->restart(8, RANDOM_ENGINE_MERSENNE_TWISTER); // 125 frames per second.
-    Vec3f hill(-19256, 16084, 319);
-    pParty->pos = hill;
-    pParty->uFallStartZ = hill.z;
-    pParty->_viewYaw = 1536; // Uphill.
-    game.tick(125);
-    EXPECT_NEAR(pParty->pos.z, hill.z - 10, 5);
-    game.pressKey(PlatformKey::KEY_UP);
-    game.tick(100);
-    game.releaseKey(PlatformKey::KEY_UP);
-    EXPECT_GT(pParty->pos.z, hill.z + 50);
+    // The party neither slid down steep hills nor got up them, and at 60 frames per second it hardly got up.
+    for (int frameTimeMs : {8, 16, 32}) {
+        SCOPED_TRACE(frameTimeMs);
+        goToMap(game, "oute3.odm");
+        pActors.clear();
+        ::application->component<EngineDeterministicComponent>()->restart(frameTimeMs, RANDOM_ENGINE_MERSENNE_TWISTER);
+        Vec3f hill(-19256, 16084, 319);
+        pParty->pos = hill;
+        pParty->uFallStartZ = hill.z;
+        pParty->_viewYaw = 1536; // Uphill.
+        game.tick(992 / frameTimeMs);
+        EXPECT_NEAR(pParty->pos.z, hill.z - 10, 5);
+        float startZ = pParty->pos.z;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(800 / frameTimeMs);
+        game.releaseKey(PlatformKey::KEY_UP);
+        EXPECT_NEAR(pParty->pos.z, startZ + 125, 15);
+    }
 }
 
 MM6_TEST(ThrownItemsMakeMonstersFlinch) {

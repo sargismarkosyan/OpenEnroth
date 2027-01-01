@@ -1046,7 +1046,7 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
     }
 }
 
-void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *floorFaceId, bool *partyNotOnModel, bool *partyHasHitModel, int *triggerID) {
+void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *floorFaceId, bool *partyNotOnModel, bool *partyHasHitModel, int *triggerID, Duration dt) {
     // --(Collisions)-------------------------------------------------------------------
     collision_state.total_move_distance = 0;
     collision_state.radius_lo = pParty->radius;
@@ -1060,7 +1060,7 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
         collision_state.velocity = *partyInputSpeed;
         collision_state.uSectorID = 0;
 
-        Duration frame_movement_dt;
+        Duration frame_movement_dt = dt;
         if (pParty->bTurnBasedModeOn && pTurnEngine->turn_stage == TE_MOVEMENT)
             frame_movement_dt = 26_ticks;
         bool canCreep = i == 0 && engine->resources()->isMm6(); // At high frame rates gravity moves the party by tiny steps.

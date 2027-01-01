@@ -1313,72 +1313,92 @@ void ODM_ProcessPartyActions() {
 
     Vec3f partyNewPos = pParty->pos;
 
-    //-------------------------------------------
-    if (pParty->bFlying) {
-        // bob up and down in the air
-        if (noFlightBob) {
-            partyNewPos.z = partyOldFlightZ;
-        } else {
-            partyNewPos.z = partyOldFlightZ + 4 * TrigLUT.cos(gameTimer->time().realtimeMilliseconds());
-        }
-
-        pParty->uFallStartZ = partyNewPos.z;
-    } else if (partyNewPos.z < currentGroundLevel) {
-        partyNewPos.z = currentGroundLevel;
-        partyInputSpeed.z = 0;
-        pParty->uFallStartZ = currentGroundLevel;
-        partyOldFlightZ = partyNewPos.z;
-    } else {
-        partyOldFlightZ = partyNewPos.z;
-    }
-    //------------------------------------------
-
-    if (partyNotTouchingFloor && !pParty->bFlying) { // add gravity
-        partyInputSpeed.z -= gameTimer->dt().ticks() * pParty->gravity();
-    } else if (!partyNotTouchingFloor) {
-        if (floorFaceId == -1) {
-            // rolling down the hill
-            // how it's done: you get a little bit pushed in the air along
-            // terrain normal, getting in the air and falling to the gravity,
-            // gradually sliding downwards. nice trick
-            partyNewPos.z = currentGroundLevel;
-            if (partyAtHighSlope) {
-                Vec3f v98 = pOutdoor->pTerrain.normalByPos(partyNewPos);
-                partyInputSpeed.z += (8 * -(gameTimer->dt().ticks() * (int)GetGravityStrength()));
-                float dotp = std::abs(dot(partyInputSpeed, v98));
-                partyInputSpeed += dotp * v98;
-            }
-        }
-    }
-
-    if (partyNotTouchingFloor) {
-        if (!engine->IsUnderwater() && partyInputSpeed.z <= 0) {
-            if (partyInputSpeed.z < -500 && !pParty->bFlying &&
-                pParty->pos.z - currentGroundLevel > 1000 &&
-                !pParty->FeatherFallActive() &&
-                !(pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING))) { // falling scream
-                for (int i = 0; i < 4; ++i)
-                    if (!pParty->pCharacters[i].wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) &&
-                        !pParty->pCharacters[i].wearsItem(ITEM_ARTIFACT_HERMES_SANDALS) &&
-                        pParty->pCharacters[i].CanAct())
-                        pParty->pCharacters[i].playReaction(SPEECH_FALLING);
-            }
-        }
-    } else {
-      pParty->uFallStartZ = partyNewPos.z;
-    }
-
     // has the party collided with a outdoor model
     bool partyHasHitModel = false;
+    float savedZSpeed = 0;
 
-    float savedZSpeed = partyInputSpeed.z;
-    // horizontal
-    partyInputSpeed.z = 0;
-    ProcessPartyCollisionsODM(&partyNewPos, &partyInputSpeed, &floorFaceId, &partyNotOnModel, &partyHasHitModel, &triggerID);
-    // vertical - only when horizonal motion hasnt caused height gain
-    if (partyNewPos.z <= pParty->pos.z) {
-        partyInputSpeed = Vec3f(0, 0, savedZSpeed);
-        ProcessPartyCollisionsODM(&partyNewPos, &partyInputSpeed, &floorFaceId, &partyNotOnModel, &partyHasHitModel, &triggerID);
+    bool isCreeping = engine->resources()->isMm6() && partyAtHighSlope && floorFaceId == -1 && !pParty->bFlying && !pParty->bTurnBasedModeOn;
+    Duration stepDt = isCreeping ? std::min(gameTimer->dt(), 1_ticks) : gameTimer->dt(); // Long steps hardly get up a steep hill.
+    Duration movedDt;
+    Vec3f walkVelocity = partyInputSpeed;
+    while (true) {
+        //-------------------------------------------
+        if (pParty->bFlying) {
+            // bob up and down in the air
+            if (noFlightBob) {
+                partyNewPos.z = partyOldFlightZ;
+            } else {
+                partyNewPos.z = partyOldFlightZ + 4 * TrigLUT.cos(gameTimer->time().realtimeMilliseconds());
+            }
+
+            pParty->uFallStartZ = partyNewPos.z;
+        } else if (partyNewPos.z < currentGroundLevel) {
+            if (!engine->resources()->isMm6() || partyNewPos.z < currentGroundLevel - 1) // In MM6 contact with the ground keeps the vertical speed.
+                partyInputSpeed.z = 0;
+            partyNewPos.z = currentGroundLevel;
+            pParty->uFallStartZ = currentGroundLevel;
+            partyOldFlightZ = partyNewPos.z;
+        } else {
+            partyOldFlightZ = partyNewPos.z;
+        }
+        //------------------------------------------
+
+        if (partyNotTouchingFloor && !pParty->bFlying) { // add gravity
+            partyInputSpeed.z -= stepDt.ticks() * pParty->gravity();
+        } else if (!partyNotTouchingFloor) {
+            if (floorFaceId == -1) {
+                // rolling down the hill
+                // how it's done: you get a little bit pushed in the air along
+                // terrain normal, getting in the air and falling to the gravity,
+                // gradually sliding downwards. nice trick
+                partyNewPos.z = currentGroundLevel;
+                if (partyAtHighSlope) {
+                    Vec3f v98 = pOutdoor->pTerrain.normalByPos(partyNewPos);
+                    partyInputSpeed.z += (8 * -(stepDt.ticks() * (int)GetGravityStrength()));
+                    float dotp = std::abs(dot(partyInputSpeed, v98));
+                    partyInputSpeed += dotp * v98;
+                }
+            }
+        }
+
+        if (partyNotTouchingFloor) {
+            if (!engine->IsUnderwater() && partyInputSpeed.z <= 0) {
+                if (partyInputSpeed.z < -500 && !pParty->bFlying &&
+                    pParty->pos.z - currentGroundLevel > 1000 &&
+                    !pParty->FeatherFallActive() &&
+                    !(pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING))) { // falling scream
+                    for (int i = 0; i < 4; ++i)
+                        if (!pParty->pCharacters[i].wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) &&
+                            !pParty->pCharacters[i].wearsItem(ITEM_ARTIFACT_HERMES_SANDALS) &&
+                            pParty->pCharacters[i].CanAct())
+                            pParty->pCharacters[i].playReaction(SPEECH_FALLING);
+                }
+            }
+        } else {
+          pParty->uFallStartZ = partyNewPos.z;
+        }
+
+        savedZSpeed = partyInputSpeed.z;
+        float startZ = engine->resources()->isMm6() ? partyNewPos.z : pParty->pos.z;
+        // horizontal
+        partyInputSpeed.z = 0;
+        ProcessPartyCollisionsODM(&partyNewPos, &partyInputSpeed, &floorFaceId, &partyNotOnModel, &partyHasHitModel, &triggerID, stepDt);
+        // vertical - only when horizonal motion hasnt caused height gain
+        if (partyNewPos.z <= startZ) {
+            partyInputSpeed = Vec3f(0, 0, savedZSpeed);
+            ProcessPartyCollisionsODM(&partyNewPos, &partyInputSpeed, &floorFaceId, &partyNotOnModel, &partyHasHitModel, &triggerID, stepDt);
+        }
+
+        movedDt += stepDt;
+        if (movedDt >= gameTimer->dt())
+            break;
+
+        partyInputSpeed = Vec3f(walkVelocity.x, walkVelocity.y, partyInputSpeed.z);
+        currentGroundLevel = ODM_GetFloorLevel(partyNewPos, &partyIsOnWater, &floorFaceId) + 1;
+        partyNotTouchingFloor = partyNewPos.z > currentGroundLevel;
+        partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(partyNewPos);
+        if (!partyNotTouchingFloor && savedZSpeed < 0)
+            partyInputSpeed.z = 0;
     }
 
     if (!partyNotTouchingFloor || partyCloseToGround) {
