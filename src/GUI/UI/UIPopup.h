@@ -3,6 +3,8 @@
 #include <memory>
 #include <string>
 
+#include "Engine/Objects/CharacterEnums.h"
+
 #include "Library/Geometry/Point.h"
 
 void DrawPopupWindow(int uX, int uY, int uWidth, int uHeight);
@@ -27,6 +29,13 @@ bool tryUseItemOnPortrait(Pointi mousePos);
  * @offset 0x00416D62
  */
 void UI_OnMouseRightClick(Pointi mousePos);
+
+/**
+ * @param uPlayerID                     Index of the character in the party.
+ * @param uPlayerSkillType              Skill to describe.
+ * @return                              Description of the skill, what every rank of it does and the bonus from items.
+ */
+std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType);
 
 class GraphicsImage;
 

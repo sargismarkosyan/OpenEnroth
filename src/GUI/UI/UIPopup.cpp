@@ -1126,6 +1126,8 @@ std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) 
         Description = fmt::format("{}\n\n", Description);
 
         for (Mastery mastery : allSkillMasteries()) {
+            if (engine->resources()->isMm6() && mastery == MASTERY_GRANDMASTER)
+                continue; // Not in MM6.
             Description += fmt::format(
                 "{::}{}\t{:03}:\t{:03}{}\t000\n",
                 GetSkillColor(pParty->pCharacters[uPlayerID].classType, uPlayerSkillType, mastery).tag(),

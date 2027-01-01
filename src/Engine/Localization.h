@@ -259,6 +259,11 @@ class Localization {
      * Reads the texts of GrayFace's patch from `mm6lang.ini`, if the game has it.
      */
     void initializeMm6PatchStrings();
+
+    /**
+     * Sets the help of the buttons on the party creation screen. MM6 has none.
+     */
+    void initializeMm6PartyCreationStrings();
     void initializeSpellNames();
 
     void initializeClassNames();

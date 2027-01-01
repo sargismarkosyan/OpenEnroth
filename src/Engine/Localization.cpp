@@ -16,6 +16,7 @@
 #include "Library/Serialization/Serialization.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Encoding.h"
 #include "Utility/String/Transformations.h"
 #include "Utility/String/Split.h"
 
@@ -68,6 +69,7 @@ bool Localization::initialize() {
         for (LstrId id : {LSTR_S_INFLICTS_LU_POINTS_KILLING_S, LSTR_S_SHOOTS_S_FOR_LU_POINTS})
             if (size_t pos = _localizationStrings[id].find("^Pv"); pos != std::string::npos)
                 _localizationStrings[id][pos + 2] = 'a'; // Only living things are shot at and killed.
+        initializeMm6PartyCreationStrings();
     }
 
     // TODO(captainurist): should be moved to localization files eventually
@@ -147,6 +149,21 @@ bool Localization::initialize() {
     initializeNpcProfessionNames();
 
     return true;
+}
+
+void Localization::initializeMm6PartyCreationStrings() {
+    _localizationStrings[LSTR_ADD] = _localizationStrings[static_cast<LstrId>(2)]; // "Add to Stat" in MM6.
+    _localizationStrings[LSTR_SUBTRACT] = _localizationStrings[static_cast<LstrId>(221)]; // "Subtract from Stat" in MM6.
+    auto set = [&](LstrId id, std::string_view english, std::string_view russian) {
+        _localizationStrings[id] = _hasSprintfexTokens ? txt::utf8ToEncoded(russian, ENCODING_WINDOWS_1251) : std::string(english);
+    };
+    set(LSTR_ADDS_A_POINT_FROM_THE_HIGHLIGHTED_SKILL, "Raises the highlighted stat with bonus points.",
+        "Увеличивает выбранный показатель за счет очков бонуса.");
+    set(LSTR_SUBTRACTS_A_POINT_FROM_THE_HIGHLIGHTED, "Lowers the highlighted stat and returns the bonus points.",
+        "Уменьшает выбранный показатель и возвращает очки бонуса.");
+    set(LSTR_OK_BUTTON, "Done", "Готово");
+    set(LSTR_CLICK_HERE_TO_ACCEPT_THIS_PARTY_AND, "Starts the game with this party. Spend all bonus points and choose all skills first.",
+        "Начинает игру с этим отрядом. Сначала потратьте все очки бонуса и выберите все навыки.");
 }
 
 void Localization::initializeMm6PatchStrings() {
@@ -404,6 +421,8 @@ void Localization::initializeSkillNames() {
     Blob skillDesBlob = engine->resources()->eventsText("skilldes.txt");
     for (auto [line, i] : split(skillDesBlob.str()).by("\r\n").drop(1).skip("").zip(allVisibleSkills())) {
         std::array<std::string_view, 6> tokens = split(line).by('\t');
+        if (engine->resources()->isMm6() && i == SKILL_DODGE)
+            i = SKILL_LEARNING; // The last skill of MM6, the ones in between are new in MM7.
         _skillDescriptions[i] = unquote(tokens[1]);
         _skillDescriptionsNormal[i] = unquote(tokens[2]);
         _skillDescriptionsExpert[i] = unquote(tokens[3]);

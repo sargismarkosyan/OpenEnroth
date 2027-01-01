@@ -28,6 +28,7 @@
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
+#include "Engine/mm7_data.h"
 #include "Engine/mm7text_ru.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/TurnEngine/TurnEngine.h"
@@ -42,6 +43,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/ItemUseMm6.h"
@@ -72,6 +74,7 @@
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIDialogueMm6.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/Widgets/PaperdollWidget.h"
 
@@ -3930,4 +3933,17 @@ MM6_TEST(ConditionsAreDescribed) {
         GTEST_SKIP() << "Needs the Russian texts.";
     for (Condition condition : Segment(CONDITION_CURSED, CONDITION_ERADICATED))
         EXPECT_FALSE(russianConditionDescription(condition).empty()) << std::to_underlying(condition);
+}
+
+MM6_TEST(PartyCreationHelp) {
+    // Learning and the buttons had no help, and the help of chosen skills ended with an empty line for a fourth rank.
+    for (Class cls : {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID})
+        for (Skill skill : allVisibleSkills())
+            if (skillMaxMasteryPerClass[cls][skill] != MASTERY_NONE)
+                EXPECT_FALSE(localization->skillDescription(skill).empty()) << std::to_underlying(cls) << " " << std::to_underlying(skill);
+    EXPECT_TRUE(localization->skillDescription(SKILL_DODGE).empty());
+    EXPECT_FALSE(CharacterUI_GetSkillDescText(0, SKILL_LEARNING).contains(localization->masteryName(MASTERY_GRANDMASTER)));
+    for (LstrId id : {LSTR_ADD, LSTR_ADDS_A_POINT_FROM_THE_HIGHLIGHTED_SKILL, LSTR_SUBTRACT, LSTR_SUBTRACTS_A_POINT_FROM_THE_HIGHLIGHTED,
+                      LSTR_OK_BUTTON, LSTR_CLICK_HERE_TO_ACCEPT_THIS_PARTY_AND})
+        EXPECT_FALSE(localization->str(id).empty()) << std::to_underlying(id);
 }
