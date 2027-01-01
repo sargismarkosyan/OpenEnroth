@@ -185,6 +185,27 @@ static void createSpriteTrailParticle(const SpriteObject &object, const ObjectDa
     }
 }
 
+/**
+ * @offset MM6.exe 0x463629.
+ *
+ * Makes an actor flinch and the object that hit it bounce off. An interrupted attack is lost.
+ *
+ * @param[in,out] object               Object that ran into the actor.
+ * @param actorId                      Actor that was hit.
+ */
+static void bounceOffActorMm6(SpriteObject *object, int actorId) {
+    Actor &actor = pActors[actorId];
+    Vec3f away = object->vPosition - actor.pos;
+    away.z = 0;
+    away.normalize();
+    float fallSpeed = object->vVelocity.z;
+    object->vVelocity = away * object->vVelocity.xy().length() + Vec3f(0, 0, fallSpeed);
+    actor.aiState = InPain;
+    actor.currentActionTime = 0_ticks;
+    actor.currentActionLength = pSpriteFrameTable->pSpriteSFrames[actor.spriteIds[ANIM_GotHit]].animationLength;
+    actor.UpdateAnimation();
+}
+
 void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
     ObjectData *object = &pObjectTable->pObjects[pSpriteObjects[uLayingItemID].uObjectDescID];
 
@@ -325,6 +346,9 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
                 return;
         }
 
+        if (collision_state.pid.type() == OBJECT_Actor && engine->resources()->isMm6())
+            bounceOffActorMm6(&pSpriteObjects[uLayingItemID], collision_state.pid.id());
+
         if (collision_state.pid.type() == OBJECT_Decoration) {
             Vec2f deltaXY = pSpriteObjects[uLayingItemID].vPosition.xy() - pLevelDecorations[collision_state.pid.id()].vPosition.xy();
             float velLenXY = pSpriteObjects[uLayingItemID].vVelocity.xy().length();
@@ -462,6 +486,9 @@ LABEL_25:
             }
 
             int pidId = collision_state.pid.id();
+            if (collision_state.pid.type() == OBJECT_Actor && engine->resources()->isMm6())
+                bounceOffActorMm6(pSpriteObject, pidId);
+
             if (collision_state.pid.type() == OBJECT_Decoration) {
                 Vec2f deltaXY = pSpriteObject->vPosition.xy() - pLevelDecorations[pidId].vPosition.xy();
                 float velXYLen = pSpriteObject->vVelocity.xy().length();

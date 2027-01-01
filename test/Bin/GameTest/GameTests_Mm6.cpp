@@ -4076,3 +4076,31 @@ MM6_TEST(PartyCreepsUpSteepHills) {
     game.releaseKey(PlatformKey::KEY_UP);
     EXPECT_GT(pParty->pos.z, hill.z + 50);
 }
+
+MM6_TEST(ThrownItemsMakeMonstersFlinch) {
+    // An item thrown at a monster fell down at its feet and the monster did not care.
+    for (const char *map : {"oute3.odm", "d01.blv"}) {
+        SCOPED_TRACE(map);
+        goToMap(game, map);
+        Actor &goblin = *std::ranges::find(pActors, static_cast<MonsterId>(76), [](const Actor &actor) { return actor.monsterInfo.id; });
+        for (Actor &actor : pActors)
+            if (actor.id != goblin.id)
+                actor.aiState = Removed;
+        bool isOutdoors = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR;
+        pParty->pos = isOutdoors ? Vec3f(-9963, -5826, 161) : Vec3f(576, 6700, 81);
+        pParty->_viewYaw = isOutdoors ? 0 : 1536;
+        pParty->uFallStartZ = pParty->pos.z;
+        goblin.pos = pParty->pos + (isOutdoors ? Vec3f(150, 0, 0) : Vec3f(0, -150, 0));
+        goblin.buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, 0);
+        pParty->pPickedItem.itemId = static_cast<ItemId>(1);
+        game.tick(1);
+        game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+        bool hasFlinched = false;
+        for (int i = 0; i < 10; i++) {
+            game.tick(1);
+            hasFlinched |= goblin.aiState == InPain;
+        }
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_TRUE(hasFlinched);
+    }
+}
