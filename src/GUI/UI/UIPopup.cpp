@@ -13,6 +13,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
+#include "Engine/mm7text_ru.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ObjectTable.h"
@@ -1239,6 +1240,8 @@ void CharacterUI_StatsTab_ShowHint() {
                         str += "\n";
                         if (condition == pParty->activeCharacter().statCondition()) // Only one condition changes the stats.
                             str += conditionEffects(condition);
+                        if (std::string description = russianConditionDescription(condition); !description.empty())
+                            str += description + "\n";
                     }
                 }
             }

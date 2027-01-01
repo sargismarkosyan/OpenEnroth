@@ -3,6 +3,8 @@
 #include <string>
 #include <string_view>
 
+#include "Engine/Objects/CharacterEnums.h"
+
 /**
  * Reimplementation of `_sprintfex` from `mm7text.dll` that shipped with the Russian (Buka) localization of MM7.
  * Expands the `^`-tokens that Buka format strings pick Russian word forms with:
@@ -35,3 +37,10 @@ void loadDeclensions(std::string_view table);
  *                                      if no declensions are loaded.
  */
 [[nodiscard]] std::string russianMonsterName(std::string_view name);
+
+/**
+ * @param condition                     Condition of a character in MM6.
+ * @return                              What it does and what helps against it in Russian, Windows-1251 encoded. An empty
+ *                                      string if no declensions are loaded.
+ */
+[[nodiscard]] std::string russianConditionDescription(Condition condition);

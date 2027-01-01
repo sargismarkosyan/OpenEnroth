@@ -28,6 +28,7 @@
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
+#include "Engine/mm7text_ru.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Party.h"
@@ -3921,4 +3922,12 @@ MM6_TEST(ProfessionsOfWomen) {
         person.name = txt::utf8ToEncoded(name, ENCODING_WINDOWS_1251);
         EXPECT_EQ(txt::encodedToUtf8(NameAndTitle(&person), ENCODING_WINDOWS_1251), title);
     }
+}
+
+MM6_TEST(ConditionsAreDescribed) {
+    // Most conditions only showed their name, nobody knew what a curse does.
+    if (!localization->str(LSTR_S_THE_S).contains("^P"))
+        GTEST_SKIP() << "Needs the Russian texts.";
+    for (Condition condition : Segment(CONDITION_CURSED, CONDITION_ERADICATED))
+        EXPECT_FALSE(russianConditionDescription(condition).empty()) << std::to_underlying(condition);
 }

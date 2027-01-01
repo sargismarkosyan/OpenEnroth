@@ -750,6 +750,37 @@ std::string russianMonsterName(std::string_view name) {
 }
 
 /**
+ * Texts for `russianConditionDescription`. They are not from the Russian release, it only has the names.
+ */
+static constexpr std::pair<Condition, std::string_view> condition_description_table[] = {
+    {CONDITION_CURSED, "Половина ударов, выстрелов и заклинаний не удается. Помогают заклинание Снятие проклятия и храм."},
+    {CONDITION_WEAK, "Персонаж наносит вдвое меньше урона, и заклинание Ускорение на него не действует. Проходит после отдыха."},
+    {CONDITION_SLEEP, "Персонаж не может действовать. Он проснется от удара, заклинания Пробуждение или после отдыха."},
+    {CONDITION_FEAR, "Проходит после отдыха. Помогает и заклинание Снятие страха."},
+    {CONDITION_DRUNK, "Проходит после отдыха."},
+    {CONDITION_INSANE, "Отдых не восстанавливает очки магии. Помогают заклинание Лечение безумия и храм."},
+    {CONDITION_POISON_WEAK, "Отдых восстанавливает только половину здоровья и очков магии. Помогают заклинание Противоядие и храм."},
+    {CONDITION_DISEASE_WEAK, "Отдых восстанавливает только половину здоровья и очков магии. Помогают заклинание Лечение болезни и храм."},
+    {CONDITION_POISON_MEDIUM, "Отдых восстанавливает только треть здоровья и очков магии. Помогают заклинание Противоядие и храм."},
+    {CONDITION_DISEASE_MEDIUM, "Отдых восстанавливает только треть здоровья и очков магии. Помогают заклинание Лечение болезни и храм."},
+    {CONDITION_POISON_SEVERE, "Отдых восстанавливает только четверть здоровья и очков магии. Помогают заклинание Противоядие и храм."},
+    {CONDITION_DISEASE_SEVERE, "Отдых восстанавливает только четверть здоровья и очков магии. Помогают заклинание Лечение болезни и храм."},
+    {CONDITION_PARALYZED, "Персонаж не может действовать, отдых не помогает. Помогают заклинание Лечение паралича и храм."},
+    {CONDITION_UNCONSCIOUS, "Персонаж не может действовать. Он придет в себя после лечения или отдыха."},
+    {CONDITION_DEAD, "Персонаж не может действовать, отдых не помогает. Помогают заклинание Оживление и храм."},
+    {CONDITION_PETRIFIED, "Персонаж не может действовать, отдых не помогает. Помогают заклинание Из камня в плоть и храм."},
+    {CONDITION_ERADICATED, "Тело персонажа уничтожено, отдых не помогает. Помогают заклинание Воскрешение и храм."},
+};
+
+std::string russianConditionDescription(Condition condition) {
+    if (!declensions.names.empty())
+        for (const auto &[id, description] : condition_description_table)
+            if (id == condition)
+                return txt::utf8ToEncoded(description, ENCODING_WINDOWS_1251);
+    return {};
+}
+
+/**
  * Declines a single word with the endings of `loadDeclensions`. Words are left as they are when the endings are not
  * reliable for them.
  *
