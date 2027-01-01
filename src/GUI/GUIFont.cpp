@@ -400,6 +400,7 @@ std::u32string GUIFont::FitTwoFontStringInWindow(std::u32string_view inString, G
 
     GUIFont *currentFont = this;
     GUIFont *newlineFont = this;
+    int leftMargin = 0;
     int lineWidth = x;
     int newlinePos = -1;
     int lastCopyPos = 0;
@@ -409,11 +410,12 @@ std::u32string GUIFont::FitTwoFontStringInWindow(std::u32string_view inString, G
         char32_t c = inString[i];
         switch (c) {
         case '\t': // Move to next cell, offset from the left border.
-            lineWidth = parseMarkupNumber(inString.substr(i + 1, 3)) + x;
+            leftMargin = parseMarkupNumber(inString.substr(i + 1, 3));
+            lineWidth = x + leftMargin;
             i += 3;
             break;
         case '\n': // New line.
-            lineWidth = x;
+            lineWidth = x + leftMargin;
             newlinePos = -1;
             out += inString.substr(lastCopyPos, i - lastCopyPos);
             out += '\n';
@@ -445,7 +447,7 @@ std::u32string GUIFont::FitTwoFontStringInWindow(std::u32string_view inString, G
                 if (i < inString.length() - 1)
                     lineWidth += metrics.rightSpacing;
             } else {
-                lineWidth = x;
+                lineWidth = x + leftMargin;
                 currentFont = newlineFont;
                 if (newlinePos >= 0) {
                     out += inString.substr(lastCopyPos, newlinePos - lastCopyPos);
