@@ -85,6 +85,8 @@
 #include "Library/Platform/Interface/PlatformEvents.h"
 
 #include "Utility/String/Encoding.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
 
 // Rules of MM6 as players wrote them down on http://mm6world.ru, checked against our code and the data of the game.
 // These tests need `--mm6` and the data of MM6, and are skipped with the data of MM7.
@@ -3809,4 +3811,32 @@ MM6_TEST(NamedMonstersAreRussian) {
         ASSERT_NE(named, pActors.end());
         EXPECT_EQ(txt::encodedToUtf8(named->GetDisplayName(), ENCODING_WINDOWS_1251), name);
     }
+}
+
+MM6_TEST(MonstersShootPastEachOther) {
+    // In dungeons a monster of another kind in front caught the shots of those behind it.
+    goToMap(game, "d01.blv");
+    auto other = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.monsterInfo.id != pActors[0].monsterInfo.id; });
+    ASSERT_NE(other, pActors.end());
+    std::swap(pActors[1], *other);
+    pActors.resize(2);
+    for (int i = 0; i < 2; i++) {
+        pActors[i].id = i;
+        pActors[i].aiState = Standing;
+        pActors[i].pos = pParty->pos + Vec3f(0, 250 * i - 500, 0);
+        pActors[i].sectorId = pIndoor->GetSector(pActors[i].pos + Vec3f(0, 0, 50));
+        pActors[i].buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 0, 0, 0);
+    }
+    pActors[0].monsterInfo.level = 100; // Always hits.
+    pActors[0].monsterInfo.attack1DamageBonus = 5;
+    prepareDrinker();
+    int health = pActors[1].hp;
+    game.runGameRoutine([] {
+        AIDirection direction;
+        Actor::GetDirectionInfo(Pid(OBJECT_Actor, 0), Pid::character(0), &direction, 0);
+        Actor::AI_RangedAttack(0, &direction, MONSTER_PROJECTILE_ARROW, ABILITY_ATTACK1);
+    });
+    game.tick(3); // The arrow flies to the party.
+    EXPECT_TRUE(std::ranges::any_of(pParty->pCharacters, [](const Character &character) { return character.health < 1000; }));
+    EXPECT_EQ(pActors[1].hp, health);
 }

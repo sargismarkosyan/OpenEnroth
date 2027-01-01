@@ -422,6 +422,8 @@ LABEL_25:
                     CollideWithParty(true);
 
                 for (int actloop = 0; actloop < (signed int)pActors.size(); ++actloop) {
+                    if (engine->resources()->isMm6() && pSpriteObject->spell_caster_pid.type() == OBJECT_Actor)
+                        break; // From MM6.exe 0x46282D, shots of monsters fly through all other monsters.
                     // dont collide against self monster type
                     if (pSpriteObject->spell_caster_pid.type() == OBJECT_Actor && pActors[pSpriteObject->spell_caster_pid.id()].monsterInfo.id == pActors[actloop].monsterInfo.id)
                         continue;
