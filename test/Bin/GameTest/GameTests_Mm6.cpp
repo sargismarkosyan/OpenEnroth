@@ -4007,3 +4007,40 @@ MM6_TEST(PartyCreationHelp) {
                       LSTR_OK_BUTTON, LSTR_CLICK_HERE_TO_ACCEPT_THIS_PARTY_AND})
         EXPECT_FALSE(localization->str(id).empty()) << std::to_underlying(id);
 }
+
+MM6_TEST(WaterMonstersStayInTheWater) {
+    // Water elementals and sea serpents walked out on the beach.
+    goToMap(game, "oute1.odm");
+    auto isWaterMonster = [](const Actor &actor) {
+        return supertypeForMonsterId(actor.monsterInfo.id) == MONSTER_SUPERTYPE_WATER_ELEMENTAL;
+    };
+    pParty->pos = Vec3f(-10496, -17152, 200); // A beach with water elementals next to it.
+    pParty->uFallStartZ = pParty->pos.z;
+    for (Character &character : pParty->pCharacters)
+        character.health = 10000;
+    EXPECT_GT(std::ranges::count_if(pActors, isWaterMonster), 20);
+    for (int i = 0; i < 300; i++) {
+        game.tick(1);
+        for (const Actor &actor : pActors)
+            if (isWaterMonster(actor))
+                ASSERT_TRUE(pOutdoor->pTerrain.isWaterByPos(actor.pos)) << actor.id;
+    }
+}
+
+MM6_TEST(GoblinsWaitAtTheShore) {
+    // Goblins ran away from the shore when the party stood in the water.
+    goToMap(game, "oute3.odm");
+    Actor &goblin = *std::ranges::find(pActors, static_cast<MonsterId>(76), [](const Actor &actor) { return actor.monsterInfo.id; });
+    for (Actor &actor : pActors)
+        if (actor.id != goblin.id)
+            actor.aiState = Removed;
+    goblin.pos = Vec3f(13800, 19200, 1);
+    goblin.attributes |= ACTOR_HOSTILE;
+    pParty->pos = Vec3f(15400, 19200, 1);
+    pParty->uFallStartZ = pParty->pos.z;
+    for (int i = 0; i < 300; i++) {
+        game.tick(1);
+        ASSERT_FALSE(pOutdoor->pTerrain.isWaterByPos(goblin.pos));
+    }
+    EXPECT_LT((goblin.pos - pParty->pos).length(), 1600);
+}

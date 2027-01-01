@@ -1748,10 +1748,24 @@ void UpdateActors_ODM() {
         }
 
         // COLLISIONS
+        Vec3f oldPos = actor.pos;
         ProcessActorCollisionsODM(actor, uIsFlying);
 
         // WATER TILE CHECKING
-        if (!Water_Walk) {
+        if (engine->resources()->isMm6()) { // Water monsters never leave the water, the others never enter it.
+            bool wasHome = pOutdoor->pTerrain.isWaterByPos(oldPos) == Water_Walk;
+            bool isHome = pOutdoor->pTerrain.isWaterByPos(actor.pos) == Water_Walk;
+            if (!uIsFlying && Actor_On_Terrain && wasHome && !isHome) {
+                actor.pos.x = oldPos.x;
+                actor.pos.y = oldPos.y;
+                if (actor.CanAct()) {
+                    actor.yawAngle -= 32;
+                    actor.currentActionTime = 0_ticks;
+                    actor.currentActionLength = 128_ticks;
+                    actor.aiState = Fleeing;
+                }
+            }
+        } else if (!Water_Walk) {
             // tile on (1) tile heading (2)
             bool tile1IsLand, tile2IsLand;
             tile1IsLand = !pOutdoor->pTerrain.isWaterByPos(actor.pos);
