@@ -143,6 +143,9 @@ struct OutdoorDelta_MM6 {
     std::vector<Actor_MM6> actors;
     std::vector<SpriteObject_MM6> spriteObjects;
     std::vector<Chest_MM6> chests;
+    PersistentVariables_MM7 eventVariables;
+    int64_t lastVisitTime;
+    MapWeather_MM7 weather;
 };
 
 void deserialize(InputStream &src, OutdoorDelta_MM6 *dst);

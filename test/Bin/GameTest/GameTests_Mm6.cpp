@@ -28,6 +28,8 @@
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/mm7_data.h"
 #include "Engine/mm7text_ru.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -87,9 +89,14 @@
 #include "Media/Audio/SoundInfo.h"
 #include "Media/Audio/SoundList.h"
 
+#include "Library/Lod/LodReader.h"
+#include "Library/Lod/LodWriter.h"
+#include "Library/LodFormats/LodFormats.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Platform/Interface/PlatformEvents.h"
 
+#include "Utility/Streams/BlobInputStream.h"
+#include "Utility/Streams/BlobOutputStream.h"
 #include "Utility/String/Encoding.h"
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
@@ -2384,6 +2391,65 @@ MM6_TEST(QuickLoadAfterMainMenuLoad) {
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(GetCurrentMenuID(), MENU_NONE);
     EXPECT_EQ(pParty->GetGold(), 200);
+}
+
+MM6_TEST(OriginalSavesKeepMaps) {
+    // Maps in saves of the original started over, with all monsters alive, chests full and barrels untouched.
+    LodReader original(dfs->read("data/new.lod"), LOD_ALLOW_DUPLICATES); // The save that the original starts new games from.
+    Blob state = lod::decodeMaybeCompressed(original.read("oute3.ddm"));
+    OutdoorDelta_MM6 map;
+    BlobInputStream stream(state);
+    deserialize(stream, &map);
+    size_t actorsAt = 8 + sizeof(map.fullyRevealedCells) + sizeof(map.partiallyRevealedCells) + 4;
+    size_t chestsAt = actorsAt + map.actors.size() * sizeof(Actor_MM6) + 4 + map.spriteObjects.size() * sizeof(SpriteObject_MM6) + 4;
+    size_t variablesAt = chestsAt + map.chests.size() * sizeof(Chest_MM6);
+
+    map.actors[0].aiState = std::to_underlying(Dead);
+    map.actors[1].aiState = std::to_underlying(Removed);
+    map.actors[2].hp = 7;
+    map.actors[2].pos = Vec3s(-9000, -11000, 200);
+    map.chests[1].items = {};
+    map.chests[1].items[0].itemId = 1;
+    map.chests[1].items[0].specialEnchantmentOrGoldAmount = 4;
+    map.chests[1].flags = std::to_underlying(CHEST_ITEMS_PLACED);
+    map.eventVariables.mapVars[3] = 9;
+    map.eventVariables.decorVars[0] = 0; // An emptied barrel.
+
+    std::string bytes(state.str());
+    memcpy(bytes.data() + actorsAt, map.actors.data(), map.actors.size() * sizeof(Actor_MM6));
+    memcpy(bytes.data() + chestsAt, map.chests.data(), map.chests.size() * sizeof(Chest_MM6));
+    memcpy(bytes.data() + variablesAt, &map.eventVariables, sizeof(map.eventVariables));
+
+    Blob save;
+    BlobOutputStream output(&save);
+    LodWriter writer(&output, LodInfo{LOD_VERSION_MM6, "newmaps for MMVI", "chapter"});
+    for (const std::string &name : original.ls())
+        writer.write(name, name == "oute3.ddm" ? Blob::fromString(bytes) : original.read(name));
+    writer.close();
+    output.close();
+    ufs->write(fmt::format("saves/{}", getCurrentQuickSave()), save);
+
+    for (int i = 0; i < 2; i++) { // The second time from our own save.
+        game.pressAndReleaseKey(PlatformKey::KEY_F9);
+        game.skipLoadingScreen();
+        EXPECT_EQ(pActors.size(), map.actors.size());
+        EXPECT_EQ(pActors[0].aiState, Dead);
+        EXPECT_EQ(pActors[1].aiState, Removed);
+        EXPECT_EQ(pActors[2].hp, 7);
+        EXPECT_LT((pActors[2].pos - Vec3f(-9000, -11000, 200)).length(), 200);
+        int items = 0;
+        for (InventoryEntry entry : vChests[1].inventory.entries()) {
+            EXPECT_EQ(entry->itemId, static_cast<ItemId>(1));
+            EXPECT_EQ(entry->specialEnchantment, static_cast<ItemEnchantment>(4));
+            items++;
+        }
+        EXPECT_EQ(items, 1);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[3], 9);
+        EXPECT_EQ(engine->_persistentVariables.decorVars[0], 0);
+        EXPECT_EQ(engine->_persistentVariables.decorVars[1], map.eventVariables.decorVars[1]);
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick(1);
+    }
 }
 
 MM6_TEST(JumpHeight) {

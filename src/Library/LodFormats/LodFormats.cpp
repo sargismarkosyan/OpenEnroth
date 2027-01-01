@@ -313,8 +313,9 @@ bool lod::detectCompressedDataMm6(const Blob &blob) {
     LodCompressionHeader_MM6 header;
     deserialize(stream, &header);
 
-    return header.dataSize == blob.size() - sizeof(LodCompressionHeader_MM6) && header.decompressedSize > 0 &&
-        zlib::detect(blob.subBlob(sizeof(LodCompressionHeader_MM6)));
+    bool isSizeValid = header.dataSize == blob.size() - sizeof(LodCompressionHeader_MM6) ||
+        header.dataSize == blob.size(); // MM6 counts the header too when it puts a map into a save.
+    return isSizeValid && header.decompressedSize > 0 && zlib::detect(blob.subBlob(sizeof(LodCompressionHeader_MM6)));
 }
 
 Blob lod::decodeCompressedDataMm6(const Blob &blob) {

@@ -525,8 +525,8 @@ void deserializeMm6(InputStream &src, IndoorDelta_MM7 *dst, std::vector<Actor_MM
     deserialize(src, &dst->doors, tags::presized(ctx->doorCount));
     deserialize(src, &dst->doorsData, tags::presized(ctx->header.doorsDataSizeBytes / sizeof(int16_t)));
     deserialize(src, &dst->eventVariables);
-    dst->lastVisitTime = 0;
-    memzero(&dst->weather);
+    deserialize(src, &dst->lastVisitTime);
+    deserialize(src, &dst->weather);
 
     // MM6 keeps these only in the .blv.
     dst->faceAttributes.clear();
@@ -839,6 +839,9 @@ void deserialize(InputStream &src, OutdoorDelta_MM6 *dst) {
     deserialize(src, &dst->actors);
     deserialize(src, &dst->spriteObjects);
     deserialize(src, &dst->chests);
+    deserialize(src, &dst->eventVariables);
+    deserialize(src, &dst->lastVisitTime);
+    deserialize(src, &dst->weather);
 }
 
 void snapshot(const SaveGame &src, SaveGame_MM7 *dst) {

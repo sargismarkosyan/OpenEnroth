@@ -58,7 +58,7 @@ class Mm6MapViewer {
     void loadIndoor(const Blob &blob, bool isLoadingSave);
     void loadOutdoor(const Blob &blob, bool isLoadingSave);
     void updateSky();
-    void loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints);
+    void loadActors(std::span<const Actor_MM6> actors, std::span<const Actor_MM6> ownActors);
     void createPeople();
     void loadItems(std::span<const SpriteObject_MM6> spriteObjects, std::span<const Chest_MM6> chests);
 

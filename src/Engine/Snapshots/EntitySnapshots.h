@@ -1019,17 +1019,21 @@ void reconstruct(const MonsterInfo_MM6 &src, MonsterInfo *dst);
 
 struct Actor_MM6 {
     std::array<char, 32> name;
-    std::array<uint8_t, 8> field_20;
+    std::array<uint8_t, 4> field_20;
+    uint32_t attributes; // Same bits as in MM7.
     int16_t hp;
     std::array<uint8_t, 2> field_2A;
     MonsterInfo_MM6 monsterInfo;
     std::array<uint8_t, 10> field_74;
     Vec3s pos;
-    std::array<uint8_t, 14> field_84;
+    std::array<uint8_t, 6> field_84;
+    uint16_t yawAngle;
+    std::array<uint8_t, 6> field_8C;
     Vec3s initialPosition;
     Vec3s guardingPosition;
     uint16_t tetherDistance;
-    std::array<uint8_t, 4> field_A0;
+    int16_t aiState;
+    uint16_t currentActionAnimation;
     uint16_t carriedItemId;
     std::array<uint8_t, 382> field_A6;
 };
@@ -1238,8 +1242,8 @@ struct SpriteObject_MM6 {
     uint16_t objectDescId;
     Vec3i position;
     std::array<uint8_t, 20> field_10;
-    int32_t itemId;
-    std::array<uint8_t, 60> field_28; // Rest of the item, spell, caster and target. Not used by MM6's map files.
+    Item_MM6 item;
+    std::array<uint8_t, 36> field_40; // Spell, caster and target. Not used by MM6's map files.
 };
 static_assert(sizeof(SpriteObject_MM6) == 0x64);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteObject_MM6)

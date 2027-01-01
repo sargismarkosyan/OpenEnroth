@@ -86,6 +86,14 @@ static void refundUnopenedChests(const std::vector<Chest_MM7> &chests) {
     }
 }
 
+static void refundUnopenedChests(const std::vector<Chest_MM6> &chests) {
+    for (const Chest_MM6 &src : chests) {
+        Chest chest;
+        reconstruct(src, &chest);
+        chest.refundArtifacts();
+    }
+}
+
 /**
  * @param lastRespawnDay                Day when the map was filled the last time.
  * @return                              Whether monsters, chests and items of the current map have to come back.
@@ -320,15 +328,40 @@ void Mm6MapViewer::loadIndoor(const Blob &blob, bool isLoadingSave) {
         std::vector<Actor_MM6> actors;
         std::vector<SpriteObject_MM6> spriteObjects;
         std::vector<Chest_MM6> chests;
-        BlobInputStream deltaStream(readMapFile("dlv"));
-        deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
+        auto read = [&] (const Blob &state) {
+            BlobInputStream deltaStream(state);
+            deserializeMm6(deltaStream, &delta, &actors, &spriteObjects, &chests, tags::context(*location));
+        };
+        read(readMapFile("dlv"));
+        std::vector<Actor_MM6> ownActors = actors;
+        if (auto original = pMapDeltas.extract(fmt::format("{}{}", originalMapDeltaPrefix, deltaKey))) {
+            try {
+                read(lod::decodeMaybeCompressed(original.mapped()));
+                loadedFromSavedDelta = isLoadingSave || !isRefillDue(delta.header.info.lastRespawnDay);
+                if (!loadedFromSavedDelta) {
+                    refundUnopenedChests(chests);
+                    visibleOutlines = delta.visibleOutlines;
+                }
+            } catch (const std::exception &e) {
+                MM_WARNING("Failed to read '{}' from a save of the original, loading fresh map: {}", deltaKey, e.what());
+            }
+            if (!loadedFromSavedDelta)
+                read(readMapFile("dlv"));
+        }
 
         if (visibleOutlines)
             delta.visibleOutlines = *visibleOutlines;
         reconstruct(delta, pIndoor);
-        pIndoor->dlv.lastRespawnDay = daysPlayed();
         loadItems(spriteObjects, chests);
-        loadActors(actors, pIndoor->pSpawnPoints);
+        loadActors(actors, ownActors);
+        if (loadedFromSavedDelta) {
+            engine->_persistentVariables.decorVars.back() = 1; // The save knows what is left in barrels, see fillDecorations.
+        } else {
+            pIndoor->dlv.lastRespawnDay = daysPlayed();
+            spawnAtSpawnPoints(*engine->currentMapData(), pIndoor->pSpawnPoints);
+        }
+        if (!loadedFromSavedDelta || !isLoadingSave)
+            Actor::InitializeActors();
     }
 
     pIndoor->bLoaded = true;
@@ -364,7 +397,8 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
 
     bool loadedFromSavedDelta = false;
     std::string deltaKey = fmt::format("{}.ddm", ascii::toLower(_mapName));
-    std::optional<OutdoorDelta_MM7> refilledDelta;
+    using Cells = decltype(OutdoorDelta_MM7::fullyRevealedCells);
+    std::optional<std::pair<Cells, Cells>> revealedCells;
     if (auto it = pMapDeltas.find(deltaKey); it != pMapDeltas.end()) {
         try {
             OutdoorDelta_MM7 savedDelta;
@@ -372,7 +406,7 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
             deserialize(savedStream, &savedDelta, tags::context(*location));
             if (!isLoadingSave && isRefillDue(savedDelta.header.info.lastRespawnDay)) {
                 refundUnopenedChests(savedDelta.chests);
-                refilledDelta = std::move(savedDelta);
+                revealedCells.emplace(savedDelta.fullyRevealedCells, savedDelta.partiallyRevealedCells);
             } else {
                 reconstruct(savedDelta, pOutdoor);
                 for (Actor &actor : pActors)
@@ -392,15 +426,45 @@ void Mm6MapViewer::loadOutdoor(const Blob &blob, bool isLoadingSave) {
 
     if (!loadedFromSavedDelta) {
         OutdoorDelta_MM6 delta;
-        BlobInputStream deltaStream(readMapFile("ddm"));
-        deserialize(deltaStream, &delta);
-        pOutdoor->uFullyRevealedCellOnMap = refilledDelta ? refilledDelta->fullyRevealedCells : delta.fullyRevealedCells;
-        pOutdoor->uPartiallyRevealedCellOnMap = refilledDelta ? refilledDelta->partiallyRevealedCells : delta.partiallyRevealedCells;
-        pOutdoor->ddm.lastRespawnDay = daysPlayed();
-        pOutdoor->lastVisitTime = Time();
-        pOutdoor->weather = {};
+        auto read = [&] (const Blob &state) {
+            BlobInputStream deltaStream(state);
+            deserialize(deltaStream, &delta);
+        };
+        read(readMapFile("ddm"));
+        std::vector<Actor_MM6> ownActors = delta.actors;
+        if (auto original = pMapDeltas.extract(fmt::format("{}{}", originalMapDeltaPrefix, deltaKey))) {
+            try {
+                read(lod::decodeMaybeCompressed(original.mapped()));
+                loadedFromSavedDelta = isLoadingSave || !isRefillDue(delta.lastRespawnDay);
+                if (!loadedFromSavedDelta) {
+                    refundUnopenedChests(delta.chests);
+                    revealedCells.emplace(delta.fullyRevealedCells, delta.partiallyRevealedCells);
+                }
+            } catch (const std::exception &e) {
+                MM_WARNING("Failed to read '{}' from a save of the original, loading fresh map: {}", deltaKey, e.what());
+            }
+            if (!loadedFromSavedDelta)
+                read(readMapFile("ddm"));
+        }
+
+        if (revealedCells)
+            std::tie(delta.fullyRevealedCells, delta.partiallyRevealedCells) = *revealedCells;
+        pOutdoor->uFullyRevealedCellOnMap = delta.fullyRevealedCells;
+        pOutdoor->uPartiallyRevealedCellOnMap = delta.partiallyRevealedCells;
+        pOutdoor->lastVisitTime = Time::fromTicks(delta.lastVisitTime);
+        reconstruct(delta.weather, &pOutdoor->weather);
         loadItems(delta.spriteObjects, delta.chests);
-        loadActors(delta.actors, pOutdoor->pSpawnPoints);
+        loadActors(delta.actors, ownActors);
+        if (loadedFromSavedDelta) {
+            pOutdoor->ddm.lastRespawnDay = delta.lastRespawnDay;
+            reconstruct(delta.eventVariables, &engine->_persistentVariables);
+            engine->_persistentVariables.decorVars.back() = 1; // The save knows what is left in barrels, see fillDecorations.
+        } else {
+            pOutdoor->ddm.lastRespawnDay = daysPlayed();
+            spawnAtSpawnPoints(*engine->currentMapData(), pOutdoor->pSpawnPoints);
+        }
+        if (!loadedFromSavedDelta || !isLoadingSave)
+            Actor::InitializeActors();
     }
 
     fillDecorations(!loadedFromSavedDelta);
@@ -424,7 +488,7 @@ void Mm6MapViewer::updateSky() {
     pOutdoor->sky_texture = assets->getBitmap(sky);
 }
 
-void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const SpawnPoint> spawnPoints) {
+void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const Actor_MM6> ownActors) {
     for (const Actor_MM6 &src : actors) {
         Actor *actor = AllocateActor();
         if (!actor)
@@ -436,9 +500,20 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
         actor->hp = src.hp;
         actor->carriedItemId = static_cast<ItemId>(src.carriedItemId);
         reconstruct(src.name, &actor->questName);
-        if (actor->questName == "Peasant")
-            actor->questName.clear(); // Peasants get a name of their own.
-        actor->pos = actor->initialPosition = src.initialPosition.toFloat();
+        if (actor->questName == "Peasant" || !std::ranges::contains(ownActors, src.name, &Actor_MM6::name))
+            actor->questName.clear(); // Peasants get a name of their own. Saves of the original have the usual names of monsters here too.
+        actor->attributes = ActorAttributes(src.attributes) & ~ActorAttributes(ACTOR_HAS_ITEM); // MM6 makes the treasure when the body is searched.
+        actor->pos = src.pos.toFloat();
+        actor->yawAngle = src.yawAngle;
+        actor->aiState = static_cast<AIState>(src.aiState);
+        if (actor->aiState == Dying)
+            actor->aiState = Dead;
+        if (actor->aiState == Dead) {
+            actor->currentActionAnimation = ANIM_Dead;
+        } else if (actor->aiState != Removed && actor->aiState != Disabled) {
+            actor->aiState = Standing;
+        }
+        actor->initialPosition = src.initialPosition.toFloat();
         actor->guardingPosition = src.guardingPosition.toFloat();
         actor->tetherDistance = src.tetherDistance;
         actor->hostilityGroup = monsterTypeForMonsterId(actor->monsterId);
@@ -447,11 +522,8 @@ void Mm6MapViewer::loadActors(std::span<const Actor_MM6> actors, std::span<const
         actor->PrepareSprites(0);
     }
 
-    spawnAtSpawnPoints(*engine->currentMapData(), spawnPoints);
-
     ai_near_actors_targets_pid.resize(engine->config->gameplay.MaxActors.value());
     ai_near_actors_ids.resize(engine->config->gameplay.MaxActors.value());
-    Actor::InitializeActors();
 }
 
 void Mm6MapViewer::createPeople() {
@@ -479,4 +551,7 @@ void Mm6MapViewer::loadItems(std::span<const SpriteObject_MM6> spriteObjects, st
     for (size_t i = 0; i < chests.size(); i++)
         reconstruct(chests[i], &vChests[i]);
     GenerateItemsInChest();
+    for (size_t i = 0; i < chests.size(); i++)
+        if (vChests[i].Initialized())
+            Chest::PlaceItems(i); // The party already opened it, so opening it again doesn't.
 }

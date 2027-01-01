@@ -48,6 +48,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Lod/LodReader.h"
 #include "Library/LodFormats/LodFormats.h"
+#include "Utility/Streams/BlobInputStream.h"
 #include "Utility/String/Ascii.h"
 
 std::unordered_map<std::string, Blob> pMapDeltas;
@@ -193,7 +194,7 @@ void saveCurrentMapDelta() {
 }
 
 /**
- * Loads the party and the people from a save of the original MM6.
+ * Loads the party, the people and the visited maps from a save of the original MM6.
  *
  * @param reader                        Save to read.
  * @return                              Reputation of the party.
@@ -249,6 +250,16 @@ static int loadOriginalMm6Party(const LodReader &reader) {
     pParty->pHireling1Name = pParty->pHirelings[0].name;
     pParty->pHireling2Name = pParty->pHirelings[1].name;
     pMapDeltas.clear();
+    for (const std::string &name : reader.ls()) {
+        if (!name.ends_with(".ddm") && !name.ends_with(".dlv"))
+            continue;
+        Blob delta = reader.read(name);
+        int32_t respawnCount = 0;
+        BlobInputStream stream(lod::decodeMaybeCompressed(delta));
+        deserialize(stream, &respawnCount);
+        if (respawnCount != 0) // The save has all maps, this is 0 for the ones that the party never entered.
+            pMapDeltas[fmt::format("{}{}", originalMapDeltaPrefix, name)] = std::move(delta);
+    }
     return original->reputation;
 }
 

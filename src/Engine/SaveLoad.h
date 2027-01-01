@@ -47,6 +47,9 @@ struct SaveGameLite {
 /** Runtime storage for map deltas from the currently loaded save. */
 extern std::unordered_map<std::string, Blob> pMapDeltas;
 
+/** Starts the names of map deltas that come from a save of the original MM6 and that the party did not visit since. */
+inline constexpr std::string_view originalMapDeltaPrefix = "mm6_";
+
 void loadGame(std::string_view fileName);
 
 /**

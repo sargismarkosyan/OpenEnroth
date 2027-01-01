@@ -1972,7 +1972,9 @@ void reconstruct(const SpriteObject_MM6 &src, SpriteObject *dst) {
     dst->uObjectDescID = src.objectDescId;
     dst->vPosition = src.position.toFloat();
     dst->initialPosition = dst->vPosition;
-    dst->containing_item.itemId = static_cast<ItemId>(src.itemId);
+    Item_MM7 item;
+    reconstruct(src.item, &item);
+    reconstruct(item, &dst->containing_item);
 }
 
 void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
@@ -2031,8 +2033,10 @@ void reconstruct(const Chest_MM6 &src, Chest *dst) {
     for (const Item_MM6 &srcItem : src.items) {
         if (!srcItem.itemId)
             continue;
+        Item_MM7 converted;
+        reconstruct(srcItem, &converted);
         Item item;
-        item.itemId = static_cast<ItemId>(srcItem.itemId);
+        reconstruct(converted, &item);
         dst->inventory.stash(item);
     }
 }
