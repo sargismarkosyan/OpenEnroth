@@ -242,9 +242,7 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
         int slotTextX = isMm6 ? 25 : 27;
         int slotHeight = isMm6 ? 20 : 21;
         int slot_Y = 199;
-        for (int i = _scrollPosition; i < slotCount; ++i) {
-            if (slot_Y >= 346)
-                break;
+        for (int i = _scrollPosition; i < std::min(slotCount, _scrollPosition + 7); ++i) {
             bool isNewSaveSlot = _slots[i].fileName.empty();
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS || i != _selectedSlot) {
                 DrawTextInRect(assets->pFontSmallnum.get(), {slotTextX, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
