@@ -4478,6 +4478,8 @@ void Character::OnInventoryLeftClick() {
 
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouseOffset, packGridTopLeft(), &(pParty->pPickedItem));
     bool isMm6 = engine->resources()->isMm6();
+    if (isMm6 && !inventory.gridRect().contains(inventoryPos))
+        return;
     if (isMm6 && pParty->pPickedItem.itemId != ITEM_NULL && !IsEnchantingInProgress && !ptr_50C9A4_ItemToEnchant && !inventory.entry(inventoryPos) &&
         !inventory.canAdd(inventoryPos, pParty->pPickedItem)) {
         // Items go to the first free place when they don't fit under the mouse.
@@ -4490,7 +4492,7 @@ void Character::OnInventoryLeftClick() {
     }
 
     // If a held item is overlapping outside the grid
-    if (pParty->pPickedItem.itemId != ITEM_NULL && !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
+    if (!isMm6 && pParty->pPickedItem.itemId != ITEM_NULL && !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
     }
@@ -4548,7 +4550,7 @@ void Character::OnInventoryLeftClick() {
             Item tmp = inventory.take(entry);
 
             // try to add where we clicked
-            if (!inventory.tryAdd(pos, pParty->pPickedItem)) {
+            if (!inventory.tryAdd(isMm6 ? inventoryPos : pos, pParty->pPickedItem)) {
                 // try to add anywhere
                 if (!inventory.tryAdd(pParty->pPickedItem)) {
                     // failed to add, put back the old item

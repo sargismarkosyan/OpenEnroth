@@ -5,9 +5,11 @@
 #include <memory>
 #include "Engine/Objects/Item.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h" // Add this include at the top of the file
 #include "Engine/mm7_data.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 static int roundIntDown(int a, int b) {
     return a - a % b;
@@ -34,7 +36,7 @@ Pointi packGridTopLeft() {
 Pointi mapToInventoryGrid(Pointi mousePos, Pointi inventoryTopLeft, Item* heldItem) {
     // check if heldItem is null
 
-    if (heldItem && heldItem->itemId != ITEM_NULL) {
+    if (heldItem && heldItem->itemId != ITEM_NULL && !engine->resources()->isMm6()) {
         // If holding an item, we want to snap to the center of the grid cell rather than the edge
         mousePos += Pointi(16, 16);
         // We need to calulate the image width and height and then define the item offset from that

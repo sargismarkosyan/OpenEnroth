@@ -3840,3 +3840,63 @@ MM6_TEST(MonstersShootPastEachOther) {
     EXPECT_TRUE(std::ranges::any_of(pParty->pCharacters, [](const Character &character) { return character.health < 1000; }));
     EXPECT_EQ(pActors[1].hp, health);
 }
+
+MM6_TEST(ItemsGoWhereTheMouseIs) {
+    // The place of an item depended on where it was grabbed, and a swapped item took the corner of the other one.
+    Character &character = prepareDrinker();
+    auto ids = pItemTable->items.indices();
+    auto itemOfSize = [&](Sizei size) { return *std::ranges::find_if(ids, [&](ItemId id) { return isRegular(id) && Item(id).inventorySize() == size; }); };
+    ItemId big = itemOfSize({2, 4});
+    ItemId small = itemOfSize({1, 1});
+    auto click = [&](Pointi cell) {
+        game.pressAndReleaseButton(BUTTON_LEFT, 14 + 32 * cell.x + 28, 17 + 32 * cell.y + 28);
+        game.tick(1);
+    };
+    auto itemAt = [&](Pointi cell) {
+        InventoryEntry entry = character.inventory.entry(cell);
+        return entry && entry.geometry().topLeft() == cell ? entry->itemId : ITEM_NULL;
+    };
+    character.inventory.clear();
+    character.inventory.add(Pointi(0, 0), Item(big));
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+
+    click({1, 3}); // Grabbed by its lower right corner.
+    EXPECT_EQ(pParty->pPickedItem.itemId, big);
+    click({4, 2});
+    EXPECT_EQ(itemAt({4, 2}), big);
+
+    pParty->setHoldingItem(Item(small));
+    click({5, 5}); // Swapped.
+    EXPECT_EQ(pParty->pPickedItem.itemId, big);
+    EXPECT_EQ(itemAt({5, 5}), small);
+
+    click({13, 8}); // No room for it there.
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(itemAt({0, 0}), big);
+
+    pParty->setHoldingItem(Item(small));
+    click({0, 8});
+    character.inventory.take(character.inventory.entry(Pointi(0, 0)));
+    pParty->setHoldingItem(Item(big));
+    click({0, 8}); // Swapped too, the big one goes to the first free place.
+    EXPECT_EQ(pParty->pPickedItem.itemId, small);
+    EXPECT_EQ(itemAt({0, 0}), big);
+}
+
+MM6_TEST(ChestsTakeTheFirstFreePlace) {
+    // Items went where the mouse was, in MM6 a chest puts them into the first free place.
+    goToPeacefulMap(game, "d01.blv");
+    prepareDrinker();
+    vChests[1].flags = CHEST_OPENED | CHEST_ITEMS_PLACED;
+    vChests[1].inventory.clear();
+    Chest::open(1, Pid());
+    game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    auto ids = pItemTable->items.indices();
+    pParty->setHoldingItem(Item(*std::ranges::find_if(ids, [](ItemId id) { return isRegular(id) && Item(id).inventorySize() == Sizei(1, 1); })));
+    game.pressAndReleaseButton(BUTTON_LEFT, 240, 180);
+    game.tick(1);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_TRUE(vChests[1].inventory.entry(Pointi(0, 0)));
+}

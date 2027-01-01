@@ -69,7 +69,8 @@ void GUIWindow_Chest::Update() {
         render->DrawQuad2D(chest_background, {8, 8});
 
         render->SetUIClipRect({ chest_offs_x, chest_offs_y, 32 * chestWidthCells, 32 * chestHeghtCells });
-        CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
+        if (!engine->resources()->isMm6()) // The item won't go where the mouse is.
+            CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
         render->ResetUIClipRect();
 
         for (InventoryEntry entry : vChests[uChestID].inventory.entries()) {

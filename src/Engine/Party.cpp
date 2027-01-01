@@ -218,7 +218,7 @@ void Party::setHoldingItem(const Item &item, Pointi offset) {
     placeHeldItemInInventoryOrDrop();
     pPickedItem = item;
     mouse->SetCursorBitmapFromItemID(pPickedItem.itemId);
-    mouse->pickedItemOffset = offset;
+    mouse->pickedItemOffset = engine->resources()->isMm6() ? Pointi() : offset; // MM6 always holds items by their corner.
 }
 
 Item Party::takeHoldingItem() {

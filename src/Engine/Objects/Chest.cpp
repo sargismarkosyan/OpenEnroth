@@ -277,7 +277,7 @@ void Chest::OnChestLeftClick() {
 
     if (pParty->pPickedItem.itemId != ITEM_NULL) { // item held
         std::optional<Pointi> pos;
-        if (chest->inventory.canAdd(inventoryPos, pParty->pPickedItem)) {
+        if (!engine->resources()->isMm6() && chest->inventory.canAdd(inventoryPos, pParty->pPickedItem)) { // MM6 always takes the first free place.
             pos = inventoryPos;
         } else {
             pos = chest->inventory.findSpace(pParty->pPickedItem);
