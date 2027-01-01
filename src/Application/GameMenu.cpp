@@ -161,6 +161,7 @@ void Menu::EventLoop() {
                     continue;
                 }
                 doSavegame(menu->selectedSlot().fileName, menu->selectedSlot().header.name);
+                engine->_messageQueue->clear(); // The rest is for the window that just closed.
                 continue;
             }
             case UIMSG_Game_OpenSaveGameDialog: {
@@ -345,6 +346,7 @@ void Menu::EventLoop() {
 
             case UIMSG_Escape:
                 confirmationState = CONFIRM_NONE;
+                engine->_messageQueue->clear(); // The rest is for the window that closes now.
 
                 if (current_screen_type == SCREEN_MENU) {
                     gameTimer->setPaused(false);

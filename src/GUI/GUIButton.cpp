@@ -81,6 +81,8 @@ void GUIButton::Release() {
         std::find(pParent->vButtons.begin(), pParent->vButtons.end(), this);
     if (it != pParent->vButtons.end())
         pParent->vButtons.erase(it);
+    for (GUIWindow *window : lWindowList)
+        window->buttonReleased(this);
     delete this;
 }
 

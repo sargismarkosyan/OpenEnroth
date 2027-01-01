@@ -933,6 +933,83 @@ MM6_TEST(MouseWheelScrolls) {
     EXPECT_EQ(topSlot(), first);
 }
 
+static void goToPeacefulMap(EngineController &game, const std::string &name) {
+    goToMap(game, name);
+    pActors.clear();
+    pSpriteObjects.clear(); // Arrows in flight still name the monsters that shot them.
+}
+
+MM6_TEST(QuickKeysChangeScreens) {
+    // Opening a book right after the inventory crashed.
+    for (PlatformKey key : {PlatformKey::KEY_M, PlatformKey::KEY_Q, PlatformKey::KEY_R, PlatformKey::KEY_Z}) {
+        for (int ticks = 0; ticks < 3; ticks++) {
+            game.pressAndReleaseKey(PlatformKey::KEY_I);
+            game.tick(ticks);
+            game.pressAndReleaseKey(key);
+            game.tick(3);
+            game.goToGame();
+        }
+    }
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+MM6_TEST(ItemsNeedSomebodyReady) {
+    // Right-clicking a portrait with an item on the mouse crashed while the whole party was recovering.
+    goToPeacefulMap(game, "d01.blv");
+    for (int i = 0; i < 4; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(1);
+    }
+    pParty->pPickedItem.itemId = static_cast<ItemId>(164); // Potion of cure wounds.
+    ASSERT_FALSE(pParty->hasActiveCharacter());
+    game.pressAndReleaseButton(BUTTON_RIGHT, 60, 420);
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(164));
+}
+
+MM6_TEST(WheelWhileTheSaveMenuCloses) {
+    // Turning the mouse wheel while the save menu closed crashed the game.
+    goToMap(game, "oute3.odm");
+    for (int ticks = 0; ticks < 3; ticks++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(1);
+        game.pressGuiButton("GameMenu_SaveGame");
+        game.tick(2);
+        game.pressAndReleaseButton(BUTTON_LEFT, pBtnCancel->rect.center());
+        game.tick(ticks);
+        turnWheel(game, -240);
+        game.tick(3);
+        EXPECT_EQ(current_screen_type, SCREEN_MENU);
+        game.goToGame();
+    }
+}
+
+MM6_TEST(QuittingEndsTurnBasedMode) {
+    // Quitting a fight in turn-based mode left its monsters behind, and creating a new party crashed.
+    goToMap(game, "d01.blv");
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(1);
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    game.goToMainMenu();
+    EXPECT_TRUE(pTurnEngine->pQueue.empty());
+    game.startNewGame();
+    EXPECT_FALSE(pParty->bTurnBasedModeOn);
+}
+
+MM6_TEST(AutoRunStopsAtTheEdge) {
+    // With auto-run on, the question at the edge of a map came back right after "no".
+    goToPeacefulMap(game, "oute3.odm");
+    pParty->pos = Vec3f(-22300, 0, 1330);
+    pParty->_viewYaw = 1024;
+    game.pressAndReleaseKey(PlatformKey::KEY_F3);
+    for (int i = 0; i < 100 && current_screen_type != SCREEN_CHANGE_LOCATION; i++)
+        game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_CHANGE_LOCATION);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(20);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
 MM6_TEST(SaveListsTakeKeys) {
     // Saves could only be picked with the mouse.
     goToMap(game, "oute3.odm");
@@ -3220,12 +3297,6 @@ static bool useThing(EngineController &game, int eventId, std::function<bool()> 
         }
     }
     return false;
-}
-
-static void goToPeacefulMap(EngineController &game, const std::string &name) {
-    goToMap(game, name);
-    pActors.clear();
-    pSpriteObjects.clear(); // Arrows in flight still name the monsters that shot them.
 }
 
 MM6_TEST(AttackingAfterARest) {

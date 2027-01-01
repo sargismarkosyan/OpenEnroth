@@ -73,6 +73,7 @@ std::string_view transitionPictureMm6(int pictureId) {
 
 GUIWindow_Transition::GUIWindow_Transition(WindowType windowType, ScreenType screenType) : GUIWindow(windowType, {0, 0}, render->GetRenderDimensions()) {
     gameTimer->setPaused(true);
+    keyboardInputHandler->stopAutoRun(); // Running on after "no" would ask again.
 
     _dialogueBackground = engine->resources()->isMm6() ? assets->getIcon("evpan004") : dialogueBackground(pParty->alignment);
     prev_screen_type = current_screen_type;

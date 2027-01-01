@@ -390,6 +390,9 @@ void Game::mm6GameLoop(std::string mapName, bool exitAfterStart) {
     pGUIWindow_CurrentChest = nullptr;
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;
+
+    pTurnEngine->End(false); // The queue points at monsters of this map.
+    pParty->bTurnBasedModeOn = false;
 }
 
 /**

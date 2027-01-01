@@ -492,27 +492,34 @@ void onEscape() {
     current_screen_type = SCREEN_GAME;
 }
 
-void OnButtonClick::Update() {
+void GUIWindow_PressedButton::Update() {
+    if (_button)
+        press();
+    delete this;
+}
+
+void GUIWindow_PressedButton::buttonReleased(const GUIButton *button) {
+    if (_button == button)
+        _button = nullptr;
+}
+
+void OnButtonClick::press() {
     if (_playSound)
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
     if (!sHint.empty())
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
-
-    delete this;
 }
 
-void OnButtonClick3::Update() {
+void OnButtonClick3::press() {
     pAudioPlayer->playUISound(SOUND_StartMainChoice02);
 
     render->DrawQuad2D(_button->vTextures[1], frameRect.topLeft());
     if (!sHint.empty())
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
-
-    delete this;
 }
 
-void OnSaveLoad::Update() {
+void OnSaveLoad::press() {
     if (!sHint.empty())
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
@@ -524,11 +531,9 @@ void OnSaveLoad::Update() {
     } else {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_LoadGame, 0, 0);
     }
-
-    delete this;
 }
 
-void OnCancel::Update() {
+void OnCancel::press() {
     if (sHint.empty())
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
@@ -536,11 +541,9 @@ void OnCancel::Update() {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
 
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-
-    delete this;
 }
 
-void OnCancel2::Update() {
+void OnCancel2::press() {
     if (!sHint.empty())
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     render->DrawQuad2D(_button->vTextures[1], frameRect.topLeft());
@@ -548,11 +551,9 @@ void OnCancel2::Update() {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
 
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-
-    delete this;
 }
 
-void OnCancel3::Update() {
+void OnCancel3::press() {
     if (!sHint.empty())
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
 
@@ -561,8 +562,6 @@ void OnCancel3::Update() {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
 
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-
-    delete this;
 }
 
 void GUI_UpdateWindows() {
