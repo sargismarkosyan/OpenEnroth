@@ -989,7 +989,7 @@ void ODM_ProcessPartyActions() {
 
     float floorZ = ODM_GetFloorLevel(pParty->pos, &partyIsOnWater, &floorFaceId);
     bool partyNotOnModel = floorFaceId == -1;
-    int currentGroundLevel = floorZ + 1;
+    float currentGroundLevel = engine->resources()->isMm6() ? floorZ + 1 : static_cast<int>(floorZ + 1);
 
     bool partyHasFeatherFall = pParty->FeatherFallActive() || pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT)
                                     || pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);

@@ -26,7 +26,6 @@
 CollisionState collision_state;
 
 constexpr float COLLISIONS_EPS = 0.01f;
-constexpr float COLLISIONS_MIN_MOVE_DISTANCE = 0.5f; // Minimal movement distance, anything below this value gets rounded down to zero.
 
 //
 // Helper functions.
@@ -406,7 +405,7 @@ static void CollideWithDecoration(int id) {
 // Public API.
 //
 
-bool CollisionState::PrepareAndCheckIfStationary(Duration dt) {
+bool CollisionState::PrepareAndCheckIfStationary(Duration dt, float minMoveDistance) {
     float dtf = dt ? dt.realtimeSecondsFloat() : gameTimer->dt().realtimeSecondsFloat();
 
     this->speed = this->velocity.length();
@@ -416,7 +415,7 @@ bool CollisionState::PrepareAndCheckIfStationary(Duration dt) {
     this->direction = this->velocity / this->speed;
 
     this->move_distance = dtf * this->speed - this->total_move_distance;
-    if (this->move_distance <= COLLISIONS_MIN_MOVE_DISTANCE)
+    if (this->move_distance <= minMoveDistance)
         return true;
 
     this->new_position_hi = this->position_hi + this->move_distance * this->direction;
@@ -1064,7 +1063,8 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
         Duration frame_movement_dt;
         if (pParty->bTurnBasedModeOn && pTurnEngine->turn_stage == TE_MOVEMENT)
             frame_movement_dt = 26_ticks;
-        if (collision_state.PrepareAndCheckIfStationary(frame_movement_dt))
+        bool canCreep = i == 0 && engine->resources()->isMm6(); // At high frame rates gravity moves the party by tiny steps.
+        if (collision_state.PrepareAndCheckIfStationary(frame_movement_dt, canCreep ? 0 : COLLISIONS_MIN_MOVE_DISTANCE))
             break;
 
         CollideOutdoorWithModels(true);

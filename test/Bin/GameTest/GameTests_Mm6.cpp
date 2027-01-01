@@ -4059,3 +4059,20 @@ MM6_TEST(GoblinsClimbSteepHills) {
     EXPECT_LT(goblin.pos.z, 744);
     EXPECT_GT(goblin.pos.z, 600);
 }
+
+MM6_TEST(PartyCreepsUpSteepHills) {
+    // The party neither slid down steep hills nor got up them.
+    goToMap(game, "oute3.odm");
+    pActors.clear();
+    ::application->component<EngineDeterministicComponent>()->restart(8, RANDOM_ENGINE_MERSENNE_TWISTER); // 125 frames per second.
+    Vec3f hill(-19256, 16084, 319);
+    pParty->pos = hill;
+    pParty->uFallStartZ = hill.z;
+    pParty->_viewYaw = 1536; // Uphill.
+    game.tick(125);
+    EXPECT_NEAR(pParty->pos.z, hill.z - 10, 5);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(100);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_GT(pParty->pos.z, hill.z + 50);
+}

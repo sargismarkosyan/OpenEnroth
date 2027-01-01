@@ -11,6 +11,7 @@ struct BLVFace;
 class Actor;
 
 constexpr float allowedCollisionOvershoot = -100.0f; // Maximum allowed pushback from a collision surface - needs adjusting
+constexpr float COLLISIONS_MIN_MOVE_DISTANCE = 0.5f; // Minimal movement distance, anything below this value gets rounded down to zero.
 constexpr float closestdist = 0.5f; // Closest allowed approach to collision surface - needs adjusting
 
 struct CollisionState {
@@ -22,7 +23,7 @@ struct CollisionState {
      * @param dt                        Time delta. Pass `0_ticks` to take the correct value from global `gameTimer`.
      * @return                          True if there is no movement, false otherwise.
      */
-    bool PrepareAndCheckIfStationary(Duration dt = 0_ticks);
+    bool PrepareAndCheckIfStationary(Duration dt = 0_ticks, float minMoveDistance = COLLISIONS_MIN_MOVE_DISTANCE);
 
     // actor is modeled as two spheres, basically "feet" & "head". Collisions are then done for both spheres.
 
