@@ -39,6 +39,11 @@ class PlatformWindow {
     virtual void resize(const Sizei &size) = 0;
     virtual Sizei size() const = 0;
 
+    /**
+     * @return                          Size of the window's OpenGL surface. Larger than `size()` on high-density displays.
+     */
+    virtual Sizei pixelSize() const = 0;
+
     virtual void setPosition(const Pointi &pos) = 0;
     virtual Pointi position() const = 0;
 

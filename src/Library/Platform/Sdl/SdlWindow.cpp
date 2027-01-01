@@ -63,6 +63,15 @@ Sizei SdlWindow::size() const {
     return result;
 }
 
+Sizei SdlWindow::pixelSize() const {
+    Sizei result;
+    if (!SDL_GetWindowSizeInPixels(_window, &result.w, &result.h)) {
+        _state->logSdlError("SDL_GetWindowSizeInPixels");
+        return {};
+    }
+    return result;
+}
+
 void SdlWindow::setPosition(const Pointi &pos) {
     if (!SDL_SetWindowPosition(_window, pos.x, pos.y))
         _state->logSdlError("SDL_SetWindowPosition");

@@ -302,7 +302,7 @@ void SdlEventLoop::dispatchWindowResizeEvent(PlatformEventHandler *eventHandler,
     PlatformResizeEvent e;
     e.type = EVENT_WINDOW_RESIZE;
     e.window = _state->window(event->windowID);
-    e.size = {event->data1, event->data2};
+    e.size = e.window->size(); // The event has the size in pixels.
     dispatchEvent(eventHandler, &e);
 }
 

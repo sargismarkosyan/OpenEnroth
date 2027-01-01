@@ -22,6 +22,7 @@ class SdlWindow : public PlatformWindow {
 
     virtual void resize(const Sizei &size) override;
     virtual Sizei size() const override;
+    virtual Sizei pixelSize() const override;
 
     virtual void setPosition(const Pointi &pos) override;
     virtual Pointi position() const override;

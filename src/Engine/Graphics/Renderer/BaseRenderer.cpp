@@ -331,16 +331,16 @@ Sizei BaseRenderer::GetRenderDimensions() {
 }
 
 Sizei BaseRenderer::GetPresentDimensions() {
-    return outputPresent;
+    return window->size();
 }
 
 void BaseRenderer::updateRenderDimensions() {
-    outputPresent = window->size();
+    outputPresent = window->pixelSize();
 
     if (config->graphics.RenderFilter.value() != 0) {
         outputRender = {config->graphics.RenderWidth.value(), config->graphics.RenderHeight.value()};
     } else {
-        outputRender = outputPresent;
+        outputRender = window->size();
     }
 
     framePixels = outputRender;

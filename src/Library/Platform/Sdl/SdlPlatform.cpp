@@ -53,7 +53,7 @@ std::unique_ptr<PlatformWindow> SdlPlatform::createWindow() {
         _state->logSdlError("SDL_SetHintWithPriority");
 #endif
 
-    SDL_Window *window = SDL_CreateWindow("", 100, 100, SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL);
+    SDL_Window *window = SDL_CreateWindow("", 100, 100, SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window) {
         _state->logSdlError("SDL_CreateWindow");
         return nullptr;
