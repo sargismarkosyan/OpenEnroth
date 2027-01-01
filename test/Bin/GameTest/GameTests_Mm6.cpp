@@ -996,6 +996,30 @@ MM6_TEST(QuittingEndsTurnBasedMode) {
     EXPECT_FALSE(pParty->bTurnBasedModeOn);
 }
 
+MM6_TEST(SlidingDoesNotLeaveTheMap) {
+    // On a steep hill at the edge of a map the party slid over the edge, and the question came back after every "no".
+    goToPeacefulMap(game, "outd3.odm");
+    pParty->pos = Vec3f(-4500, 22525, 2895);
+    game.tick(20);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->pos.y, maxPartyAxisDistance);
+}
+
+MM6_TEST(LoadingASleepingParty) {
+    // Loading a save crashed if nobody in it could act.
+    goToPeacefulMap(game, "d01.blv");
+    for (Character &character : pParty->pCharacters)
+        character.conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime());
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(3);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_TRUE(pParty->pCharacters[0].conditions.has(CONDITION_PARALYZED));
+    EXPECT_FALSE(pParty->hasActiveCharacter());
+}
+
 MM6_TEST(AutoRunStopsAtTheEdge) {
     // With auto-run on, the question at the edge of a map came back right after "no".
     goToPeacefulMap(game, "oute3.odm");

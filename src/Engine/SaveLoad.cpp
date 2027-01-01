@@ -106,7 +106,8 @@ void loadGame(std::string_view fileName) {
     }
 
     pParty->setActiveCharacterIndex(-1);
-    pParty->setActiveToFirstCanAct();
+    if (pParty->canActCount())
+        pParty->setActiveToFirstCanAct();
 
 /*
     for (int i = 0; i < 4; ++i) {
@@ -308,7 +309,8 @@ bool loadMm6Game(std::string_view fileName, std::string *outMapName, std::option
     gameTimer->setTurnBased(false);
     pParty->bTurnBasedModeOn = false;
     pParty->setActiveCharacterIndex(-1);
-    pParty->setActiveToFirstCanAct();
+    if (pParty->canActCount())
+        pParty->setActiveToFirstCanAct();
     MM_INFO("Loaded '{}': map '{}', {} map deltas.", fileName, *outMapName, pMapDeltas.size());
     return true;
 }
