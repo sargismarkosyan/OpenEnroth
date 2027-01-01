@@ -1212,6 +1212,27 @@ MM6_TEST(MouseLookInMainMenu) {
     game.goToMainMenu();
     game.tick(2);
     EXPECT_EQ(mouse->_mouseLook, Io::Mouse::Suspended);
+    game.pressAndReleaseKey(PlatformKey::KEY_F10);
+    game.tick(1);
+    EXPECT_EQ(mouse->_mouseLook, Io::Mouse::Suspended);
+}
+
+MM6_TEST(SomebodyTalksWhileRecovering) {
+    // Walking up to somebody who starts to talk crashed while the whole party was recovering.
+    goToMap(game, "d03.blv");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    game.tick(1);
+    for (int i = 0; i < 4; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(1);
+    }
+    ASSERT_FALSE(pParty->hasActiveCharacter());
+    pParty->pos = Vec3f(-1280, 1280, 1);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(3);
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
 }
 
 MM6_TEST(MouseLookFlight) {

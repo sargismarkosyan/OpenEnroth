@@ -124,7 +124,7 @@ static void react(SpeechId speech) {
 }
 
 static std::string npcSays(const std::string &text, NPCData *npc) {
-    return BuildDialogueString(text, std::max(pParty->activeCharacterIndex(), 0), npc);
+    return BuildDialogueString(text, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : 0, npc);
 }
 
 static const std::string &npcPhrase(const NPCData *npc, Mm6Phrase phrase) {
