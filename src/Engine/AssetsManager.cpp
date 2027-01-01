@@ -25,6 +25,8 @@ static void ReloadFonts() {
         assets->pFontBookOnlyShadow->CreateFontTex();
     if (assets->pFontBookLloyds)
         assets->pFontBookLloyds->CreateFontTex();
+    if (assets->pFontHint)
+        assets->pFontHint->CreateFontTex();
     if (assets->pFontArrus)
         assets->pFontArrus->CreateFontTex();
     if (assets->pFontLucida)

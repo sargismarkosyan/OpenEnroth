@@ -28,7 +28,12 @@ class GUIFont {
     GUIFont();
     ~GUIFont();
 
-    static std::unique_ptr<GUIFont> LoadFont(std::string_view pFontFile);
+    /**
+     * @param pFontFile                 Name of the font.
+     * @param extraSpacing              Number of pixels to add between letters, can be negative. Only for MM6.
+     * @return                          The font.
+     */
+    static std::unique_ptr<GUIFont> LoadFont(std::string_view pFontFile, int extraSpacing = 0);
 
     void CreateFontTex();
     void ReleaseFontTex();

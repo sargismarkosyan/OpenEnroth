@@ -4399,3 +4399,23 @@ MM6_TEST(ThrownItemsMakeMonstersFlinch) {
         EXPECT_TRUE(hasFlinched);
     }
 }
+
+MM6_TEST(HintsFitTheLine) {
+    // Long hints ran out of their line to the right, like the one of a teacher the party can't pay.
+    auto check = [](const std::string &text) {
+        EXPECT_LE(StatusBar::font(text)->GetLineWidth(text), StatusBar::STATUS_BAR_TEXT_WIDTH) << txt::encodedToUtf8(text, ENCODING_WINDOWS_1251);
+    };
+    for (MapId mapId : pMapTable->pInfos.indices()) {
+        const std::string &map = pMapTable->pInfos[mapId].fileName;
+        if (map.empty() || map.starts_with("zdtl"))
+            continue;
+        goToMap(game, map);
+        for (const EventTrigger &trigger : engine->_localEventMap.enumerateTriggers(EVENT_StatusText))
+            check(levelString(engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.text_id));
+    }
+    for (const EventTrigger &trigger : engine->_globalEventMap.enumerateTriggers(EVENT_StatusText))
+        check(pNPCTopics[engine->_globalEventMap.instruction(trigger.eventId, trigger.eventStep).data.text_id - 1].pText);
+    for (int refusal = 260; refusal <= 266; refusal++)
+        check(pNPCTopics[refusal].pText);
+    check(localization->str(LSTR_CHOOSE_ATTACK_SPELL));
+}

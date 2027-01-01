@@ -69,12 +69,12 @@ GUIFont::~GUIFont() {
     ReleaseFontTex();
 }
 
-std::unique_ptr<GUIFont> GUIFont::LoadFont(std::string_view pFontFile) {
+std::unique_ptr<GUIFont> GUIFont::LoadFont(std::string_view pFontFile, int extraSpacing) {
     std::unique_ptr<GUIFont> result = std::make_unique<GUIFont>();
 
     result->_font = engine->resources()->font(pFontFile);
     if (engine->resources()->isMm6())
-        result->_font.adjustSpacing(-excessSpacing(result->_font));
+        result->_font.adjustSpacing(extraSpacing - excessSpacing(result->_font));
     result->CreateFontTex();
 
     return result;

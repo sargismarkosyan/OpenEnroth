@@ -23,22 +23,35 @@ const std::string &StatusBar::get() {
     }
 }
 
+GUIFont *StatusBar::font(std::string_view str) {
+    if (!engine->resources()->isMm6() || assets->pFontLucida->GetLineWidth(str) <= STATUS_BAR_TEXT_WIDTH)
+        return assets->pFontLucida.get();
+
+    if (!assets->pFontBookLloyds)
+        assets->pFontBookLloyds = GUIFont::LoadFont("spell.fnt");
+    if (assets->pFontBookLloyds->GetLineWidth(str) <= STATUS_BAR_TEXT_WIDTH)
+        return assets->pFontBookLloyds.get();
+
+    if (!assets->pFontHint)
+        assets->pFontHint = GUIFont::LoadFont("spell.fnt", -1);
+    return assets->pFontHint.get();
+}
+
 void StatusBar::draw() {
     render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
     const std::string &status = get();
     int textY = engine->resources()->isMm6() ? 355 : 357;
-    GUIFont *font = assets->pFontLucida.get();
-    if (engine->resources()->isMm6() && assets->pFontBookLloyds && font->GetLineWidth(status) > 450)
-        font = assets->pFontBookLloyds.get(); // Narrower, some translated hints are too long.
+    GUIFont *textFont = font(status);
     if (status.length() > 0)
-        GUIWindow::DrawText(font, { font->AlignText_Center(450, status) + 11, textY}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
+        GUIWindow::DrawText(textFont, { textFont->AlignText_Center(STATUS_BAR_TEXT_WIDTH, status) + 11, textY}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
 }
 
 void StatusBar::drawForced(std::string_view str, Color color) {
     render->DrawQuad2D(game_ui_statusbar, {0, 352});
     int textY = engine->resources()->isMm6() ? 355 : 357;
-    GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, str) + 11, textY}, color, str, pPrimaryWindow->frameRect);
+    GUIFont *textFont = font(str);
+    GUIWindow::DrawText(textFont, { textFont->AlignText_Center(STATUS_BAR_TEXT_WIDTH, str) + 11, textY}, color, str, pPrimaryWindow->frameRect);
 }
 
 void StatusBar::update() {

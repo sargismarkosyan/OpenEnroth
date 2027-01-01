@@ -48,6 +48,7 @@ class AssetsManager {
 
     std::unique_ptr<GUIFont> pFontBookOnlyShadow;
     std::unique_ptr<GUIFont> pFontBookLloyds;
+    std::unique_ptr<GUIFont> pFontHint; // Like `pFontBookLloyds`, with the letters closer together.
     std::unique_ptr<GUIFont> pFontArrus;
     std::unique_ptr<GUIFont> pFontLucida;
     std::unique_ptr<GUIFont> pFontBookTitle;
