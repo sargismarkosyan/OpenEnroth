@@ -3813,6 +3813,27 @@ GAME_TEST(Mm6, StableWithoutCoachesIgnoresClicks) {
     EXPECT_MISSES(soundsTape.flatten(), SOUND_error);
 }
 
+MM6_TEST(HiddenCoachesCannotBePicked) {
+    // The arrow keys picked coaches that don't leave today, and even ones that don't exist, which crashed the game.
+    goToPeacefulMap(game, "oute3.odm");
+    pParty->SetGold(1000);
+    game.runGameRoutine([] {
+        ASSERT_TRUE(enterHouse(HouseId(48)));
+        createHouseUI(HouseId(48));
+    });
+    game.tick(2);
+    int coach = pDialogueWindow->pCurrentPosActiveItem; // The only one of this stable.
+    for (PlatformKey key : {PlatformKey::KEY_DOWN, PlatformKey::KEY_DOWN, PlatformKey::KEY_UP}) {
+        game.pressAndReleaseKey(key);
+        game.tick(1);
+        EXPECT_EQ(pDialogueWindow->pCurrentPosActiveItem, coach);
+    }
+    EXPECT_EQ(pParty->GetGold(), 1000);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(2);
+    EXPECT_LT(pParty->GetGold(), 1000);
+}
+
 GAME_TEST(Mm6, RunningBackwardsSoundsLikeRunning) {
     // Running backwards in a dungeon sounded like walking.
     if (!engine->resources()->isMm6())

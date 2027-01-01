@@ -369,6 +369,31 @@ void Io::Mouse::RestoreMouseLook() {
         SetMouseLook(MouseLookState::Enabled);
 }
 
+/**
+ * @param window                        Window with a menu.
+ * @param index                         Index of a menu item.
+ * @return                              Whether the item is there and not hidden, like a coach that doesn't leave today.
+ */
+static bool isMenuItemVisible(GUIWindow *window, int index) {
+    GUIButton *button = window->GetControl(index);
+    return button && button->rect.h > 0;
+}
+
+/**
+ * Moves the selection to the next visible item of a menu, and from one end to the other.
+ *
+ * @param window                        Window with the menu.
+ * @param step                          1 to go down, -1 to go up.
+ */
+static void moveMenuSelection(GUIWindow *window, int step) {
+    for (int i = 0; i < window->pNumPresenceButton; i++) {
+        int item = window->pCurrentPosActiveItem - window->pStartingPosActiveItem + step;
+        window->pCurrentPosActiveItem = window->pStartingPosActiveItem + (item + window->pNumPresenceButton) % window->pNumPresenceButton;
+        if (isMenuItemVisible(window, window->pCurrentPosActiveItem))
+            break;
+    }
+}
+
 // TODO(pskelton): Move this to keyboard
 bool UI_OnKeyDown(PlatformKey key) {
     for (GUIWindow *win : lWindowList) {
@@ -405,13 +430,7 @@ bool UI_OnKeyDown(PlatformKey key) {
             }
             break;
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_DOWN, key)) {
-            int v17 = win->pStartingPosActiveItem;
-            int v18 = win->pCurrentPosActiveItem;
-            if (v18 >= win->pNumPresenceButton + v17 - 1) {
-                win->pCurrentPosActiveItem = v17;
-            } else {
-                win->pCurrentPosActiveItem = v18 + 1;
-            }
+            moveMenuSelection(win, 1);
             if (win->_msgOnKeyboardSelect) {
                 GUIButton *pButton = win->GetControl(win->pCurrentPosActiveItem);
                 engine->_messageQueue->addMessageCurrentFrame(pButton->msg, pButton->msg_param, 0);
@@ -437,20 +456,15 @@ bool UI_OnKeyDown(PlatformKey key) {
             }
             break;
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_UP, key)) {
-            int v22 = win->pCurrentPosActiveItem;
-            int v23 = win->pStartingPosActiveItem;
-            if (v22 <= v23) {
-                win->pCurrentPosActiveItem =
-                    win->pNumPresenceButton + v23 - 1;
-            } else {
-                win->pCurrentPosActiveItem = v22 - 1;
-            }
+            moveMenuSelection(win, -1);
             if (win->_msgOnKeyboardSelect) {
                 GUIButton *pButton = win->GetControl(win->pCurrentPosActiveItem);
                 engine->_messageQueue->addMessageCurrentFrame(pButton->msg, pButton->msg_param, 0);
             }
             return true;
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_PRESS, key)) {
+            if (!isMenuItemVisible(win, win->pCurrentPosActiveItem))
+                continue;
             GUIButton *pButton = win->GetControl(win->pCurrentPosActiveItem);
             engine->_messageQueue->addMessageCurrentFrame(pButton->msg, pButton->msg_param, 0);
         } else if (key == PlatformKey::KEY_PAGEDOWN) { // not button event from user, but a call from GUI_UpdateWindows to track mouse
