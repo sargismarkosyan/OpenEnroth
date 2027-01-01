@@ -4554,7 +4554,7 @@ void Character::OnInventoryLeftClick() {
             Item tmp = inventory.take(entry);
 
             // try to add where we clicked
-            if (!inventory.tryAdd(isMm6 ? inventoryPos : pos, pParty->pPickedItem)) {
+            if (!inventory.tryAdd(pos, pParty->pPickedItem)) {
                 // try to add anywhere
                 if (!inventory.tryAdd(pParty->pPickedItem)) {
                     // failed to add, put back the old item

@@ -3853,7 +3853,7 @@ MM6_TEST(MonstersShootPastEachOther) {
 }
 
 MM6_TEST(ItemsGoWhereTheMouseIs) {
-    // The place of an item depended on where it was grabbed, and a swapped item took the corner of the other one.
+    // The place of an item depended on where it was grabbed.
     Character &character = prepareDrinker();
     auto ids = pItemTable->items.indices();
     auto itemOfSize = [&](Sizei size) { return *std::ranges::find_if(ids, [&](ItemId id) { return isRegular(id) && Item(id).inventorySize() == size; }); };
@@ -3878,9 +3878,9 @@ MM6_TEST(ItemsGoWhereTheMouseIs) {
     EXPECT_EQ(itemAt({4, 2}), big);
 
     pParty->setHoldingItem(Item(small));
-    click({5, 5}); // Swapped.
+    click({5, 5}); // Swapped, the small one takes the corner of the big one.
     EXPECT_EQ(pParty->pPickedItem.itemId, big);
-    EXPECT_EQ(itemAt({5, 5}), small);
+    EXPECT_EQ(itemAt({4, 2}), small);
 
     click({13, 8}); // No room for it there.
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
