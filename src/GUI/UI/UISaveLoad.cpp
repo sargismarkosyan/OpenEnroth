@@ -144,6 +144,14 @@ void GUIWindow_SaveLoad::preselectSlot(std::string_view fileName) {
     _scrollPosition = std::min(_selectedSlot, std::max<int>(0, std::ssize(_slots) - 7));
 }
 
+void GUIWindow_SaveLoad::moveSelection(int step) {
+    int slot = _selectedSlot + step;
+    if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS || slot < 0 || slot >= std::ssize(_slots))
+        return;
+    _selectedSlot = slot;
+    _scrollPosition = std::clamp(_scrollPosition, slot - 6, slot); // 7 slots are visible.
+}
+
 void GUIWindow_SaveLoad::scrollUp() {
     _scrollPosition = std::max(0, _scrollPosition - 1);
 }
@@ -280,10 +288,10 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
     CreateButton("SaveMenu_Slot6", {21, 318}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
 
     if (isMm6) {
-        pBtnLoadSlot = CreateButton("SaveMenu_Save", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnLoadSlot = CreateButton("SaveMenu_Save", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_DIALOG_PRESS, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({375, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     } else {
-        pBtnLoadSlot = CreateButton("SaveMenu_Save", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnLoadSlot = CreateButton("SaveMenu_Save", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_DIALOG_PRESS, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     }
     pBtnArrowUp = CreateButton(isMm6 ? Pointi(216, 194) : Pointi(215, 199), {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
@@ -368,10 +376,10 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     CreateButton("LoadMenu_Slot6", {21, 198 + 6 * slotHeight}, {191, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, 6);
 
     if (isMm6) {
-        pBtnLoadSlot = CreateButton("LoadMenu_Load", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnLoadSlot = CreateButton("LoadMenu_Load", {275, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_DIALOG_PRESS, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({375, 305}, {64, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     } else {
-        pBtnLoadSlot = CreateButton("LoadMenu_Load", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        pBtnLoadSlot = CreateButton("LoadMenu_Load", {241, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0, INPUT_ACTION_DIALOG_PRESS, "", {saveload_ui_ls_saved});
         pBtnCancel = CreateButton({350, 302}, {105, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0, INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
     }
     pBtnArrowUp = CreateButton(isMm6 ? Pointi(216, 194) : Pointi(215, 199), {17, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0, INPUT_ACTION_INVALID, "", {ui_ar_up_dn});

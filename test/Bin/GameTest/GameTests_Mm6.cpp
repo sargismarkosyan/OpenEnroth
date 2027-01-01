@@ -933,6 +933,49 @@ MM6_TEST(MouseWheelScrolls) {
     EXPECT_EQ(topSlot(), first);
 }
 
+MM6_TEST(SaveListsTakeKeys) {
+    // Saves could only be picked with the mouse.
+    goToMap(game, "oute3.odm");
+    game.runGameRoutine([] {
+        for (int i = 0; i < 9; i++) {
+            pParty->SetGold(1000 + i);
+            doSavegame("", fmt::format("{}", i));
+        }
+    });
+    auto press = [&](PlatformKey key) {
+        game.pressAndReleaseKey(key);
+        game.tick(1);
+    };
+
+    press(PlatformKey::KEY_ESCAPE);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(2);
+    EXPECT_EQ(saveLoadMenu()->selectedSlot().header.name, "8");
+    for (int i = 0; i < 20; i++)
+        press(PlatformKey::KEY_UP);
+    EXPECT_EQ(&saveLoadMenu()->selectedSlot(), &saveLoadMenu()->slots().front());
+    press(PlatformKey::KEY_DOWN);
+    EXPECT_EQ(saveLoadMenu()->selectedSlot().header.name, "1");
+    press(PlatformKey::KEY_RETURN);
+    game.skipLoadingScreen();
+    EXPECT_EQ(pParty->GetGold(), 1001);
+
+    press(PlatformKey::KEY_ESCAPE);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    const SavegameSlot *slot = &saveLoadMenu()->slots().front();
+    for (int i = 0; i < 20; i++)
+        press(PlatformKey::KEY_UP);
+    press(PlatformKey::KEY_RETURN); // Starts to type the name of the new save.
+    game.tick(1);
+    press(PlatformKey::KEY_X);
+    press(PlatformKey::KEY_DOWN);
+    EXPECT_EQ(&saveLoadMenu()->selectedSlot(), slot);
+    press(PlatformKey::KEY_RETURN);
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
 MM6_TEST(RecoveringCharacters) {
     // A recovering character can be selected, but the attack comes from somebody who is ready.
     prepareDrinker();

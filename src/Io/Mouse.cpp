@@ -27,6 +27,7 @@
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIGameOver.h"
+#include "GUI/UI/UISaveLoad.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -371,6 +372,12 @@ void Io::Mouse::RestoreMouseLook() {
 // TODO(pskelton): Move this to keyboard
 bool UI_OnKeyDown(PlatformKey key) {
     for (GUIWindow *win : lWindowList) {
+        if (win->eWindowType == WINDOW_LOAD || win->eWindowType == WINDOW_SAVE) {
+            bool isUp = keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_UP, key);
+            if (isUp || keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_DOWN, key))
+                static_cast<GUIWindow_SaveLoad *>(win)->moveSelection(isUp ? -1 : 1);
+            return true;
+        }
         if (!win->receives_keyboard_input)
             continue;
 

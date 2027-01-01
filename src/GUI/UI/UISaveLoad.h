@@ -55,6 +55,13 @@ class GUIWindow_SaveLoad : public GUIWindow {
      */
     virtual void slotClicked(int slotIndex, bool isDoubleClick) = 0;
 
+    /**
+     * Selects another slot and scrolls to it. Does nothing at the ends of the list and while a name is typed.
+     *
+     * @param step                  Number of slots to move by, negative to move up.
+     */
+    void moveSelection(int step);
+
     void scrollUp();
     void scrollDown();
     void scrollWithMouse(Pointi mousePos);
