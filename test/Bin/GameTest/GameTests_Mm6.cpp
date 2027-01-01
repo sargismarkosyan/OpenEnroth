@@ -3074,6 +3074,27 @@ static void goToPeacefulMap(EngineController &game, const std::string &name) {
     pSpriteObjects.clear(); // Arrows in flight still name the monsters that shot them.
 }
 
+MM6_TEST(AttackingAfterARest) {
+    // After a rest right after a fight the attack key did nothing until a portrait was clicked.
+    goToPeacefulMap(game, "d01.blv");
+    for (int i = 0; i < 4; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(1);
+    }
+    ASSERT_FALSE(pParty->hasActiveCharacter());
+    pParty->pCharacters[0].health = 1;
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(3);
+    game.pressGuiButton("Rest_RestAndHeal");
+    for (int i = 0; i < 1000 && (i < 2 || current_screen_type == SCREEN_REST); i++)
+        game.tick(1);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->pCharacters[0].health, pParty->pCharacters[0].GetMaxHealth());
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(1);
+    EXPECT_TRUE(std::ranges::any_of(pParty->pCharacters, [](const Character &character) { return character.timeToRecovery > 0_ticks; }));
+}
+
 MM6_TEST(ObeliskTreasure) {
     // The treasure of the obelisks opens once all of them have been read, and holds the two spell books that no guild sells.
     auto openTreasure = [&] {

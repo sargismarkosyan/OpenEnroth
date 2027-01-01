@@ -793,6 +793,8 @@ void Party::restAndHeal() {
         updateCharactersAndHirelingsEmotions();
     }
     pParty->days_played_without_rest = 0;
+    if (!hasActiveCharacter())
+        switchToNextActiveCharacter();
 }
 
 int Party::jumpSpeed() const {
