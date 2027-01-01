@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <map>
 #include <optional>
@@ -338,6 +339,10 @@ void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
 bool AudioPlayer::loadSoundDataSource(SoundInfo* si) {
     if (si->name.empty())
         return false; // Silent on purpose, like the fidget sounds of peasants in MM6.
+
+    static constexpr std::array<int, 7> missingMm6Sounds = {1192, 1193, 1452, 5674, 6074, 18081, 31405}; // MM6 has no files for them.
+    if (engine->resources()->isMm6() && std::ranges::contains(missingMm6Sounds, std::to_underlying(si->soundId)))
+        return false;
 
     if (!si->dataSource) {
         Blob buffer = LoadSound(si->name);

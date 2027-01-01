@@ -37,6 +37,12 @@ std::string Localization::expand(std::string &&str) const {
     return std::move(str);
 }
 
+std::string Localization::expand(std::string_view str, Sex sex) const {
+    if (_hasSprintfexTokens && str.find('^') != std::string_view::npos)
+        return sprintfex(str, sex == SEX_FEMALE ? 1 : 0);
+    return std::string(str);
+}
+
 std::string Localization::skillValueShortString(CombinedSkillValue skillValue) const {
     if (skillValue.mastery() == MASTERY_NONE)
         return {};
@@ -456,7 +462,7 @@ void Localization::initializeClassNames() {
     Blob classBlob = engine->resources()->eventsText("class.txt");
     for (auto [line, i] : split(classBlob.str()).by("\r\n").drop(1).skip("").zip(_classDescriptions.indices())) {
         std::array<std::string_view, 3> tokens = split(line).by('\t');
-        _classDescriptions[i] = unquote(tokens[1]);
+        _classDescriptions[engine->resources()->isMm6() ? classFromMm6(std::to_underlying(i)) : i] = unquote(tokens[1]);
     }
 }
 
@@ -1464,8 +1470,12 @@ std::string NameAndTitle(std::string_view name, NpcProfession profession) {
 
 std::string NameAndTitle(NPCData *npc) {
     if (!npc->name.empty()) {
-        if (npc->profession != NPC_PROFESSION_NONE)
+        if (npc->profession != NPC_PROFESSION_NONE) {
+            for (Sex sex : {SEX_MALE, SEX_FEMALE})
+                if (std::ranges::contains(pNPCStats->pNPCNames[sex], npc->name))
+                    return NameAndTitle(npc->name, localization->expand(localization->npcProfessionName(npc->profession), sex));
             return NameAndTitle(npc->name, npc->profession);
+        }
 
         return npc->name;
     }

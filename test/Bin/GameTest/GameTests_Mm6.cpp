@@ -3813,6 +3813,16 @@ MM6_TEST(NamedMonstersAreRussian) {
     }
 }
 
+MM6_TEST(ClassDescriptions) {
+    // Clerics, sorcerers and druids had no description, the other classes that of somebody else.
+    static constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
+    Blob blob = engine->resources()->eventsText("class.txt");
+    for (auto [line, i] : split(blob.str()).by("\r\n").drop(1).skip("").zip(std::views::iota(0))) {
+        std::array<std::string_view, 2> tokens = split(line).by('\t');
+        EXPECT_EQ(localization->classDescription(static_cast<Class>(std::to_underlying(classes[i / 3]) + i % 3)), unquote(tokens[1]));
+    }
+}
+
 MM6_TEST(MonstersShootPastEachOther) {
     // In dungeons a monster of another kind in front caught the shots of those behind it.
     goToMap(game, "d01.blv");
@@ -3899,4 +3909,16 @@ MM6_TEST(ChestsTakeTheFirstFreePlace) {
     game.tick(1);
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     EXPECT_TRUE(vChests[1].inventory.entry(Pointi(0, 0)));
+}
+
+MM6_TEST(ProfessionsOfWomen) {
+    // Some women in the streets had the profession of a man, like "Марина повар".
+    if (!localization->str(LSTR_S_THE_S).contains("^P"))
+        GTEST_SKIP() << "Needs the Russian texts.";
+    NPCData person;
+    person.profession = NPC_PROFESSION_COOK;
+    for (auto [name, title] : {std::pair("Марина", "Марина повариха"), std::pair("Денис", "Денис повар"), std::pair("Анна", "Анна повариха")}) {
+        person.name = txt::utf8ToEncoded(name, ENCODING_WINDOWS_1251);
+        EXPECT_EQ(txt::encodedToUtf8(NameAndTitle(&person), ENCODING_WINDOWS_1251), title);
+    }
 }

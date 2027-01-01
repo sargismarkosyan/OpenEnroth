@@ -699,12 +699,7 @@ Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
         PickOutdoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter, false);
     } else {
-        MM_WARNING("Picking mouse in undefined level"); // picking in main menu is
-                                                        // default (buggy) game
-                                                        // behaviour. should've
-                                                        // returned false in
-                                                        // Game::PickMouse
-        return Vis_PIDAndDepth();
+        return Vis_PIDAndDepth(); // No map is loaded in the main menu.
     }
     _selectionList.create_object_pointers(Vis_SelectionList::All);
     _selectionList.sort_object_pointers();

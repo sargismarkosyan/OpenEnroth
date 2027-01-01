@@ -11,6 +11,7 @@
 #include "Engine/Evt/EvtEnumFunctions.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/EvtInstructionFields.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Engine.h"
@@ -301,17 +302,6 @@ static EvtVariable variableFromMm6(uint8_t variable) {
     if (variable < 0x56)
         return static_cast<EvtVariable>(variable - 0x38 + std::to_underlying(VAR_StaffSkill));
     return static_cast<EvtVariable>(variable - 0x57 + std::to_underlying(VAR_Cursed));
-}
-
-/**
- * @param classType                     Number of a class in MM6.
- * @return                              The same class in MM7's numbering.
- */
-static Class classFromMm6(uint8_t classType) {
-    static constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
-    if (classType / 3 >= classes.size())
-        throw Exception("Invalid MM6 class {}", classType);
-    return static_cast<Class>(std::to_underlying(classes[classType / 3]) + classType % 3); // Each class has two promotions.
 }
 
 /**

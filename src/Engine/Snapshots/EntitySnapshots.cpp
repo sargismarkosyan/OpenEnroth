@@ -369,7 +369,6 @@ void reconstruct(const TextureFrameData_MM7 &src, TextureFrameData *dst) {
 }
 
 void reconstruct(const Character_MM6 &src, Character_MM7 *dst) {
-    static constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
     static constexpr std::array<CharacterBuff, 12> buffs = {
         CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_HASTE, CHARACTER_BUFF_SHIELD, CHARACTER_BUFF_STONESKIN,
         CHARACTER_BUFF_LUCK, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED,
@@ -378,14 +377,14 @@ void reconstruct(const Character_MM6 &src, Character_MM7 *dst) {
 
     memzero(dst);
 
-    if (src.classType >= classes.size() * 3 || src.sex > 1)
-        throw Exception("Invalid MM6 character, class {}, sex {}", src.classType, src.sex);
+    if (src.sex > 1)
+        throw Exception("Invalid MM6 character, sex {}", src.sex);
 
     std::ranges::copy(src.conditions, dst->conditions.times.begin());
     dst->experience = src.experience;
     dst->name = src.name;
     dst->sex = src.sex;
-    dst->classType = std::to_underlying(classes[src.classType / 3]) + src.classType % 3;
+    dst->classType = std::to_underlying(classFromMm6(src.classType));
     dst->currentFace = src.currentFace;
     dst->might = src.stats[0];
     dst->mightBonus = src.stats[1];

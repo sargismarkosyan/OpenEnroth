@@ -653,7 +653,7 @@ static bool shouldWarnAbout(std::string_view key) {
 /**
  * @param name                          Name to look up, Windows-1251 encoded.
  * @return                              Grammatical gender of `name`, as an index into the `^R` forms: 0 for
- *                                      masculine, 1 for feminine, 2 for neuter. Masculine if not recognized.
+ *                                      masculine, 1 for feminine, 2 for neuter. -1 if not recognized.
  */
 static int genderOf(std::string_view name) {
     if (name.empty())
@@ -676,9 +676,7 @@ static int genderOf(std::string_view name) {
     if (pos != table->end() && pos->first.starts_with(name))
         return pos->second;
 
-    if (shouldWarnAbout(name))
-        MM_WARNING("sprintfex: unknown gender: {}", txt::encodedToUtf8(name, ENCODING_WINDOWS_1251));
-    return 0;
+    return -1;
 }
 
 /**
@@ -848,7 +846,7 @@ static bool splitForms(std::string_view forms, std::array<std::string_view, 3> *
  * @param str                           String being expanded, with `str[pos]` at the token's leading '^'.
  * @param pos                           Position of the token.
  * @param[in,out] numbers               Numbers seen in `^I` tokens so far.
- * @param[in,out] gender                Gender of the last `^P` name, -1 if none yet.
+ * @param[in,out] gender                Gender of the last `^P` name, -1 if it's not known.
  * @param[in,out] result                Output string that the expansion is appended to.
  * @return                              Number of characters consumed, 0 if the token is malformed.
  */
@@ -905,7 +903,9 @@ static size_t expandToken(std::string_view str, size_t pos, gch::small_vector<in
         // No preceding ^P means masculine, like in the DLL. Buka data relies on this: profession and class
         // names like "охотни^R[к;ца;]" are gendered by a ^P name when formatted into a sentence, and fall
         // back to masculine when displayed standalone.
-        *result += forms[*gender == -1 ? 0 : *gender];
+        if (*gender == -1 && shouldWarnAbout(str))
+            MM_WARNING("sprintfex: unknown gender: {}", txt::encodedToUtf8(str, ENCODING_WINDOWS_1251));
+        *result += forms[std::max(*gender, 0)];
     } break;
 
     case 'P': {
@@ -933,7 +933,7 @@ static size_t expandToken(std::string_view str, size_t pos, gch::small_vector<in
             //                     grammatical case would probably do - names and monster nouns decline
             //                     regularly enough.
             *gender = genderOf(contents);
-            *result += declineWord(contents, nameCase, str[open - 1] == 'a', *gender);
+            *result += declineWord(contents, nameCase, str[open - 1] == 'a', std::max(*gender, 0));
         }
     } break;
 
@@ -944,12 +944,11 @@ static size_t expandToken(std::string_view str, size_t pos, gch::small_vector<in
     return close + 1 - pos;
 }
 
-std::string sprintfex(std::string_view str) {
+std::string sprintfex(std::string_view str, int gender) {
     std::string result;
     result.reserve(str.size());
 
     gch::small_vector<int, 16> numbers; // Numbers seen in ^I tokens so far. The DLL capped these at 10.
-    int gender = -1; // Gender of the last ^P name, -1 if none yet.
 
     size_t pos = 0;
     while (true) {

@@ -189,6 +189,13 @@ class Character {
      * @return                          Condition that changes the stats in MM6, or `CONDITION_GOOD`.
      */
     Condition statCondition() const;
+
+    /**
+     * @param stat                      One of the seven main attributes.
+     * @param condition                 Condition to check.
+     * @return                          What is left of the attribute with this condition, in percent.
+     */
+    static int conditionModifier(Attribute stat, Condition condition);
     int GetParameterBonus(int character_parameter) const;
     int GetSpecialItemBonus(ItemEnchantment enchantment) const;
     int GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg = false) const;

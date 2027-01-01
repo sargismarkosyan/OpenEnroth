@@ -2408,6 +2408,10 @@ Condition Character::statCondition() const {
     return CONDITION_GOOD;
 }
 
+int Character::conditionModifier(Attribute stat, Condition condition) {
+    return pConditionAttributeModifier[stat][std::to_underlying(condition)];
+}
+
 //----- (0048EA1B) --------------------------------------------------------
 int Character::GetParameterBonus(int player_parameter) const {
     int i;

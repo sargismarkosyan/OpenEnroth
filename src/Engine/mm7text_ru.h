@@ -14,9 +14,10 @@
  * Malformed tokens are copied through verbatim.
  *
  * @param str                           Formatted string, Windows-1251 encoded like all Buka in-game strings.
+ * @param gender                        Gender for `^R` until there is a `^P`, as an index of its forms.
  * @return                              String with all valid `^`-tokens expanded, Windows-1251 encoded.
  */
-[[nodiscard]] std::string sprintfex(std::string_view str);
+[[nodiscard]] std::string sprintfex(std::string_view str, int gender = 0);
 
 /**
  * Loads how names are declined, `sprintfex` uses it from then on.

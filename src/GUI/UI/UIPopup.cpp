@@ -55,6 +55,8 @@
 
 #include "Library/Logger/Logger.h"
 
+#include "Utility/String/Transformations.h"
+
 std::shared_ptr<GraphicsImage> parchment;
 std::shared_ptr<GraphicsImage> messagebox_corner_x;      // 5076AC
 std::shared_ptr<GraphicsImage> messagebox_corner_y;      // 5076B4
@@ -1159,6 +1161,18 @@ void CharacterUI_SkillsTab_ShowHint() {
     }
 }
 
+/**
+ * @param condition                     Condition to describe.
+ * @return                              Line with what is left of the attributes, or an empty string if they don't change.
+ */
+static std::string conditionEffects(Condition condition) {
+    std::string result;
+    for (Attribute stat : Segment<Attribute>(ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT))
+        if (int percent = Character::conditionModifier(stat, condition); percent != 100)
+            result += fmt::format("{}{} {}%", result.empty() ? "" : ", ", trim(localization->attributeName(stat)), percent);
+    return result.empty() ? result : result + "\n";
+}
+
 //----- (00418083) --------------------------------------------------------
 void CharacterUI_StatsTab_ShowHint() {
     int pStringNum;
@@ -1199,11 +1213,13 @@ void CharacterUI_StatsTab_ShowHint() {
             break;
         case 10: // Character Condition
         {
-            std::string str = std::string(localization->characterConditionDescription()) + "\n";
+            std::string str = isMm6 ? std::string() : std::string(localization->characterConditionDescription()) + "\n";
+            if (isMm6 && pParty->activeCharacter().GetMajorConditionIdx() == CONDITION_GOOD)
+                str = fmt::format("{::}{}\f00000\n", GetConditionDrawColor(CONDITION_GOOD).tag(), localization->characterConditionName(CONDITION_GOOD));
 
             for (Condition condition : conditionImportancyTable()) {
                 if (pParty->activeCharacter().conditions.has(condition)) {
-                    str += " \n";
+                    str += isMm6 ? "" : " \n";
                     Duration condition_time = pParty->GetPlayingTime() - pParty->activeCharacter().conditions.get(condition);
                     CivilDuration d = condition_time.toCivilDuration();
                     pTextColor = GetConditionDrawColor(condition);
@@ -1219,8 +1235,15 @@ void CharacterUI_StatsTab_ShowHint() {
                         pDayWord = localization->str(LSTR_DAYS);
                     }
                     str += fmt::format("{} {}, {} {}", d.days, pDayWord, d.hours, pHourWord);
+                    if (isMm6) {
+                        str += "\n";
+                        if (condition == pParty->activeCharacter().statCondition()) // Only one condition changes the stats.
+                            str += conditionEffects(condition);
+                    }
                 }
             }
+            if (isMm6)
+                str += fmt::format(" \n{}", localization->characterConditionDescription());
 
             if (!str.empty())
                 CharacterUI_DrawTooltip(localization->str(LSTR_CONDITION), str);

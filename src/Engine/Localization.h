@@ -36,6 +36,13 @@ class Localization {
     std::string expand(std::string_view str) const;
     std::string expand(std::string &&str) const;
 
+    /**
+     * @param str                       String to expand, like the name of a profession.
+     * @param sex                       Sex of the person that the string is about.
+     * @return                          String with all `^`-tokens expanded.
+     */
+    std::string expand(std::string_view str, Sex sex) const;
+
     template<class... Args>
     std::string format(LstrId index, Args &&... args) const {
         // TODO(captainurist): what if fmt throws?

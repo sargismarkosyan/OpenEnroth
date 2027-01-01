@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cassert>
 #include <utility>
 
 #include "Engine/Spells/SpellEnums.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Segment.h"
 
 #include "CharacterEnums.h"
@@ -20,6 +22,21 @@ PortraitId portraitForCondition(Condition condition);
  */
 inline Segment<Condition> allConditions() {
     return {CONDITION_FIRST, CONDITION_LAST};
+}
+
+//
+// Class
+//
+
+/**
+ * @param classType                     Number of a class in MM6.
+ * @return                              The same class in MM7's numbering.
+ */
+inline Class classFromMm6(unsigned classType) {
+    constexpr std::array<Class, 6> classes = {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER, CLASS_PALADIN, CLASS_ARCHER, CLASS_DRUID};
+    if (classType / 3 >= classes.size())
+        throw Exception("Invalid MM6 class {}", classType);
+    return static_cast<Class>(std::to_underlying(classes[classType / 3]) + classType % 3); // Each class has two promotions.
 }
 
 //
