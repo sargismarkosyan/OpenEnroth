@@ -1716,13 +1716,18 @@ void UpdateActors_ODM() {
                 Vec3f Terrain_Norm = pOutdoor->pTerrain.normalByPos(actor.pos);
                 int Gravity = GetGravityStrength();
 
-                actor.velocity.z += -16 * gameTimer->dt().ticks() * Gravity; //TODO(pskelton): common gravity code extract
-                float v73 = std::abs(dot(Terrain_Norm, actor.velocity)) * 2.0f;
+                if (engine->resources()->isMm6()) {
+                    actor.velocity.z -= 8 * gameTimer->dt().ticks() * Gravity;
+                    actor.velocity += std::abs(dot(Terrain_Norm, actor.velocity)) * Terrain_Norm;
+                } else {
+                    actor.velocity.z += -16 * gameTimer->dt().ticks() * Gravity; //TODO(pskelton): common gravity code extract
+                    float v73 = std::abs(dot(Terrain_Norm, actor.velocity)) * 2.0f;
 
-                actor.velocity.x += v73 * Terrain_Norm.x;
-                actor.velocity.y += v73 * Terrain_Norm.y;
-                actor.yawAngle -= 32;
-                // actor.vVelocity.z += fixpoint_mul(v73, Terrain_Norm.z);
+                    actor.velocity.x += v73 * Terrain_Norm.x;
+                    actor.velocity.y += v73 * Terrain_Norm.y;
+                    actor.yawAngle -= 32;
+                    // actor.vVelocity.z += fixpoint_mul(v73, Terrain_Norm.z);
+                }
             }
         } else {
             actor.velocity.z -= gameTimer->dt().ticks() * GetGravityStrength();

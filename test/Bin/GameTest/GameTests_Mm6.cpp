@@ -4044,3 +4044,18 @@ MM6_TEST(GoblinsWaitAtTheShore) {
     }
     EXPECT_LT((goblin.pos - pParty->pos).length(), 1600);
 }
+
+MM6_TEST(GoblinsClimbSteepHills) {
+    // Goblins on a steep hill shot down to its foot and never reached the party.
+    goToMap(game, "oute3.odm");
+    Actor &goblin = *std::ranges::find(pActors, static_cast<MonsterId>(76), [](const Actor &actor) { return actor.monsterInfo.id; });
+    for (Actor &actor : pActors)
+        if (actor.id != goblin.id)
+            actor.aiState = Removed;
+    goblin.pos = Vec3f(-20792, 2260, 744);
+    goblin.buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, 0);
+    ::application->component<EngineDeterministicComponent>()->restart(8, RANDOM_ENGINE_MERSENNE_TWISTER); // 125 frames per second.
+    game.tick(125); // The goblin slides down a bit.
+    EXPECT_LT(goblin.pos.z, 744);
+    EXPECT_GT(goblin.pos.z, 600);
+}
