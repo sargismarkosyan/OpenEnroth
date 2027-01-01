@@ -354,6 +354,12 @@ static bool CollideWithCylinder(const Vec3f &center_lo, float radius, float heig
     if (dist_dot_dir <= 0.0f)
         return false; // We're moving away from the cylinder.
 
+    if (engine->resources()->isMm6()) { // In MM6 only the center of the lower sphere has to be at the cylinder's height.
+        float z = collision_state.position_lo.z + dir.z * dist_dot_dir;
+        if (z < center_lo.z || (!jagged_top && z > center_lo.z + height))
+            return false;
+    }
+
     Vec3f vert1 = center_lo;
     Vec3f vert2 = center_lo + Vec3f(0, 0, height + radius);
     radius += collision_state.radius_lo;
@@ -916,7 +922,8 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
     collision_state.radius_hi = partyHeadRadius();
     collision_state.check_hi = true;
     collision_state.uSectorID = sectorId;
-    for (unsigned i = 0; i < 5; i++) {
+    int attempts = engine->resources()->isMm6() ? 100 : 5; // In low caves the party bounces between floor and ceiling.
+    for (int i = 0; i < attempts; i++) {
         collision_state.position_lo = pParty->pos + Vec3f(0, 0, collision_state.radius_lo);
         collision_state.position_hi = pParty->pos + Vec3f(0, 0, partyHeadHeight());
         collision_state.velocity = pParty->velocity;

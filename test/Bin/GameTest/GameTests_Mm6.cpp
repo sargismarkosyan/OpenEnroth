@@ -3354,6 +3354,30 @@ MM6_TEST(ViewAngles) {
     EXPECT_NEAR(pCamera3D->horizonY(), 162, 1); // It was in the middle of the view, 18 pixels lower.
 }
 
+MM6_TEST(LowCavesAndHangingBraziers) {
+    // The party got stuck in low caves, between the floor and the ceiling, and at braziers that hang above its feet.
+    struct {
+        std::string name;
+        Vec3f pos;
+        int yaw;
+        float distance;
+    } rows[] = {
+        {"low cave", Vec3f(19197, -655, -280), 448, 250},
+        {"brazier", Vec3f(3321, 3850, -633), 256, 300},
+    };
+    goToPeacefulMap(game, "d02.blv");
+    ::application->component<EngineDeterministicComponent>()->restart(16, RANDOM_ENGINE_MERSENNE_TWISTER); // 62 frames per second.
+    for (const auto &row : rows) {
+        pParty->pos = row.pos;
+        pParty->_viewYaw = row.yaw;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(50);
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick(10); // Slow down.
+        EXPECT_GT((pParty->pos - row.pos).length(), row.distance) << row.name;
+    }
+}
+
 MM6_TEST(WalkingSpeed) {
     // Strafing was half again too fast outdoors, and in dungeons the party and monsters were slower the more frames there were.
     // Returns units per second.
