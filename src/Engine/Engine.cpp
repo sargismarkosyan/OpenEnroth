@@ -1617,7 +1617,7 @@ std::string levelString(int index) {
 }
 
 /**
- * Puts the lines of two maps back in place that are shifted in the Russian translation of MM6.
+ * Puts the lines of three maps back in place that are shifted in the Russian translation of MM6.
  *
  * @param mapName                       Name of the map, without the extension.
  * @param[in,out] strings               Strings of the map. Other translations are left alone.
@@ -1634,6 +1634,8 @@ static void unshiftRussianStrings(std::string_view mapName, std::vector<std::str
     } else if (mapName == "d05" && strings->size() == 30) { // Two empty lines are missing.
         strings->insert(strings->begin() + 23, std::string());
         strings->insert(strings->begin() + 29, std::string());
+    } else if (mapName == "t4" && strings->size() > 41 && (*strings)[1].empty()) { // All lines come 40 lines late.
+        strings->erase(strings->begin() + 1, strings->begin() + 41);
     }
 }
 

@@ -3348,7 +3348,8 @@ MM6_TEST(ShotsStopAtWalls) {
 }
 
 MM6_TEST(ShiftedRussianTexts) {
-    // Lines are missing in the Russian texts of two maps, so shrines, an obelisk and bones showed the text of something else.
+    // The Russian texts of three maps are shifted, so shrines, an obelisk and bones showed the text of something else, and
+    // the doors and chests of the Temple of the Sun had no name.
     auto isBefore = [](int first, int second) { return levelString(first).starts_with("+10") && levelString(second).starts_with("+3"); };
     goToMap(game, "outb1.odm");
     EXPECT_TRUE(isBefore(16, 17)); // Shrine of cold.
@@ -3361,6 +3362,11 @@ MM6_TEST(ShiftedRussianTexts) {
         EXPECT_TRUE(levelString(bones).contains("+5")) << bones;
     EXPECT_EQ(levelString(29), "");
     EXPECT_FALSE(levelString(28).empty());
+
+    goToMap(game, "t4.blv");
+    for (int id = 1; id <= 7; id++)
+        EXPECT_GT(levelString(id).size(), 3) << id;
+    EXPECT_EQ(levelString(2), levelString(3)); // Two chests.
 }
 
 MM6_TEST(ViewAngles) {
