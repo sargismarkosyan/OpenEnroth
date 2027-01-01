@@ -24,6 +24,8 @@ float Camera3D::GetMouseInfoDepth() {
 }
 
 float Camera3D::GetNearClip() const {
+    if (engine->resources()->isMm6() && uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        return 8.0f; // The party's eyes get as close as 18 to a wall.
     return engine->config->graphics.ClipNearDistance.value();
 }
 
