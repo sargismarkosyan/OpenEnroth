@@ -781,8 +781,9 @@ std::string russianConditionDescription(Condition condition) {
 }
 
 /**
- * Declines a single word with the endings of `loadDeclensions`. Words are left as they are when the endings are not
- * reliable for them.
+ * Declines a word with the endings of `loadDeclensions`. Words are left as they are when the endings are not reliable
+ * for them. In names like "Бутылка для снадобий" only the word before the preposition is declined, other names of
+ * several words are left as they are.
  *
  * @param word                          Word to decline, Windows-1251 encoded.
  * @param nameCase                      Index of the case.
@@ -805,6 +806,15 @@ static std::string declineWord(std::string_view word, int nameCase, bool isAlive
     static const std::string ok = encoded("ок");
     static const std::string i = encoded("и");
     static const std::string ey = encoded("ей");
+    static const std::array<std::string, 7> prepositions = {{
+        encoded("для "), encoded("из "), encoded("к "), encoded("о "), encoded("от "), encoded("по "), encoded("с "),
+    }};
+
+    if (size_t pos = word.find(' '); pos != std::string_view::npos) {
+        std::string_view rest = word.substr(pos + 1);
+        if (std::ranges::any_of(prepositions, [&](const std::string &s) { return rest.starts_with(s); }))
+            return fmt::format("{}{}", declineWord(word.substr(0, pos), nameCase, isAlive, gender), word.substr(pos));
+    }
 
     if (word.size() < 2 || word.find_first_of(" -0123456789") != std::string_view::npos)
         return std::string(word);

@@ -3829,6 +3829,21 @@ MM6_TEST(RussianNamesAreDeclined) {
     }
 }
 
+MM6_TEST(BottlesAreDeclined) {
+    // Taking an empty bottle from a chest said "Вы нашли Бутылка для снадобий!".
+    if (!localization->str(LSTR_S_INFLICTS_LU_POINTS_KILLING_S).contains("^P"))
+        GTEST_SKIP() << "Needs the Russian texts.";
+    goToPeacefulMap(game, "d01.blv");
+    vChests[1].flags = CHEST_OPENED | CHEST_ITEMS_PLACED;
+    vChests[1].inventory.clear();
+    vChests[1].inventory.add(Item(ITEM_163)); // The empty bottle of MM6.
+    Chest::open(1, Pid());
+    game.tick(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(1);
+    EXPECT_EQ(txt::encodedToUtf8(engine->_statusBar->get(), ENCODING_WINDOWS_1251), "Вы нашли Бутылку для снадобий!");
+}
+
 MM6_TEST(NamedMonstersAreRussian) {
     // Monsters with a name of their own, like the Queen Spider, had English names in the Russian version.
     if (!localization->str(LSTR_S_INFLICTS_LU_POINTS_KILLING_S).contains("^P"))

@@ -198,6 +198,7 @@ UNIT_TEST(Mm7TextRu, Declensions) {
     EXPECT_EQ(sprintfex(ru("взять ^Pv[Тесак]")), ru("взять Тесак"));
     EXPECT_EQ(sprintfex(ru("взять ^Pv[Булава]")), ru("взять Булаву"));
     EXPECT_EQ(sprintfex(ru("взять ^Pv[Меч воина]")), ru("взять Меч воина")); // Only whole names are known.
+    EXPECT_EQ(sprintfex(ru("взять ^Pv[Бутылка для снадобий]")), ru("взять Бутылку для снадобий"));
     EXPECT_EQ(sprintfex(ru("удар ^Pd[Посвящённый]")), ru("удар Посвящённый")); // An adjective.
     EXPECT_EQ(sprintfex(ru("удар ^Pd[Прыжок]")), ru("удар Прыжок")); // Would be "Прыжку".
     EXPECT_EQ(sprintfex(ru("выбрать ^Pv[Лезвия]")), ru("выбрать Лезвия")); // A plural.
